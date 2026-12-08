@@ -1,10 +1,10 @@
 {
-  "asof": "2026-12-04",
-  "run_at_ist": "2026-12-05 03:04",
-  "stocks": 1244,
-  "accumulation": 485,
-  "fresh": 225,
-  "logged": 485,
+  "asof": "2026-12-07",
+  "run_at_ist": "2026-12-08 08:36",
+  "stocks": 1243,
+  "accumulation": 454,
+  "fresh": 179,
+  "logged": 454,
   "min_turnover_cr": 5.0,
   "info": {
     "days": 60,
