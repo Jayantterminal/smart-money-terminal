@@ -25,6 +25,30 @@ import market as M
 
 st.set_page_config(page_title="Smart Money Terminal", page_icon="📈", layout="wide")
 
+
+def _password_gate():
+    """If APP_PASSWORD (env or st.secrets) is set, nothing renders until it is entered."""
+    import hmac
+    import os
+    pw = os.environ.get("APP_PASSWORD", "")
+    if not pw:
+        try:
+            pw = str(st.secrets.get("APP_PASSWORD", ""))
+        except Exception:
+            pw = ""
+    if not pw or st.session_state.get("_auth_ok"):
+        return
+    entered = st.text_input("🔒 Password", type="password")
+    if entered and hmac.compare_digest(entered.encode(), pw.encode()):
+        st.session_state["_auth_ok"] = True
+        st.rerun()
+    elif entered:
+        st.error("Galat password.")
+    st.stop()
+
+
+_password_gate()
+
 st.markdown("""
 <style>
 .block-container{padding-top:1rem;max-width:1500px}
@@ -62,6 +86,16 @@ def kpi(col, label, value, sub="", cls=""):
                  f'<div class="d">{sub}</div></div>', unsafe_allow_html=True)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_outcome_table(asof_s, current_only, _hist):
+    """Cached: the replay is heavy and must not re-run on every widget click."""
+    try:
+        nf = M.fetch_index("^NSEI", "2y")
+    except Exception:
+        nf = None
+    return E.outcome_dashboard(_hist, nifty=nf, current_only=current_only)
+
+
 @st.cache_data(ttl=1800, show_spinner="Downloading NSE delivery + deals data (first load ~15 sec)...")
 def load():
     hist, info = E.fetch_history(65)
@@ -81,18 +115,20 @@ def load():
         except Exception: deals = pd.DataFrame()
         try: scr = A.enrich_screener(scr, hist, deals, nifty_df)
         except Exception: pass
+        ls = E.load_long_stats()
+        try: scr = E.merge_long_stats(scr, ls)
+        except Exception: pass
         stats = dict(scr.attrs.get("stats", {}))          # read BEFORE any further merge
         try: fiidii = A.fetch_fiidii()
         except Exception: fiidii = None
         try: insider = A.fetch_insider_trades(days_back=7)
         except Exception: insider = pd.DataFrame()
-        try: breadth = E.market_breadth(hist, scr, nifty_df)
+        try: breadth = E.market_breadth(hist, scr, nifty_df, ls)
         except Exception: breadth = {}
         # re-entry: previous days' log only -> then log today's accumulation signals (once per load)
         try:
             outcomes = E.signal_outcomes(hist)
-            scr = E.reentry_stats(scr, asof, outcomes)
-            E.log_signals(scr, asof)
+            scr = E.reentry_stats(scr, asof, outcomes)   # read-only: ONLY daily_job.py writes the signal log
         except Exception:
             scr["Reentry"] = "🆕 First time"
             scr["Appearances_120D"] = 1
@@ -128,7 +164,7 @@ DEALS_DATE = stats.get("deals_date")
 STAGES = ["Base (not moved)", "Early move", "Rally on", "Extended (already ran)"]
 SETUPS = ["In range (base)", "Breakout", "Trending / wide", "Breakdown"]
 BUYS = ["Continuing", "Just started", "Fading", "Not buying"]
-SIGNALS = ["Strong Accumulation", "Accumulation", "Neutral", "Distribution", "Low volume (ignore)"]
+SIGNALS = ["Strong Accumulation", "Accumulation", "Neutral", "Distribution", "Low volume (ignore)", "Insufficient data"]
 FRESH = list(E.FRESH_SET)
 FRESH_SEL = ["All fresh"] + FRESH
 REENTRY_OPTS = ["🆕 First time", "🔁 Second chance", "🔁 Repeat", "🔁 SL hit earlier"]
@@ -242,6 +278,11 @@ try:
         _warn.append(f"{n_wr} stocks me 30D range bahut wide hai (>40%) — targets % based rakhe gaye hain.")
 except Exception:
     pass
+_n_excl = int(stats.get("excluded_non_eq", 0)) if isinstance(stats, dict) else 0
+if _n_excl:
+    st.caption(f"ℹ️ {_n_excl} BE/T2T-series (ya EQ↔BE badle) stocks screener se bahar — unka delivery % forced hota hai.")
+if info.get("invalid", 0):
+    st.caption(f"ℹ️ {info['invalid']} invalid bhavcopy rows (high<low, delivery>volume etc.) drop kiye gaye.")
 if _warn:
     st.warning("**Data warnings:**\n- " + "\n- ".join(_warn))
 
@@ -318,7 +359,7 @@ def render_detail(sym, k):
 
     st.markdown("#### 🧩 Score breakdown")
     scols=st.columns(7)
-    score_parts=[("Delivery", "Score_Delivery"),("Delivery %", "Score_DeliveryPct"),("Flow", "Score_Flow"),("Trend", "Score_Trend"),("Setup", "Score_Setup"),("Structure", "Score_Structure"),("Activity", "Score_Activity")]
+    score_parts=[("Delivery", "Score_Delivery"),("Delivery %", "Score_DeliveryPct"),("Flow", "Score_Flow"),("Trend", "Score_Trend"),("Setup", "Score_Setup"),("Price strength", "Score_Structure"),("Activity", "Score_Activity")]
     for cc,(lab,key) in zip(scols,score_parts): kpi(cc,lab,f"{int(r.get(key,0))}","points")
     st.markdown("#### Trade plan (range based)")
     c = st.columns(5)
@@ -462,7 +503,7 @@ def detail_dialog(sym):
 TABLE_COLS = ["Priority", "Symbol", "Reentry", "Is_New_Listing", "Price", "Entry_Zone", "Entry_Status", "SL", "T1", "T2", "T3",
               "Score", "Signal", "Fresh", "Last5", "Buying_Status", "Buy_Weeks", "Setup", "Stage",
               "Deliv_Qty_X", "Today_X", "Deliv_Qty_DoD", "Deliv_Per_DoD", "Deliv_3D_Ratio",
-              "Deliv_Per_Chg", "Net_Flow_1M", "Deliv_Per_1M", "Deliv_Per_3M",
+              "Deliv_Per_Chg", "Net_Flow_1M", "Dist_200DMA", "From_52W_High", "Deliv_Per_1M", "Deliv_Per_3M",
               "Acc_Days", "Range_Pct", "Wide_Range", "Chg_Pct", "RS_1M", "Deliv_Val_1M_Cr", "Deliv_Val_3M_Cr",
               "Turnover_1M_Cr", "Turnover_X", "Trades_1M_Avg", "Trades_per_Cr", "Close_vs_Avg",
               "Bulk_Flag", "Bulk_Net_Cr", "Deals_Today", "Appearances_120D", "Days_Since_First", "Sector"]
@@ -489,6 +530,8 @@ TABLE_CFG = {
     "Deliv_3D_Ratio": st.column_config.NumberColumn("Deliv 3D÷prev 3D", format="%.2fx"),
     "Deliv_Per_Chg": st.column_config.NumberColumn("Deliv % Δ 1M−3M", format="%+.1f%%"),
     "Net_Flow_1M": st.column_config.NumberColumn("Net flow 1M", format="%+.0f%%"),
+    "Dist_200DMA": st.column_config.NumberColumn("vs 200DMA", format="%+.1f%%"),
+    "From_52W_High": st.column_config.NumberColumn("From 52W high", format="%+.1f%%"),
     "Deliv_Per_1M": st.column_config.NumberColumn("Deliv % 1M", format="%.1f%%"),
     "Deliv_Per_3M": st.column_config.NumberColumn("Deliv % prev 2M", format="%.1f%%"),
     "Acc_Days": st.column_config.NumberColumn("Acc days /21", format="%d"),
@@ -836,18 +879,39 @@ if page == "📜 Bulk/Block":
 
 if page == "🌊 Market Breadth":
     st.markdown("### 🌊 Market Breadth + Nifty Trend")
-    od=E.outcome_dashboard(hist)
-    if not od.empty:
+    only_cur = st.toggle(f"Sirf current scoring ({E.SCORE_VERSION}) ke signals", value=True, key="od_cur")
+    od = get_outcome_table(str(pd.Timestamp(asof).date()), only_cur, hist)
+    if od is not None and not od.empty:
+        sm = E.outcome_summary(od)
         st.markdown("#### 📈 Signal Outcome Dashboard")
-        for days in [7,30,90]:
-            cutoff=pd.Timestamp(asof)-pd.Timedelta(days=days); x=od[od.run_date>=cutoff]
-            if x.empty: continue
-            closed=x[x.status.isin(["SL","T1"])]
-            wins=int((closed.status=="T1").sum()); losses=int((closed.status=="SL").sum())
-            winrate=wins/len(closed)*100 if len(closed) else 0
-            avg=x.return_pct.mean(); expectancy=x.return_pct.mean()
-            c=st.columns(5); kpi(c[0],f"{days}D Win rate",f"{winrate:.1f}%",f"{wins} T1 / {losses} SL"); kpi(c[1],"Avg return",f"{avg:+.2f}%",f"{len(x)} signals"); kpi(c[2],"Open",str(int((x.status=="Open").sum())),"Still tracking"); kpi(c[3],"Best",f"{x.return_pct.max():+.2f}%",""); kpi(c[4],"Worst",f"{x.return_pct.min():+.2f}%","")
-        st.caption("Research backtest uses logged entry signals only; if SL and T1 occur on the same day, SL is counted first. Past outcomes do not guarantee future results.")
+        st.caption(f"{sm['signals']} signal-ideas ({sm['symbols']} stocks, ek stock ka lagataar repeat = 1 idea) | "
+                   f"entry trigger hui: {sm['triggered']} | entry nahi mili: {sm['no_entry']} "
+                   f"(fill rate {sm['fill_rate']}%) | entry ka intezaar: {sm['pending']}")
+        if not sm.get("sample_ok"):
+            st.warning(f"Abhi sirf {sm['closed']} closed trades hain - 30 se kam sample pe win-rate/expectancy "
+                       "pe bharosa mat karo.")
+        c = st.columns(5)
+        kpi(c[0], "Win rate (closed)", f"{sm.get('win_rate_closed', 0):.1f}%",
+            f"{sm['t1']} T1 / {sm['sl']} SL / {sm['time']} time-exit")
+        kpi(c[1], "Expectancy / trade", f"{sm.get('expectancy_pct', 0):+.2f}%",
+            f"{sm.get('expectancy_r', float('nan')):+.2f}R after costs")
+        kpi(c[2], "Avg win / loss", f"{sm.get('avg_win', 0):+.1f}% / -{sm.get('avg_loss', 0):.1f}%",
+            f"profit factor {sm.get('profit_factor', float('nan')):.2f}")
+        kpi(c[3], "Open positions", f"{sm['open']}",
+            f"mtm {sm.get('open_mtm_avg', 0):+.2f}% | {sm.get('open_losing', 0)} losing")
+        kpi(c[4], "vs Nifty (alpha)", f"{sm.get('avg_alpha', float('nan')):+.2f}%", "avg per closed trade")
+        if sm.get("all_triggered_win_pct") is not None:
+            st.caption(f"Open losers bhi gino: triggered trades me {sm['all_triggered_win_pct']}% positive, "
+                       f"avg {sm['all_triggered_avg']:+.2f}% | T1 ke baad T2 tak {sm.get('t2_of_t1', 0)}%, "
+                       f"T3 tak {sm.get('t3_of_t1', 0)}%")
+        od["Month"] = pd.to_datetime(od.run_date).dt.strftime("%Y-%m")
+        coh = (od[od.status.isin(["SL", "T1", "Time", "Open"])].groupby("Month")
+               .agg(Trades=("symbol", "count"), AvgRet=("return_pct", "mean"),
+                    Win=("return_pct", lambda x: (x > 0).mean() * 100)).round(2).reset_index())
+        if not coh.empty:
+            st.dataframe(coh, hide_index=True, width="stretch")
+        st.caption("Replay: entry trigger zaroori, gap open pe fill, SL pehle check hota hai, splits adjust, "
+                   "costs + SL slippage minus. 15 session ke baad time-exit. Past outcomes guarantee nahi.")
     st.caption("Breadth sirf liquid screener universe pe (illiquid / stale stocks excluded).")
     if not breadth:
         st.error("Breadth data compute nahi ho paya. Refresh karo.")
@@ -913,6 +977,10 @@ if page == "💰 Position Sizing":
     capital = c1.number_input("Total capital (₹)", 1000, 100_000_000, 100_000, 1000)
     risk_pct = c2.slider("Risk per trade (%)", 0.25, 5.0, 1.0, 0.25)
     use_stock = c3.checkbox("Screener se stock pick karo", value=True)
+    p1, p2, p3 = st.columns(3)
+    max_pos_pct = p1.slider("Max per position (% of capital)", 5, 100, 20, 5)
+    open_risk = p2.number_input("Already-open risk (% of capital)", 0.0, 20.0, 0.0, 0.25)
+    max_port_risk = p3.number_input("Max total portfolio risk (%)", 0.5, 20.0, 6.0, 0.5)
 
     default_entry = 100.0; default_sl = 92.0
     sym_pick = "--"
@@ -921,9 +989,15 @@ if page == "💰 Position Sizing":
         sym_pick = c4.selectbox("Stock", ["--"] + ALL_SYMS, key="ps_sym")
         if sym_pick != "--":
             row = scr[scr.Symbol == sym_pick].iloc[0]
-            default_entry = float(row.Entry)
+            basis = c5.radio("Sizing basis", ["Current price", "Plan entry"], horizontal=True, key="ps_basis")
+            default_entry = float(row.Price) if basis == "Current price" else float(row.Entry)
             default_sl = float(row.SL)
-            c5.info(f"Auto-fill: Entry ₹{default_entry:.2f}, SL ₹{default_sl:.2f}")
+            c5.info(f"Auto-fill: Entry ₹{default_entry:.2f} (plan entry ₹{float(row.Entry):.2f}, "
+                    f"price ₹{float(row.Price):.2f}), SL ₹{default_sl:.2f}")
+            if not bool(row.get("Plan_Valid", True)):
+                c5.warning(f"Is stock ka trade plan valid nahi: {row.get('Plan_Fail', '')}")
+            elif not bool(row.get("Actionable", True)):
+                c5.warning("Price abhi entry zone ke andar nahi hai - plan abhi actionable nahi.")
 
     c6, c7 = st.columns(2)
     entry_px = c6.number_input("Entry price (₹)", 0.01, 1_000_000.0, float(default_entry), 0.05)
@@ -936,7 +1010,15 @@ if page == "💰 Position Sizing":
     else:
         shares_by_risk = int(risk_cap / per_share_risk)
         shares_by_cap = int(capital / entry_px)          # can't buy more than capital allows
-        shares = min(shares_by_risk, shares_by_cap)
+        shares_by_pos = int(capital * max_pos_pct / 100 / entry_px)   # per-position concentration cap
+        room = max(0.0, max_port_risk - open_risk)       # portfolio heat left
+        shares_by_port = int(capital * min(risk_pct, room) / 100 / per_share_risk)
+        shares = max(0, min(shares_by_risk, shares_by_cap, shares_by_pos, shares_by_port))
+        if open_risk + risk_pct > max_port_risk:
+            st.warning(f"Portfolio risk limit: open {open_risk:.2f}% + naya {risk_pct:.2f}% > {max_port_risk:.1f}%. "
+                       f"Size {room:.2f}% risk tak ghata di gayi.")
+        if shares == shares_by_pos and shares_by_pos < min(shares_by_risk, shares_by_port):
+            st.info(f"Per-position cap ({max_pos_pct}% of capital) lag gaya.")
         capital_deployed = shares * entry_px
         max_loss = shares * per_share_risk
         pct_capital = capital_deployed / capital * 100 if capital > 0 else 0
@@ -956,6 +1038,11 @@ if page == "💰 Position Sizing":
         st.markdown("#### Target outcomes")
         r = scr[scr.Symbol == sym_pick].iloc[0] if use_stock and sym_pick != "--" else None
         if r is not None:
+            _rr1 = (float(r.T1) - entry_px) / per_share_risk if per_share_risk else 0
+            if _rr1 < 1.0:
+                st.error(f"R:R to T1 sirf {_rr1:.2f}x hai (<1) - risk reward se zyada hai. Trade skip karne layak.")
+            elif _rr1 < 1.5:
+                st.warning(f"R:R to T1 {_rr1:.2f}x - 1.5x se kam (costs ke baad aur kam).")
             targets = [("T1", float(r.T1)), ("T2", float(r.T2)), ("T3", float(r.T3))]
             tc = st.columns(3)
             for i, (name, tp) in enumerate(targets):
@@ -974,7 +1061,7 @@ if page == "🔔 Telegram":
         st.warning("Pehle sidebar me Bot Token aur Chat ID save karo.")
     else:
         src = "GitHub Secrets" if env_tok and env_chat else "session"
-        st.success(f"Token source: {src} | Chat: {cid}")
+        st.success(f"Token source: {src} | Chat: …{str(cid)[-3:]}")
         st.markdown("---")
         top_n = st.slider("Top N stocks in alert", 5, 25, 10)
         if st.button("📤 Send alert now"):

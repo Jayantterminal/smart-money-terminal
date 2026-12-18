@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import time
 from io import StringIO
 
@@ -237,6 +238,14 @@ def telegram_creds_from_env():
     return os.environ.get("TELEGRAM_TOKEN", ""), os.environ.get("TELEGRAM_CHAT_ID", "")
 
 
+def redact(text, token):
+    """Never let the bot token reach logs / last_run.json (requests errors embed the URL)."""
+    text = str(text)
+    if token:
+        text = text.replace(token, "***")
+    return re.sub(r"bot\d+:[A-Za-z0-9_-]+", "bot***", text)
+
+
 def _split_for_telegram(text, limit=_TG_LIMIT):
     """Split at newlines; a single over-long line is hard-split too."""
     chunks, current = [], ""
@@ -258,12 +267,18 @@ def _split_for_telegram(text, limit=_TG_LIMIT):
     return chunks
 
 
-def send_telegram_message(token, chat_id, text):
-    """HTML-safe chunking (splits at newlines) + one retry on HTTP 429."""
+def send_telegram_chunks(token, chat_id, text, start=0):
+    """Send text in chunks, resuming from chunk index `start`.
+    Returns (ok, reason, chunks_sent_so_far) so a retry never re-sends delivered chunks."""
     if not token or not chat_id:
-        return False, "Token ya Chat ID missing."
+        return False, "Token ya Chat ID missing.", start
+    chunks = _split_for_telegram(text)
+    sent = start
     try:
-        for chunk in _split_for_telegram(text):
+        for i, chunk in enumerate(chunks):
+            if i < start:
+                continue
+            r = None
             for attempt in range(2):
                 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
                                   data={"chat_id": str(chat_id), "text": chunk,
@@ -278,10 +293,17 @@ def send_telegram_message(token, chat_id, text):
                     continue
                 break
             if not (r.status_code == 200 and r.json().get("ok")):
-                return False, f"HTTP {r.status_code}: {r.text[:200]}"
-        return True, "Sent."
+                return False, f"HTTP {r.status_code}: {redact(r.text[:200], token)}", sent
+            sent = i + 1
+        return True, "Sent.", sent
     except Exception as e:
-        return False, f"Error: {e}"
+        return False, f"Error: {redact(str(e), token)}", sent
+
+
+def send_telegram_message(token, chat_id, text):
+    """Backwards-compatible wrapper (used by the Streamlit app)."""
+    ok, why, _ = send_telegram_chunks(token, chat_id, text)
+    return ok, why
 
 
 def format_telegram_alert(scr, deals, breadth, asof_date, top_n=10, nifty=None, stale_deals=False):
@@ -296,7 +318,13 @@ def format_telegram_alert(scr, deals, breadth, asof_date, top_n=10, nifty=None, 
         lines.append("")
     if scr is not None and not scr.empty:
         d = scr[scr.Signal.isin(["Strong Accumulation", "Accumulation"])].sort_values("Score", ascending=False)
-        d = d[d.Stage != "Extended (already ran)"].head(top_n)
+        d = d[d.Stage != "Extended (already ran)"]
+        if "Actionable" in d.columns:     # only plans that are valid AND price is inside the entry zone
+            waiting = d[~d.Actionable.fillna(False).astype(bool)]
+            d = d[d.Actionable.fillna(False).astype(bool)]
+        else:
+            waiting = d.iloc[0:0]
+        d = d.head(top_n)
         if not d.empty:
             lines.append(f"<b>Top {len(d)} accumulation picks (not extended):</b>")
             for r in d.itertuples():
@@ -304,6 +332,8 @@ def format_telegram_alert(scr, deals, breadth, asof_date, top_n=10, nifty=None, 
                 wide = " ⚠️wide" if getattr(r, "Wide_Range", False) else ""
                 lines.append(f"• <b>{e(r.Symbol)}</b> ₹{r.Price:,.2f}  Score {int(r.Score)}  "
                              f"Entry ₹{r.Entry:,.2f}  SL ₹{r.SL:,.2f}  T1 ₹{r.T1:,.2f}{tag}{wide}")
+        if len(waiting):
+            lines += ["", "<b>Signal hai, entry ka wait:</b> " + ", ".join(e(s) for s in waiting.Symbol.head(8))]
         fr = scr[scr.Fresh == "Spike today"].head(5)
         if not fr.empty:
             lines += ["", "<b>🔥 Spike today:</b> " + ", ".join(e(s) for s in fr.Symbol)]

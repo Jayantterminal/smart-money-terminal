@@ -1,5 +1,5 @@
 """
-engine.py - Smart Money Terminal data engine (v11)
+engine.py - Smart Money Terminal data engine (v12 signal logic)
 Fixes over v10:
   - Split/bonus adjustment direction was INVERTED (prices x2 instead of /2) -> fixed
   - Split detection no longer depends on delivery-qty (more robust)
@@ -12,8 +12,10 @@ Fixes over v10:
 """
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
+from datetime import time as dtime
 from io import StringIO
 
 import numpy as np
@@ -80,45 +82,83 @@ def _bhav_url(dt):
     return f"https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{dt:%d%m%Y}.csv"
 
 
+_MIN_ROWS = 500          # a real full bhavcopy has ~2,000+ rows; anything tiny is a partial/garbage file
+
+
+def _http_get_text(url, tries=3, timeout=25):
+    """(status, text). Retries timeouts / 5xx / 403 / 429 with backoff; 404 returns at once (holiday)."""
+    last = (None, "")
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=timeout)
+            if r.status_code == 200:
+                return 200, r.text
+            if r.status_code == 404:
+                return 404, ""
+            last = (r.status_code, "")
+        except Exception:
+            last = (None, "")
+        time.sleep(1.5 * (i + 1))
+    return last
+
+
+def _bhav_ok(df):
+    cols = {str(c).strip() for c in df.columns}
+    return len(df) >= _MIN_ROWS and {"SYMBOL", "SERIES", "CLOSE_PRICE"}.issubset(cols)
+
+
 def _fetch_bhav_day(dt):
     fp = os.path.join(CACHE_DIR, f"sec_bhav_{dt:%Y%m%d}.csv")
+    none_fp = fp[:-4] + ".none"                       # negative cache: confirmed holiday / no file
     if os.path.exists(fp):
         try:
             df = pd.read_csv(fp)
-            if not df.empty:
+            df.columns = [str(c).strip() for c in df.columns]
+            if _bhav_ok(df):
                 return df
         except Exception:
+            pass
+        try:
+            os.remove(fp)                             # corrupt / partial cache -> refetch
+        except Exception:
+            pass
+    if os.path.exists(none_fp):
+        return None
+    status, text = _http_get_text(_bhav_url(dt))
+    if status == 404:
+        if dt < now_ist().date() - timedelta(days=2):  # only trust 404 for older days
             try:
-                os.remove(fp)
+                open(none_fp, "w").close()
             except Exception:
                 pass
-    url = _bhav_url(dt)
+        return None
+    if status != 200 or len(text) < 200:
+        return None
     try:
-        r = requests.get(url, headers=HEADERS, timeout=25)
-        if r.status_code != 200 or len(r.text) < 200:
-            return None
-        df = pd.read_csv(StringIO(r.text))
-        if df.empty:
-            return None
-        df.columns = [str(c).strip() for c in df.columns]
+        df = pd.read_csv(StringIO(text))
+    except Exception:
+        return None
+    df.columns = [str(c).strip() for c in df.columns]
+    if not _bhav_ok(df):
+        return None
+    today = now_ist()
+    if dt < today.date() or today.time() >= dtime(19, 0):   # don't freeze a possibly-partial same-day file
         try:
             df.to_csv(fp, index=False)
         except Exception:
             pass
-        return df
-    except Exception:
-        return None
+    return df
 
 
-_FUND_RE = (r"(NIFTY|BEES$|ETF$|IETF$|^LIQUID|^GSEC|^SDL|^E-GOLD|"
-            r"^(GOLD|SILVER)(BEES|ETF|IETF|CASE|ADD|SHARE|\d|$))")
+_FUND_RE = (r"(?:NIFTY|BEES$|ETF$|IETF$|^LIQUID|^GSEC|^SDL|^E-GOLD|"
+            r"^(?:GOLD|SILVER)(?:BEES|ETF|IETF|CASE|ADD|SHARE|\d|$))")
 
 
-def _prune_cache(keep_days=220):
+def _prune_cache(keep_days=420):
     try:
         cutoff = now_ist().date() - timedelta(days=keep_days)
         for fn in os.listdir(CACHE_DIR):
-            m = re.match(r"sec_bhav_(\d{8})\.csv$", fn)
+            m = re.match(r"sec_bhav_(\d{8})\.(?:csv|none)$", fn)
             if m and datetime.strptime(m.group(1), "%Y%m%d").date() < cutoff:
                 os.remove(os.path.join(CACHE_DIR, fn))
     except Exception:
@@ -154,6 +194,7 @@ def fetch_history(days=65):
     results.sort(key=lambda x: x[0], reverse=True)
     frames = []
     dropped = 0
+    invalid = 0
     missing = 0          # holidays / not-yet-published days (informational only)
     seen_ok = False
     for d, df in results:
@@ -178,6 +219,7 @@ def fetch_history(days=65):
                     if c in df.columns]
         df = df[df["SERIES"].astype(str).str.strip().isin(["EQ", "BE"])].copy()
         df["Symbol"] = df["SYMBOL"].astype(str).str.strip()
+        df["SERIES"] = df["SERIES"].astype(str).str.strip()
         df["Date"] = pd.to_datetime(df[date_col].astype(str).str.strip(), errors="coerce")
         for c in ["PREV_CLOSE", "OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE",
                   "TTL_TRD_QNTY", "DELIV_QTY", "DELIV_PER"] + opt_cols:
@@ -185,17 +227,23 @@ def fetch_history(days=65):
         before = len(df)
         df = df.dropna(subset=["Date", "CLOSE_PRICE", "Symbol"])
         dropped += max(0, before - len(df))
+        bad = ((df.HIGH_PRICE < df.LOW_PRICE) | (df.CLOSE_PRICE <= 0)
+               | (df.CLOSE_PRICE > df.HIGH_PRICE * 1.005) | (df.CLOSE_PRICE < df.LOW_PRICE * 0.995)
+               | (df.TTL_TRD_QNTY < 0) | (df.DELIV_QTY < 0)
+               | (df.DELIV_QTY > df.TTL_TRD_QNTY * 1.001) | (df.DELIV_PER > 100.5))
+        invalid += int(bad.sum())
+        df = df[~bad]
         if df.empty:
             errs += 1
             continue
         seen_ok = True
-        base_cols = ["Date", "Symbol", "PREV_CLOSE", "OPEN_PRICE", "HIGH_PRICE",
+        base_cols = ["Date", "Symbol", "SERIES", "PREV_CLOSE", "OPEN_PRICE", "HIGH_PRICE",
                      "LOW_PRICE", "CLOSE_PRICE", "TTL_TRD_QNTY", "DELIV_QTY", "DELIV_PER"]
         frames.append(df[base_cols + opt_cols])
 
     if not frames:
         return pd.DataFrame(), {"days": 0, "errors": errs, "missing": missing,
-                                "delivery_cov": 0.0, "dropped": dropped}
+                                "delivery_cov": 0.0, "dropped": dropped, "invalid": invalid}
 
     hist = pd.concat(frames, ignore_index=True)
     hist = (hist.drop_duplicates(subset=["Date", "Symbol"])
@@ -209,7 +257,7 @@ def fetch_history(days=65):
             hist[c] = np.nan
     delivery_cov = float(hist.DELIV_PER.notna().mean() * 100) if len(hist) else 0.0
     info = {"days": int(hist.Date.nunique()), "errors": int(errs), "missing": int(missing),
-            "delivery_cov": round(delivery_cov, 1), "dropped": int(dropped)}
+            "delivery_cov": round(delivery_cov, 1), "dropped": int(dropped), "invalid": int(invalid)}
     _prune_cache()
     return hist, info
 
@@ -282,6 +330,89 @@ def _adjust_splits(g):
     return g, True
 
 
+# ============ SIGNAL CONFIG (v12) ============ #
+# Every threshold that decides "is this a signal" lives here, in one place.
+# NOTE: these are reasoned defaults, NOT backtest-calibrated (no price history for that is bundled).
+SCORE_VERSION = "v12"
+ACC_MIN_SCORE = 65            # Accumulation needs >= this (old: 50, with ~30 free points)
+STRONG_MIN_SCORE = 80
+BEAR_EXTRA = 10               # in a bearish market the bar goes up by this much, Strong is switched off
+MAX_SIGNAL_PCT = 0.025        # at most ~2.5% of the universe can be flagged ...
+MAX_SIGNALS_MIN, MAX_SIGNALS_MAX = 10, 25   # ... and never fewer than 10 / more than 25 slots
+SIG_MIN_TURNOVER_CR = 10.0    # avg daily turnover floor for a *signal* (table floor stays at the job's 5 Cr)
+SIG_MIN_DELIV_VAL_CR = 2.0    # avg daily delivered value floor
+SIG_MIN_PRICE = 20.0          # penny / operator zone
+SIG_MIN_TRADES = 1000         # avg trades per day (only enforced when the column exists)
+MIN_BASE_SESSIONS = 20        # baseline needs at least this many valid sessions
+MIN_COV_1M = 0.80             # share of last-21 sessions that must have delivery data
+MIN_COV_BASE = 0.70
+WIN_CAP = 3.0                 # per-day delivery capped at 3x baseline median (block deal / rebalance spikes)
+MOVE_THR = 0.5                # % close-to-close move needed to call a day "up" or "down"
+LOWVOL_FRAC = 0.30            # day volume < 30% of the stock's median volume = noisy delivery %
+LAST_DAY_MIN_COV = 0.60       # if fewer than 60% of EQ rows have delivery on the last day -> no signals at all
+PLAN_MIN_RISK_PCT = 2.5       # stop never tighter than this
+PLAN_MAX_RISK_PCT = 12.0      # wider than this -> no plan (position would be tiny / stop too far)
+PLAN_MIN_RR_NET = 1.2         # reward:risk to T1 AFTER costs and stop slippage
+PLAN_COST_PCT = 0.30          # round-trip brokerage + STT + charges + entry/exit slippage, % of entry
+PLAN_SL_SLIP_PCT = 0.20       # extra adverse fill on a stop-loss (gap / slippage), % of entry
+SIGNAL_VALID_SESSIONS = 5     # entry must trigger within this many sessions or the idea expires
+TIME_STOP_SESSIONS = 15       # exit if neither SL nor T1 hit by then
+EXCLUSIONS_CSV = os.path.join(DATA_DIR, "exclusions.csv")   # optional: Symbol,Reason (ASM/GSM/F&O ban ...)
+
+
+def _nm(a):
+    """NaN-aware mean that returns NaN (not a warning / not 0) when nothing is valid."""
+    a = np.asarray(a, dtype=float)
+    a = a[np.isfinite(a)]
+    return float(a.mean()) if a.size else float("nan")
+
+
+def _load_exclusions():
+    try:
+        if os.path.exists(EXCLUSIONS_CSV):
+            d = pd.read_csv(EXCLUSIONS_CSV)
+            d.columns = [str(c).strip() for c in d.columns]
+            if "Symbol" in d.columns:
+                rs = d["Reason"] if "Reason" in d.columns else pd.Series("listed", index=d.index)
+                return dict(zip(d["Symbol"].astype(str).str.strip().str.upper(), rs.astype(str)))
+    except Exception:
+        pass
+    return {}
+
+
+def _market_delivery_factor(hist):
+    """Per-date market-wide delivery level (1.0 = normal). Index rebalance, quarter-end and F&O expiry
+    days lift delivery for EVERYONE; dividing each stock's delivery by this isolates stock-specific change.
+    Built on delivered VALUE (qty x close) so splits do not matter."""
+    try:
+        h = hist
+        if "SERIES" in h.columns:
+            h = h[h["SERIES"].astype(str) == "EQ"]
+        h = h[["Date", "Symbol", "DELIV_QTY", "CLOSE_PRICE"]].copy()
+        h["_dv"] = h["DELIV_QTY"] * h["CLOSE_PRICE"]
+        piv = h.pivot_table(index="Date", columns="Symbol", values="_dv", aggfunc="last")
+        med = piv.median(axis=0, skipna=True)
+        ok = med[med > 0]
+        if ok.empty:
+            return pd.Series(dtype=float)
+        cols = ok[ok >= ok.quantile(0.5)].index          # liquid half only -> less noise
+        rel = piv[cols].div(med[cols], axis=1)
+        f = rel.median(axis=1, skipna=True)
+        f = f.where(rel.notna().mean(axis=1) >= 0.5)     # thin / partial day -> neutral factor
+        f = f / f.median(skipna=True)
+        return f.clip(0.6, 1.8).fillna(1.0)
+    except Exception:
+        return pd.Series(dtype=float)
+
+
+def _tier(x, steps):
+    """steps = [(threshold, points), ...] high->low; first threshold met wins."""
+    for th, pts in steps:
+        if x >= th:
+            return pts
+    return 0
+
+
 def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
     if hist is None or hist.empty:
         return pd.DataFrame()
@@ -292,9 +423,24 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         return pd.DataFrame()
     if sector_map is None:
         sector_map = {}
+    excl = _load_exclusions()
+
+    mf = _market_delivery_factor(hist)
+    last_date = hist["Date"].max()
+    _ld = hist[(hist["Date"] == last_date)]
+    if "SERIES" in _ld.columns:
+        _ld = _ld[_ld["SERIES"].astype(str) == "EQ"]
+    last_day_cov = float(_ld["DELIV_QTY"].notna().mean()) if len(_ld) else 0.0
+    last_day_ok = last_day_cov >= LAST_DAY_MIN_COV
 
     rows = []
+    excluded_non_eq = 0
     for sym, g in hist.groupby("Symbol", sort=False):
+        # BE / trade-to-trade stocks have compulsory ~100% delivery -> fake accumulation. A symbol that
+        # was BE (or flipped EQ<->BE) anywhere in the window is excluded entirely.
+        if "SERIES" in g.columns and (g["SERIES"].astype(str) != "EQ").any():
+            excluded_non_eq += 1
+            continue
         g, had_split = _adjust_splits(g)
         if len(g) < 5:
             continue
@@ -305,9 +451,12 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         l = g["LOW_PRICE"].astype(float).values
         pc = g["PREV_CLOSE"].astype(float).values
         v = g["TTL_TRD_QNTY"].fillna(0).astype(float).values
-        dq = g["DELIV_QTY"].fillna(0).astype(float).values
-        dp = g["DELIV_PER"].fillna(0).astype(float).values
         dates = pd.to_datetime(g["Date"].values)
+        # delivery stays NaN when missing (a missing value is NOT zero delivery) and is market-adjusted
+        f_arr = mf.reindex(dates).fillna(1.0).values if len(mf) else np.ones(len(g))
+        dq_raw = g["DELIV_QTY"].astype(float).values
+        dq = dq_raw / f_arr
+        dp = g["DELIV_PER"].astype(float).values
 
         price = c[-1]
         prev = pc[-1] if pc[-1] > 0 else (c[-2] if len(c) > 1 else price)
@@ -315,48 +464,72 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
 
         n = len(g)
         i1m = max(0, n - 21); i3m = max(0, n - 63)
-        dq_1m = dq[i1m:]; dq_3m = dq[i3m:i1m]
-        dp_1m = dp[i1m:]; dp_3m = dp[i3m:i1m]
-        c_1m = c[i1m:]; c_3m = c[i3m:i1m]
-        pc_1m = pc[i1m:]; pc_3m = pc[i3m:i1m]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ret_d = np.where(pc > 0, (c / pc - 1) * 100, 0.0)
+        vmed = float(np.median(v[v > 0])) if (v > 0).any() else 0.0
+        lowvol = v < LOWVOL_FRAC * vmed if vmed > 0 else np.zeros(n, bool)
 
-        avg_dq_1m = float(dq_1m.mean()) if len(dq_1m) else 0.0
-        avg_dq_3m = float(dq_3m.mean()) if len(dq_3m) else 0.0
-        deliv_qty_x = avg_dq_1m / avg_dq_3m if avg_dq_3m > 0 else 0.0
-        deliv_per_1m = float(dp_1m.mean()) if len(dp_1m) else 0.0
-        deliv_per_3m = float(dp_3m.mean()) if len(dp_3m) else 0.0
-        deliv_per_chg = deliv_per_1m - deliv_per_3m
+        # ---- delivery baseline: robust (winsorised) and only over days that really have data ----
+        dq_1m = dq[i1m:]; dq_b = dq[i3m:i1m]
+        n_base = int(np.isfinite(dq_b).sum())
+        cov_1m = float(np.isfinite(dq_1m).mean()) if len(dq_1m) else 0.0
+        cov_b = float(np.isfinite(dq_b).mean()) if len(dq_b) else 0.0
+        pos_b = dq_b[np.isfinite(dq_b) & (dq_b > 0)]
+        base_med = float(np.median(pos_b)) if pos_b.size else 0.0
+        cap = WIN_CAP * base_med if base_med > 0 else np.inf
+        avg_dq_1m = _nm(np.minimum(dq_1m, cap))
+        avg_dq_3m = _nm(np.minimum(dq_b, cap))
+        deliv_qty_x = avg_dq_1m / avg_dq_3m if np.isfinite(avg_dq_1m) and np.isfinite(avg_dq_3m) and avg_dq_3m > 0 else 0.0
 
-        if n >= 2 and dq[-2] > 0:
-            dq_dod_pct = (dq[-1] / dq[-2] - 1) * 100
+        dv = dq * c / 1e7                                    # delivered VALUE, Cr (split-safe)
+        dv_1m = dv[i1m:]; dv_b = dv[i3m:i1m]
+        pos_vb = dv_b[np.isfinite(dv_b) & (dv_b > 0)]
+        vcap = WIN_CAP * float(np.median(pos_vb)) if pos_vb.size else np.inf
+        dv_avg_1m = _nm(np.minimum(dv_1m, vcap)); dv_avg_b = _nm(np.minimum(dv_b, vcap))
+        val_x = dv_avg_1m / dv_avg_b if np.isfinite(dv_avg_1m) and np.isfinite(dv_avg_b) and dv_avg_b > 0 else 0.0
+
+        ok_dp = np.isfinite(dp) & ~lowvol                    # noisy low-volume days do not vote on delivery %
+        dp1 = dp[i1m:][ok_dp[i1m:]]; dpb = dp[i3m:i1m][ok_dp[i3m:i1m]]
+        deliv_per_1m = float(dp1.mean()) if dp1.size >= 10 else float("nan")
+        deliv_per_3m = float(dpb.mean()) if dpb.size >= 15 else float("nan")
+        deliv_per_chg = (deliv_per_1m - deliv_per_3m) if np.isfinite(deliv_per_1m) and np.isfinite(deliv_per_3m) else 0.0
+        dp_base = deliv_per_3m if np.isfinite(deliv_per_3m) else (float(np.nanmean(dp)) if np.isfinite(dp).any() else 0.0)
+
+        if n >= 2 and np.isfinite(dq_raw[-1]) and np.isfinite(dq_raw[-2]) and dq_raw[-2] > 0:
+            dq_dod_pct = (dq_raw[-1] / dq_raw[-2] - 1) * 100
         else:
             dq_dod_pct = 0.0
-        if n >= 2:
-            dp_dod_pp = float(dp[-1] - dp[-2])
-        else:
-            dp_dod_pp = 0.0
-        if n >= 6 and dq[-6:-3].mean() > 0:
-            dq_3d_ratio = float(dq[-3:].mean() / dq[-6:-3].mean())
-        else:
-            dq_3d_ratio = 1.0
+        dp_dod_pp = float(dp[-1] - dp[-2]) if n >= 2 and np.isfinite(dp[-1]) and np.isfinite(dp[-2]) else 0.0
+        _a = _nm(dq[-3:]); _b = _nm(dq[-6:-3]) if n >= 6 else float("nan")
+        dq_3d_ratio = float(_a / _b) if np.isfinite(_a) and np.isfinite(_b) and _b > 0 else 1.0
 
-        up = c_1m > pc_1m; dn = c_1m < pc_1m; tot = dq_1m.sum()
-        net_flow_1m = float((dq_1m[up].sum() - dq_1m[dn].sum()) / tot * 100) if tot > 0 else 0.0
-        up3 = c_3m > pc_3m; dn3 = c_3m < pc_3m; tot3 = dq_3m.sum()
-        net_flow_3m = float((dq_3m[up3].sum() - dq_3m[dn3].sum()) / tot3 * 100) if tot3 > 0 else 0.0
+        def _flow(sl):
+            up = (ret_d[sl] > MOVE_THR); dn = (ret_d[sl] < -MOVE_THR)
+            okd = np.isfinite(dq[sl]) & ~lowvol[sl]
+            q = np.where(okd, dq[sl], 0.0)
+            tot_ = q[up].sum() + q[dn].sum()                 # directional days only
+            return float((q[up].sum() - q[dn].sum()) / tot_ * 100) if tot_ > 0 else 0.0
+        net_flow_1m = _flow(slice(i1m, n))
+        net_flow_3m = _flow(slice(i3m, i1m)) if i1m > i3m else 0.0
 
+        # ---- buy weeks: only weeks with >=3 sessions count (a half-finished week is not a week) ----
         buy_weeks = 0
         try:
-            df_w = pd.DataFrame({"Date": dates, "C": c, "PC": pc, "DQ": dq}).dropna()
-            if not df_w.empty:
-                df_w["Week"] = df_w["Date"].dt.to_period("W")
-                for wk, grp in list(df_w.groupby("Week"))[-4:]:
-                    if grp.DQ[grp.C > grp.PC].sum() > grp.DQ[grp.C < grp.PC].sum():
-                        buy_weeks += 1
+            df_w = pd.DataFrame({"Date": dates, "RET": ret_d, "DQ": np.where(np.isfinite(dq) & ~lowvol, dq, 0.0)})
+            df_w["Week"] = df_w["Date"].dt.to_period("W")
+            wk_ok = [grp for _, grp in df_w.groupby("Week") if len(grp) >= 3][-4:]
+            for grp in wk_ok:
+                if grp.DQ[grp.RET > MOVE_THR].sum() > grp.DQ[grp.RET < -MOVE_THR].sum():
+                    buy_weeks += 1
         except Exception:
             buy_weeks = 0
 
-        turnover_cr = float((v[-min(21, n):] * c[-min(21, n):]).sum() / 1e7 / min(21, n))
+        m21 = min(21, n)
+        turnover_cr = float((v[-m21:] * c[-m21:]).sum() / 1e7 / m21)
+        if "TURNOVER_LACS" in g.columns:           # NSE-reported turnover beats qty x close
+            tl = pd.to_numeric(g["TURNOVER_LACS"], errors="coerce").values[-m21:] / 100.0
+            if np.isfinite(tl).sum() >= max(1, int(m21 * 0.7)):
+                turnover_cr = float(np.nanmean(tl))
 
         lb_start = max(0, n - 30); lb_end = max(lb_start, n - 2)
         if lb_end - lb_start >= 5:
@@ -366,6 +539,7 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         rng_pct = ((rng_hi / rng_lo) - 1) * 100 if rng_lo > 0 else 0.0
 
         low20 = float(l[-min(20, n):].min()); sma20 = float(c[-min(20, n):].mean())
+        sma50 = float(c[-50:].mean()) if n >= 50 else float("nan")
         dist_low = (price / low20 - 1) * 100 if low20 > 0 else 0.0
         dist_sma = (price / sma20 - 1) * 100 if sma20 > 0 else 0.0
         if dist_low >= 18 or dist_sma >= 10: stage = "Extended (already ran)"
@@ -378,10 +552,20 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         else: setup = "Trending / wide"
         if price < rng_lo: setup = "Breakdown"
 
+        # ================= TRADE PLAN (v12-B): volatility- and structure-based =================
+        with np.errstate(invalid="ignore"):
+            tr = np.maximum.reduce([h - l, np.abs(h - np.where(pc > 0, pc, c)), np.abs(l - np.where(pc > 0, pc, c))])
+        atr = _nm(tr[-14:])
+        if not np.isfinite(atr) or atr <= 0:
+            atr = price * 0.025
+        atr_pct = atr / price * 100 if price > 0 else 0.0
+
         if setup == "Breakout":
             entry = rng_hi * 1.005; entry_low = rng_hi * 1.000; entry_high = rng_hi * 1.02
         elif setup == "In range (base)":
-            entry = (rng_lo + rng_hi) / 2; entry_low = rng_lo * 1.01; entry_high = rng_lo * 1.05
+            entry_low = rng_lo * 1.01
+            entry_high = max(min((rng_lo + rng_hi) / 2, rng_lo * 1.06), entry_low * 1.02)
+            entry = entry_high                               # entry always sits INSIDE its own zone
         elif setup == "Trending / wide":
             entry = min(price, sma20); entry_low = entry * 0.98; entry_high = entry * 1.02
         else:
@@ -393,62 +577,97 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         else:                                entry_status = "Below zone"
         entry_gap = (price / entry - 1) * 100 if entry > 0 else 0.0
 
+        # stop: the tighter of (structure break, 2 ATR) is NOT used - we take the wider so normal noise
+        # does not stop us out, then require the resulting risk to be acceptable (gate below)
         if setup == "Breakout":
-            sl = min(rng_hi * 0.97, entry * 0.92)
+            sl_struct = rng_hi - 1.0 * atr
         elif setup == "In range (base)":
-            sl = max(rng_lo * 0.97, entry * 0.90)
+            sl_struct = rng_lo - 0.5 * atr
         else:
-            sl = max(low20 * 0.97, entry * 0.90)
+            sl_struct = low20 - 0.5 * atr
+        sl = min(sl_struct, entry - 2.0 * atr, entry * (1 - PLAN_MIN_RISK_PCT / 100))
         if sl <= 0 or sl >= entry:
             sl = entry * 0.92
-        risk_pct = (entry - sl) / entry * 100 if entry > 0 else 0.0
+        risk_abs = entry - sl
+        risk_pct = risk_abs / entry * 100 if entry > 0 else 0.0
 
-        # ============ FIX: Range cap on wide-range stocks ============
+        # nearest real resistance above entry: local swing highs of the window + range high
+        res = float("nan")
+        try:
+            # significant swing high: highest of +-5 sessions AND price fell >= 2 ATR from it afterwards
+            cands = [h[i] for i in range(5, n - 5)
+                     if h[i] > entry * 1.01 and h[i] >= h[i - 5:i].max() and h[i] >= h[i + 1:i + 6].max()
+                     and h[i] - l[i + 1:i + 11].min() >= 2.0 * atr]
+            if rng_hi > entry * 1.01:
+                cands.append(rng_hi)
+            if cands:
+                res = float(min(cands))
+        except Exception:
+            pass
+
+        # targets are risk multiples (1.5R / 2.5R / 4R); T1 is pulled down to real resistance when that is closer
+        t1 = entry + 1.5 * risk_abs
+        t2 = entry + 2.5 * risk_abs
+        t3 = entry + 4.0 * risk_abs
+        res_near = bool(np.isfinite(res) and res < t1)
+        if res_near and (res - entry) >= 1.2 * risk_abs:
+            t1 = res
+        t2 = max(t2, t1 * 1.02)
+        t3 = max(t3, t2 * 1.02)
+
+        reward1 = t1 - entry
+        rr_t1 = reward1 / risk_abs if risk_abs > 0 else 0.0
+        cost = entry * PLAN_COST_PCT / 100
+        rr_net = (reward1 - cost) / (risk_abs + cost + entry * PLAN_SL_SLIP_PCT / 100) if risk_abs > 0 else 0.0
+
         wide_range = rng_pct > 40
-        if wide_range:
-            # Use fixed % targets - wide ranges give absurd projections
-            t1 = entry * 1.10
-            t2 = entry * 1.20
-            t3 = entry * 1.35
+        pf = []
+        if setup == "Breakdown": pf.append("breakdown")
+        if wide_range: pf.append("wide_range")
+        if risk_pct > PLAN_MAX_RISK_PCT: pf.append("risk_too_wide")
+        if res_near and (res - entry) < 1.2 * risk_abs: pf.append("resistance_near")
+        if rr_net < PLAN_MIN_RR_NET: pf.append("rr_low")
+        plan_valid = len(pf) == 0
+        actionable = plan_valid and entry_status == "In zone"
+
+        if pf:
+            plan_status = "No trade plan: " + ", ".join(pf)
+        elif entry_status == "In zone":
+            plan_status = "Price entry zone ke andar hai."
+        elif entry_status == "Above zone (wait)":
+            plan_status = "Price zone se upar - pullback ka wait."
         else:
-            rng_height = rng_hi - rng_lo
-            t1 = rng_hi if rng_hi > entry else entry * 1.05
-            t2 = t1 + rng_height * 0.5
-            t3 = t1 + rng_height
-            if t2 <= t1: t2 = t1 * 1.05
-            if t3 <= t2: t3 = t2 * 1.05
-            # Sanity cap - targets never exceed reasonable %
-            t1 = min(t1, entry * 1.30)
-            t2 = min(t2, entry * 1.45)
-            t3 = min(t3, entry * 1.60)
+            plan_status = "Price zone se neeche - structure dobara check karo."
 
-        plan_status = "Entry zone current range ke andar hai."
-        if price > rng_hi:   plan_status = "Price range ke upar breakout hua hai."
-        elif price < rng_lo: plan_status = "Price range se neeche - wait karo."
-        if wide_range:
-            plan_status = "Range bahut wide hai - targets % based (10/20/35%) rakhe gaye hain."
-
-        dq_ref = avg_dq_3m if avg_dq_3m > 0 else (avg_dq_1m if avg_dq_1m > 0 else 1.0)
-        today_dq = float(dq[-1]); today_dp = float(dp[-1])
-        today_up = bool(c[-1] > pc[-1])
-        today_x = today_dq / dq_ref if dq_ref > 0 else 0.0
-        last5 = dq[-5:] if n >= 5 else dq
-        last5_x = float(last5.mean() / dq_ref) if dq_ref > 0 else 0.0
+        # ---- fresh-trigger logic (reference = robust baseline, price direction required) ----
+        dq_ref = avg_dq_3m if np.isfinite(avg_dq_3m) and avg_dq_3m > 0 else (
+            avg_dq_1m if np.isfinite(avg_dq_1m) and avg_dq_1m > 0 else 1.0)
+        today_dq = float(dq[-1]) if np.isfinite(dq[-1]) else float("nan")
+        today_dp = float(dp[-1]) if np.isfinite(dp[-1]) else float("nan")
+        today_up = bool(ret_d[-1] > MOVE_THR)
+        today_x = today_dq / dq_ref if np.isfinite(today_dq) and dq_ref > 0 else 0.0
+        last5_x = _nm(dq[-5:]) / dq_ref if dq_ref > 0 else 0.0
+        last5_x = last5_x if np.isfinite(last5_x) else 0.0
+        ret_5d = (c[-1] / c[-6] - 1) * 100 if n >= 6 and c[-6] > 0 else 0.0
 
         fresh = "None"
-        if today_x >= 2 and today_dp >= (deliv_per_3m + 5) and today_up:
+        if today_x >= 2 and np.isfinite(today_dp) and today_dp >= (dp_base + 5) and today_up:
             fresh = "Spike today"
-        elif n >= 3:
-            r3 = dq[-3:]; r3_dp = dp[-3:]
-            if r3.mean() >= 2 * dq_ref and r3_dp.mean() >= (deliv_per_3m + 3) and today_up:
+        elif n >= 4:
+            r3_x = _nm(dq[-3:]) / dq_ref if dq_ref > 0 else 0.0
+            r3_dp = _nm(dp[-3:])
+            up_days3 = int((ret_d[-3:] > 0).sum())
+            ret3 = (c[-1] / c[-4] - 1) * 100 if c[-4] > 0 else 0.0
+            if (np.isfinite(r3_x) and r3_x >= 2 and np.isfinite(r3_dp) and r3_dp >= (dp_base + 3)
+                    and up_days3 >= 2 and ret3 > 0):
                 fresh = "Spike (last 3D)"
-        if fresh == "None" and last5_x >= 1.5 and net_flow_1m > 0:
+        if fresh == "None" and last5_x >= 1.5 and net_flow_1m > 0 and ret_5d > 0:
             fresh = "Building (5D)"
 
         icons = []
         for i in range(max(0, n - 5), n):
-            di = dq[i] / dq_ref if dq_ref else 0
-            pi = c[i] > pc[i]
+            di = dq[i] / dq_ref if dq_ref and np.isfinite(dq[i]) else 0
+            pi = ret_d[i] > 0
             if di >= 1.5 and pi:     icons.append("🟢")
             elif di >= 1.5 and not pi: icons.append("🔴")
             else:                    icons.append("⚪")
@@ -456,16 +675,17 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
 
         acc_days = 0; dist_days = 0
         for i in range(max(0, n - 21), n):
-            di = dq[i] / dq_ref if dq_ref else 0
-            if di >= 1.2 and c[i] > pc[i]:   acc_days += 1
-            elif di >= 1.2 and c[i] < pc[i]: dist_days += 1
+            di = dq[i] / dq_ref if dq_ref and np.isfinite(dq[i]) else 0
+            if di >= 1.2 and ret_d[i] > MOVE_THR:    acc_days += 1
+            elif di >= 1.2 and ret_d[i] < -MOVE_THR: dist_days += 1
 
         ret_1w = (c[-1] / c[-6] - 1) * 100 if n >= 6 and c[-6] > 0 else 0.0
         ret_1m = (c[-1] / c[-21] - 1) * 100 if n >= 21 and c[-21] > 0 else 0.0
-        ret_3m = (c[-1] / c[-63] - 1) * 100 if n >= 63 and c[-63] > 0 else 0.0
+        # was 0.0 whenever <63 sessions (looked like a real "0% return"); now NaN = "not available"
+        ret_3m = (c[-1] / c[-63] - 1) * 100 if n >= 63 and c[-63] > 0 else float("nan")
 
         to_1m = 0.0; to_3m = 0.0; tr_1m = 0.0; to_x = 0.0
-        trades_per_cr = 0.0; close_vs_avg = 0.0
+        trades_per_cr = 0.0; close_vs_avg = 0.0; tr_known = False
         try:
             if "TURNOVER_LACS" in g.columns:
                 to_arr = pd.to_numeric(g["TURNOVER_LACS"], errors="coerce").fillna(0).values / 100.0
@@ -475,8 +695,9 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
                 to_3m_avg = to_3m / max(1, len(to_arr[i3m:i1m])) if len(to_arr[i3m:i1m]) else 0.0
                 to_x = to_1m_avg / to_3m_avg if to_3m_avg > 0 else 0.0
             if "NO_OF_TRADES" in g.columns:
-                tr_arr = pd.to_numeric(g["NO_OF_TRADES"], errors="coerce").fillna(0).values
-                tr_1m = float(tr_arr[i1m:].mean()) if len(tr_arr[i1m:]) else 0.0
+                tr_arr = pd.to_numeric(g["NO_OF_TRADES"], errors="coerce").values
+                tr_known = bool(np.isfinite(tr_arr[i1m:]).any())
+                tr_1m = _nm(tr_arr[i1m:]) if tr_known else 0.0
                 to_1m_avg_for_ratio = to_1m / max(1, len(to_arr[i1m:])) if to_1m > 0 else 0.0
                 trades_per_cr = tr_1m / to_1m_avg_for_ratio if to_1m_avg_for_ratio > 0 else 0.0
             if "AVG_PRICE" in g.columns:
@@ -489,41 +710,48 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         except Exception:
             pass
 
-        delivery_score = 20 if deliv_qty_x >= 1.5 else 14 if deliv_qty_x >= 1.2 else 7 if deliv_qty_x >= 1.05 else 0
-        delivery_pct_score = 15 if deliv_per_chg >= 8 else 10 if deliv_per_chg >= 4 else 4 if deliv_per_chg > 0 else 0
-        flow_score = 20 if net_flow_1m >= 30 else 14 if net_flow_1m >= 15 else 7 if net_flow_1m > 0 else 0
-        trend_score = 15 if buy_weeks >= 4 else 11 if buy_weeks >= 3 else 6 if buy_weeks >= 2 else 0
-        setup_score = 10 if setup in ("In range (base)", "Breakout") else 0
-        structure_score = 10 if price >= rng_lo else 0
-        activity_score = 10 if today_dq >= dq_ref else 0
-        score = delivery_score + delivery_pct_score + flow_score + trend_score + setup_score + structure_score + activity_score
+        # circuit-locked: (almost) flat range with a big move - not a real, tradable accumulation
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rng_d = np.where(c > 0, (h - l) / c * 100, 99.0)
+        locked = (rng_d < 0.15) & (np.abs(ret_d) >= 1.8)
+        circuit = bool(locked[-1] or locked[-5:].sum() >= 2)
 
-        if score >= 70 and net_flow_1m > 20: signal = "Strong Accumulation"
-        elif score >= 50:                    signal = "Accumulation"
-        elif score >= 30:                    signal = "Neutral"
-        elif net_flow_1m < -15:              signal = "Distribution"
-        else:                                signal = "Low volume (ignore)"
-
-        if buy_weeks >= 3 and net_flow_1m > 10:     buying_status = "Continuing"
-        elif buy_weeks >= 2 and net_flow_1m > 0:    buying_status = "Just started"
-        elif buy_weeks <= 1 and net_flow_1m < 0:    buying_status = "Not buying"
-        else:                                       buying_status = "Fading"
+        # ---- per-stock hard gates (market-relative ones are added after the loop) ----
+        gf = []
+        if n < 41 or n_base < MIN_BASE_SESSIONS:
+            gf.append("history")
+        if cov_1m < MIN_COV_1M or cov_b < MIN_COV_BASE or not np.isfinite(dq[-1]):
+            gf.append("no_delivery")
+        if not last_day_ok:
+            gf.append("last_day_data")
+        if turnover_cr < SIG_MIN_TURNOVER_CR: gf.append("turnover")
+        if np.isfinite(dv_avg_1m) and dv_avg_1m < SIG_MIN_DELIV_VAL_CR: gf.append("deliv_value")
+        if not np.isfinite(dv_avg_1m): gf.append("deliv_value")
+        if price < SIG_MIN_PRICE: gf.append("penny")
+        if tr_known and tr_1m < SIG_MIN_TRADES: gf.append("trades")
+        if vmed > 0 and v[-1] < LOWVOL_FRAC * vmed: gf.append("low_volume_today")
+        if circuit: gf.append("circuit")
+        if str(sym).upper() in excl: gf.append("excluded:" + excl[str(sym).upper()])
+        if setup == "Breakdown": gf.append("breakdown")
+        if price < sma20 * 0.98 or dist_low < 2: gf.append("falling_knife")
+        if np.isfinite(sma50) and price < sma50 * 0.95: gf.append("below_50dma")
 
         rows.append({
             "Symbol": sym, "Sector": sector_map.get(sym, "Unknown"),
             "Price": round(price, 2), "Chg_Pct": round(chg_pct, 2),
             "Deliv_Qty_X": round(deliv_qty_x, 2),
-            "Deliv_Qty_1M": int(avg_dq_1m), "Deliv_Qty_3M": int(avg_dq_3m),
-            "Deliv_Per_1M": round(deliv_per_1m, 1), "Deliv_Per_3M": round(deliv_per_3m, 1),
+            "Deliv_Val_X_Adj": round(val_x, 2),
+            "Deliv_Val_Avg_Cr": round(dv_avg_1m, 2) if np.isfinite(dv_avg_1m) else np.nan,
+            "Deliv_Qty_1M": int(avg_dq_1m) if np.isfinite(avg_dq_1m) else 0,
+            "Deliv_Qty_3M": int(avg_dq_3m) if np.isfinite(avg_dq_3m) else 0,
+            "Deliv_Per_1M": round(deliv_per_1m, 1) if np.isfinite(deliv_per_1m) else 0.0,
+            "Deliv_Per_3M": round(deliv_per_3m, 1) if np.isfinite(deliv_per_3m) else 0.0,
             "Deliv_Per_Chg": round(deliv_per_chg, 1),
             "Deliv_Qty_DoD": round(dq_dod_pct, 1),
             "Deliv_Per_DoD": round(dp_dod_pp, 2),
             "Deliv_3D_Ratio": round(dq_3d_ratio, 2),
             "Net_Flow_1M": round(net_flow_1m, 1), "Net_Flow_3M": round(net_flow_3m, 1),
-            "Score": int(score), "Score_Delivery": int(delivery_score), "Score_DeliveryPct": int(delivery_pct_score),
-            "Score_Flow": int(flow_score), "Score_Trend": int(trend_score), "Score_Setup": int(setup_score),
-            "Score_Structure": int(structure_score), "Score_Activity": int(activity_score), "Signal": signal,
-            "Buying_Status": buying_status, "Buy_Weeks": int(buy_weeks),
+            "Buy_Weeks": int(buy_weeks),
             "Fresh": fresh, "Last5": last5_str,
             "Last5_X": round(last5_x, 2), "Today_X": round(today_x, 2),
             "Acc_Days": int(acc_days), "Dist_Days": int(dist_days),
@@ -531,6 +759,9 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
             "Range_Lo": round(rng_lo, 2), "Range_Hi": round(rng_hi, 2),
             "Range_Pct": round(rng_pct, 1),
             "Wide_Range": bool(wide_range),
+            "ATR_Pct": round(atr_pct, 2), "RR_T1": round(rr_t1, 2), "RR_Net": round(rr_net, 2),
+            "Resistance": round(res, 2) if np.isfinite(res) else np.nan,
+            "Plan_Valid": bool(plan_valid), "Plan_Fail": ",".join(pf), "Actionable": bool(actionable),
             "Entry": round(entry, 2),
             "Entry_Low": round(entry_low, 2), "Entry_High": round(entry_high, 2),
             "Entry_Zone": entry_zone, "Entry_Status": entry_status,
@@ -538,7 +769,8 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
             "SL": round(sl, 2), "Risk_Pct": round(risk_pct, 2),
             "T1": round(t1, 2), "T2": round(t2, 2), "T3": round(t3, 2),
             "Plan_Status": plan_status, "Avg_Turnover_Cr": round(turnover_cr, 2),
-            "Ret_1W": round(ret_1w, 2), "Ret_1M": round(ret_1m, 2), "Ret_3M": round(ret_3m, 2),
+            "Ret_1W": round(ret_1w, 2), "Ret_1M": round(ret_1m, 2),
+            "Ret_3M": round(ret_3m, 2) if np.isfinite(ret_3m) else np.nan,
             "Turnover_1M_Cr": round(to_1m, 2),
             "Turnover_3M_Cr": round(to_3m, 2),
             "Turnover_X": round(to_x, 2),
@@ -547,14 +779,103 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
             "Close_vs_Avg": round(close_vs_avg, 2),
             "Is_New_Listing": bool(is_new_listing),
             "Has_Split_Adjust": bool(had_split),
+            "Base_Sessions": int(n_base),
+            "Delivery_Cov_1M": round(cov_1m * 100, 0),
+            "_gf": gf, "_sma20": sma20, "_sma50": sma50, "_price": price,
+            "_today_dq_x": today_x, "_today_up": today_up,
         })
 
     scr = pd.DataFrame(rows)
     if scr.empty:
         return scr
+
+    # ================= market-relative layer + vectorised scoring =================
+    liq = scr.Avg_Turnover_Cr >= SIG_MIN_TURNOVER_CR
+    ref = scr[liq] if liq.sum() >= 30 else scr
+    mkt_ret_1m = float(ref.Ret_1M.median()) if len(ref) else 0.0
+    scr["RS_Mkt_1M"] = (scr.Ret_1M - mkt_ret_1m).round(2)
+    has50 = ref["_sma50"].notna()
+    breadth50 = float((ref.loc[has50, "_price"] > ref.loc[has50, "_sma50"]).mean() * 100) if has50.any() else 50.0
+    regime = "Bearish" if breadth50 < 35 else ("Bullish" if breadth50 > 55 else "Neutral")
+    scr["Regime"] = regime
+
+    # delivery-based components (60 pts)
+    s_deliv = np.array([_tier(x, [(2.0, 25), (1.5, 18), (1.25, 10)]) for x in scr.Deliv_Val_X_Adj])
+    s_dpct = np.array([_tier(x, [(8, 10), (5, 7), (3, 4)]) for x in scr.Deliv_Per_Chg])
+    s_flow = np.array([_tier(x, [(40, 15), (25, 11), (12, 6)]) for x in scr.Net_Flow_1M])
+    s_cons = np.array([_tier(x, [(4, 10), (3, 7)]) for x in scr.Buy_Weeks])
+    # independent price-based components (30 pts) - these are NOT derived from the delivery series
+    s_rs = np.array([_tier(x, [(6, 10), (3, 7), (1, 4)]) for x in scr.RS_Mkt_1M])
+    p, s20, s50 = scr["_price"].values, scr["_sma20"].values, scr["_sma50"].values
+    s_trend = np.where(p > s20, 4, 0) + np.where(np.isfinite(s50) & (p > s50), 3, 0) \
+        + np.where(np.isfinite(s50) & (s20 > s50), 3, 0)
+    s_struct = s_rs + s_trend                                   # 20
+    s_setup = np.where(scr.Setup == "Breakout", 10, np.where(scr.Setup == "In range (base)", 6, 0))
+    # activity (10): today's delivery above baseline on an up day + NSE turnover (independent source)
+    s_act = np.where((scr["_today_dq_x"] >= 1.2) & scr["_today_up"], 5, 0) + np.where(scr.Turnover_X >= 1.3, 5, 0)
+    score = s_deliv + s_dpct + s_flow + s_cons + s_struct + s_setup + s_act
+
+    scr["Score_Delivery"], scr["Score_DeliveryPct"], scr["Score_Flow"] = s_deliv, s_dpct, s_flow
+    scr["Score_Trend"], scr["Score_Setup"] = s_cons, s_setup
+    scr["Score_Structure"], scr["Score_Activity"] = s_struct, s_act
+    scr["Score"] = score.astype(int)
+
+    # market-relative / confirmation gates
+    gf = scr["_gf"].tolist()
+    indep = (s_struct + s_setup)
+    for i in range(len(scr)):
+        if scr.RS_Mkt_1M.iat[i] < -2: gf[i] = gf[i] + ["lagging_market"]
+        if indep[i] < 12:             gf[i] = gf[i] + ["no_price_confirmation"]
+    scr["Gate_Fail"] = [",".join(x) for x in gf]
+    passed = np.array([len(x) == 0 for x in gf])
+
+    thr = ACC_MIN_SCORE + (BEAR_EXTRA if regime == "Bearish" else 0)
+    cand = (passed & (scr.Score >= thr) & (scr.Net_Flow_1M >= 12)
+            & (scr.Deliv_Val_X_Adj >= 1.25)).values
+    cap_n = int(np.clip(round(MAX_SIGNAL_PCT * len(scr)), MAX_SIGNALS_MIN, MAX_SIGNALS_MAX))
+    rank = pd.Series(np.nan, index=scr.index)
+    if cand.any():
+        order = scr[cand].sort_values(["Score", "Deliv_Val_X_Adj"], ascending=False).index
+        rank.loc[order] = np.arange(1, len(order) + 1)
+    scr["Signal_Rank"] = rank
+    is_acc = cand & (rank.fillna(1e9) <= cap_n).values
+    strong = (is_acc & (scr.Score >= STRONG_MIN_SCORE).values & (scr.Net_Flow_1M >= 30).values
+              & (scr.Buy_Weeks >= 3).values & (scr.Deliv_Val_X_Adj >= 1.5).values
+              & (scr.Stage != "Extended (already ran)").values & (regime != "Bearish"))
+    data_bad = scr.Gate_Fail.str.contains("history|no_delivery|last_day_data", regex=True).values
+    sig = np.select(
+        [strong, is_acc, data_bad, (scr.Score >= 25).values, (scr.Net_Flow_1M < -15).values],
+        ["Strong Accumulation", "Accumulation", "Insufficient data", "Neutral", "Distribution"],
+        default="Low volume (ignore)")
+    scr["Signal"] = sig
+    scr["Score_Version"] = SCORE_VERSION
+    try:
+        scr["Valid_Until"] = f"{pd.bdate_range(last_date, periods=SIGNAL_VALID_SESSIONS + 1)[-1]:%Y-%m-%d}"
+    except Exception:
+        scr["Valid_Until"] = ""
+    scr["Time_Stop_Days"] = TIME_STOP_SESSIONS
+    scr["Actionable"] = scr["Actionable"] & scr.Signal.isin(ACC_SIGNALS)
+
+    scr = scr.drop(columns=[c for c in scr.columns if c.startswith("_")])
+
+    buy = np.select(
+        [(scr.Buy_Weeks >= 3) & (scr.Net_Flow_1M > 10), (scr.Buy_Weeks >= 2) & (scr.Net_Flow_1M > 0),
+         (scr.Buy_Weeks <= 1) & (scr.Net_Flow_1M < 0)],
+        ["Continuing", "Just started", "Not buying"], default="Fading")
+    scr["Buying_Status"] = buy
+
     if min_turnover_cr and min_turnover_cr > 0:
         scr = scr[scr.Avg_Turnover_Cr >= min_turnover_cr]
-    return scr.reset_index(drop=True)
+    scr = scr.reset_index(drop=True)
+    gate_counts = {}
+    for s_ in scr.Gate_Fail:
+        for k in (x.split(":")[0] for x in s_.split(",") if x):
+            gate_counts[k] = gate_counts.get(k, 0) + 1
+    scr.attrs["stats"] = {"excluded_non_eq": int(excluded_non_eq), "regime": regime,
+                          "breadth50": round(breadth50, 1), "last_day_delivery_cov": round(last_day_cov * 100, 1),
+                          "last_day_ok": bool(last_day_ok), "signal_cap": cap_n, "gate_counts": gate_counts,
+                          "score_version": SCORE_VERSION}
+    return scr
 
 
 def symbol_view(hist, symbol, adjust=True):
@@ -651,7 +972,7 @@ def _trend_label(p, d50, d200, short=False):
     return "🔴 Bearish (below 50 & 200 DMA)" if not short else "🔴 Bearish"
 
 
-def market_breadth(hist, scr, nifty=None):
+def market_breadth(hist, scr, nifty=None, long_stats=None):
     out = {
         "total": 0, "total_20": 0, "total_50": 0, "total_200": 0,
         "above_20dma": 0, "above_50dma": 0, "above_200dma": 0,
@@ -697,6 +1018,18 @@ def market_breadth(hist, scr, nifty=None):
                 if c[-1] > c[-w:].mean():
                     counts[w] += 1
 
+    if denom[200] == 0 and long_stats is not None and not long_stats.empty and "Above_200DMA" in long_stats.columns:
+        try:      # 65 sessions can't give a 200DMA; use the Action-built long_stats (only if reasonably fresh)
+            ls_asof = pd.to_datetime(long_stats["LT_Asof"].iloc[0])
+            if abs((last_day - ls_asof).days) <= 5:
+                ls = long_stats[long_stats.Above_200DMA.notna()]
+                if univ is not None:
+                    ls = ls[ls.Symbol.isin(univ)]
+                if len(ls):
+                    counts[200] = int((ls.Above_200DMA == 1).sum())
+                    denom[200] = int(len(ls))
+        except Exception:
+            pass
     out["above_20dma"], out["above_50dma"], out["above_200dma"] = counts[20], counts[50], counts[200]
     out["total_20"], out["total_50"], out["total_200"] = denom[20], denom[50], denom[200]
     out["total"] = denom[20]
@@ -741,21 +1074,123 @@ def market_breadth(hist, scr, nifty=None):
     return out
 
 
+# ============ LONG-TERM STATS (200DMA / 52W) ============ #
+LONG_STATS_CSV = os.path.join(DATA_DIR, "long_stats.csv")
+LONG_DAYS = 260
+
+
+def compute_long_stats(hist_long, min_sessions=50):
+    """Per-symbol 200DMA + 52-week stats from ~1y of bhavcopy (split-adjusted, EQ-only symbols)."""
+    if hist_long is None or hist_long.empty:
+        return pd.DataFrame()
+    h = hist_long.copy()
+    if "SERIES" in h.columns:
+        bad = set(h.loc[h["SERIES"].astype(str) != "EQ", "Symbol"])
+        h = h[~h.Symbol.isin(bad)]
+    h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
+    h = h.dropna(subset=["Date", "CLOSE_PRICE"])
+    if h.empty:
+        return pd.DataFrame()
+    asof = pd.Timestamp(h.Date.max())
+    rows = []
+    for sym, g in h.groupby("Symbol", sort=False):
+        g = g.sort_values("Date")
+        if g.Date.iloc[-1] != asof:
+            continue
+        g, _ = _adjust_splits(g)
+        c = g["CLOSE_PRICE"].astype(float).values
+        n = len(c)
+        if n < min_sessions:
+            continue
+        hi = float(g["HIGH_PRICE"].astype(float).values[-252:].max())
+        lo = float(g["LOW_PRICE"].astype(float).values[-252:].min())
+        has200 = n >= 200
+        d200 = float(c[-200:].mean()) if has200 else np.nan
+        rows.append({
+            "Symbol": sym, "Sessions_LT": int(n),
+            "Dist_200DMA": round((c[-1] / d200 - 1) * 100, 2) if has200 else np.nan,
+            "Above_200DMA": (1.0 if c[-1] > d200 else 0.0) if has200 else np.nan,
+            "High_52W": round(hi, 2), "Low_52W": round(lo, 2),
+            "From_52W_High": round((c[-1] / hi - 1) * 100, 2) if hi > 0 else np.nan,
+            "From_52W_Low": round((c[-1] / lo - 1) * 100, 2) if lo > 0 else np.nan,
+            "LT_Asof": f"{asof:%Y-%m-%d}",
+        })
+    return pd.DataFrame(rows)
+
+
+def save_long_stats(df):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        df.to_csv(LONG_STATS_CSV, index=False)
+        return True
+    except Exception:
+        return False
+
+
+def load_long_stats():
+    try:
+        if os.path.exists(LONG_STATS_CSV):
+            return pd.read_csv(LONG_STATS_CSV)
+    except Exception:
+        pass
+    return pd.DataFrame()
+
+
+def merge_long_stats(scr, ls):
+    if scr is None or scr.empty or ls is None or ls.empty:
+        return scr
+    attrs = dict(getattr(scr, "attrs", {}))
+    cols = ["Symbol", "Dist_200DMA", "Above_200DMA", "From_52W_High", "From_52W_Low", "Sessions_LT"]
+    cols = [c for c in cols if c in ls.columns]
+    out = scr.drop(columns=[c for c in cols if c != "Symbol" and c in scr.columns]).merge(
+        ls[cols], on="Symbol", how="left")
+    out.attrs = attrs
+    return _apply_long_trend_gate(out)
+
+
+def _apply_long_trend_gate(out):
+    """Stocks far below their 200DMA cannot be Accumulation (needs long_stats; no-op when missing)."""
+    try:
+        if "Dist_200DMA" not in out.columns or "Signal" not in out.columns:
+            return out
+        bad = out.Signal.isin(ACC_SIGNALS) & (pd.to_numeric(out.Dist_200DMA, errors="coerce") < -10)
+        if bad.any():
+            out.loc[bad, "Signal"] = "Neutral"
+            if "Gate_Fail" in out.columns:
+                out.loc[bad, "Gate_Fail"] = (out.loc[bad, "Gate_Fail"].astype(str) + ",below_200dma").str.lstrip(",")
+            if "Signal_Rank" in out.columns:
+                out.loc[bad, "Signal_Rank"] = np.nan
+    except Exception:
+        pass
+    return out
+
+
 # ============ SIGNAL LOG ============ #
 def load_signal_log():
     if not os.path.exists(SIGNALS_CSV):
         return pd.DataFrame()
     try:
         df = pd.read_csv(SIGNALS_CSV)
+        if "signal" in df.columns:                 # old logs held every stock; only accumulation rows are signals
+            df = df[df["signal"].isin(ACC_SIGNALS)]
+        if "ver" in df.columns:
+            df["ver"] = df["ver"].fillna("v11")
         if "run_date" in df.columns:
             df["run_date"] = pd.to_datetime(df["run_date"], errors="coerce")
-        return df
+        return df.reset_index(drop=True)
     except Exception:
         return pd.DataFrame()
 
 
+LOG_COLS = ["run_date", "symbol", "signal", "score", "price", "entry", "sl", "t1", "t2", "t3", "ver",
+            "stage", "setup", "fresh", "regime", "entry_status", "entry_low", "entry_high", "valid_until",
+            "rr_net", "atr_pct", "buying_status", "deliv_val_x", "net_flow", "buy_weeks", "rs_mkt_1m",
+            "signal_age", "plan_valid", "actionable", "sector"]
+
+
 def log_signals(scr, asof):
-    """Log ONLY accumulation signals. (Logging every stock made every stock look like a repeat.)"""
+    """Log ONLY accumulation signals, with the context needed to analyse later which filter works.
+    Only the daily job should call this (the app must stay read-only: Streamlit Cloud disk is ephemeral)."""
     if scr is None or scr.empty:
         return 0
     try:
@@ -774,64 +1209,56 @@ def log_signals(scr, asof):
                 "t1": float(r.get("T1", 0) or 0),
                 "t2": float(r.get("T2", 0) or 0),
                 "t3": float(r.get("T3", 0) or 0),
+                "ver": SCORE_VERSION,
+                "stage": str(r.get("Stage", "")), "setup": str(r.get("Setup", "")),
+                "fresh": str(r.get("Fresh", "")), "regime": str(r.get("Regime", "")),
+                "entry_status": str(r.get("Entry_Status", "")),
+                "entry_low": float(r.get("Entry_Low", 0) or 0), "entry_high": float(r.get("Entry_High", 0) or 0),
+                "valid_until": str(r.get("Valid_Until", "")),
+                "rr_net": float(r.get("RR_Net", 0) or 0), "atr_pct": float(r.get("ATR_Pct", 0) or 0),
+                "buying_status": str(r.get("Buying_Status", "")),
+                "deliv_val_x": float(r.get("Deliv_Val_X_Adj", 0) or 0),
+                "net_flow": float(r.get("Net_Flow_1M", 0) or 0), "buy_weeks": int(r.get("Buy_Weeks", 0) or 0),
+                "rs_mkt_1m": float(r.get("RS_Mkt_1M", 0) or 0),
+                "signal_age": int(r.get("Signal_Age", 1) or 1),
+                "plan_valid": bool(r.get("Plan_Valid", False)), "actionable": bool(r.get("Actionable", False)),
+                "sector": str(r.get("Sector", "")),
             })
-        new_df = pd.DataFrame(rows, columns=["run_date", "symbol", "signal", "score", "price",
-                                             "entry", "sl", "t1", "t2", "t3"])
+        new_df = pd.DataFrame(rows, columns=LOG_COLS)
         if os.path.exists(SIGNALS_CSV):
             old = pd.read_csv(SIGNALS_CSV)
             old = old[old["run_date"].astype(str) != rd]
             combined = pd.concat([old, new_df], ignore_index=True)
         else:
             combined = new_df
+        combined = combined[combined["signal"].isin(ACC_SIGNALS)]      # purge old non-accumulation rows
+        if "ver" in combined.columns:
+            combined["ver"] = combined["ver"].fillna("v11")
         try:
             combined["_d"] = pd.to_datetime(combined["run_date"], errors="coerce")
             cutoff = pd.Timestamp(asof) - pd.Timedelta(days=180)
             combined = combined[combined["_d"] >= cutoff].drop(columns=["_d"])
         except Exception:
             pass
-        combined.to_csv(SIGNALS_CSV, index=False)
+        extra = [c for c in combined.columns if c not in LOG_COLS]
+        combined[LOG_COLS + extra].to_csv(SIGNALS_CSV, index=False)
         return len(rows)
     except Exception:
         return 0
 
 
 def signal_outcomes(hist):
-    log = load_signal_log()
-    if log.empty or hist is None or hist.empty:
+    """Per logged signal: did the trade actually trigger, and did it hit SL / T1 / T2 / T3 afterwards?
+    (Now goes through the same simulator as the dashboard, so entry trigger, splits, expiry are respected.)"""
+    od = outcome_dashboard(hist, current_only=False, dedupe=False)
+    if od is None or od.empty:
         return pd.DataFrame()
-    h = hist.copy()
-    h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
-    h = h.dropna(subset=["Date", "Symbol", "LOW_PRICE", "HIGH_PRICE"])
-    grouped = {sym: g.sort_values("Date") for sym, g in h.groupby("Symbol")}
-    out_rows = []
-    for _, r in log.iterrows():
-        try:
-            sym = str(r["symbol"])
-            rd = pd.to_datetime(r["run_date"])
-            sl = float(r.get("sl", 0) or 0)
-            t1 = float(r.get("t1", 0) or 0)
-            t2 = float(r.get("t2", 0) or 0)
-            t3 = float(r.get("t3", 0) or 0)
-            g = grouped.get(sym)
-            if g is None or rd is None or pd.isna(rd):
-                continue
-            after = g[g.Date > rd]
-            if after.empty:
-                out_rows.append({"run_date": rd, "symbol": sym,
-                                 "hit_sl": 0, "hit_t1": 0, "hit_t2": 0, "hit_t3": 0,
-                                 "days_tracked": 0})
-                continue
-            out_rows.append({
-                "run_date": rd, "symbol": sym,
-                "hit_sl": int((after.LOW_PRICE <= sl).any()) if sl > 0 else 0,
-                "hit_t1": int((after.HIGH_PRICE >= t1).any()) if t1 > 0 else 0,
-                "hit_t2": int((after.HIGH_PRICE >= t2).any()) if t2 > 0 else 0,
-                "hit_t3": int((after.HIGH_PRICE >= t3).any()) if t3 > 0 else 0,
-                "days_tracked": len(after),
-            })
-        except Exception:
-            continue
-    return pd.DataFrame(out_rows)
+    return pd.DataFrame({
+        "run_date": od.run_date, "symbol": od.symbol,
+        "hit_sl": (od.status == "SL").astype(int),
+        "hit_t1": od.hit_t1.astype(int), "hit_t2": od.hit_t2.astype(int), "hit_t3": od.hit_t3.astype(int),
+        "days_tracked": od.days_tracked.astype(int),
+    })
 
 
 def _episodes(dates, gap_days):
@@ -845,6 +1272,38 @@ def _episodes(dates, gap_days):
     return eps
 
 
+def _signal_age(scr, log, asof):
+    """Consecutive logged sessions (same scoring version) the symbol has been a signal, today = 1.
+    0 for non-signals. Old-version log rows are ignored so v11 history cannot inflate the age."""
+    ages = np.where(scr.Signal.isin(ACC_SIGNALS), 1, 0)
+    try:
+        if "ver" not in log.columns:
+            return ages
+        lg = log[log["ver"].astype(str) == SCORE_VERSION].copy()
+        lg["run_date"] = pd.to_datetime(lg["run_date"], errors="coerce")
+        a = pd.Timestamp(asof).normalize()
+        lg = lg[lg.run_date < a].dropna(subset=["run_date"])
+        if lg.empty:
+            return ages
+        cal = sorted(lg.run_date.unique())                       # logged sessions, oldest -> newest
+        by_day = {d: set(g.symbol) for d, g in lg.groupby("run_date")}
+        out = []
+        for sym, base in zip(scr.Symbol, ages):
+            if base == 0:
+                out.append(0)
+                continue
+            k = 1
+            for d in reversed(cal):
+                if sym in by_day[d]:
+                    k += 1
+                else:
+                    break
+            out.append(k)
+        return np.array(out)
+    except Exception:
+        return ages
+
+
 def reentry_stats(scr, asof, outcomes=None, window_days=120, gap_days=7):
     """Re-entry = stock showed an accumulation signal, went quiet for > gap_days, and is back.
     Consecutive days of the same signal are ONE episode, not a repeat.
@@ -856,10 +1315,14 @@ def reentry_stats(scr, asof, outcomes=None, window_days=120, gap_days=7):
     out["Reentry"] = "🆕 First time"
     out["Appearances_120D"] = 1
     out["Days_Since_First"] = 0
+    out["Signal_Age"] = np.where(out.Signal.isin(ACC_SIGNALS), 1, 0)
     log = load_signal_log()
     if log.empty or "run_date" not in log.columns:
+        out["New_Signal"] = out.Signal_Age.eq(1)
         out.attrs = attrs
         return out
+    out["Signal_Age"] = _signal_age(out, log, asof)
+    out["New_Signal"] = out.Signal_Age.eq(1)
     log["run_date"] = pd.to_datetime(log["run_date"], errors="coerce")
     asof_ts = pd.Timestamp(asof).normalize()
     recent = log[(log.run_date >= asof_ts - pd.Timedelta(days=window_days))
@@ -926,6 +1389,8 @@ def compute_10d_bhavcopy(hist, sector_map=None):
     if hist is None or hist.empty:
         return pd.DataFrame()
     h = hist.copy()
+    if "SERIES" in h.columns:                      # BE series delivery is forced 100% -> misleading
+        h = h[h["SERIES"].astype(str) == "EQ"]
     h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
     h = h.dropna(subset=["Date", "Symbol", "CLOSE_PRICE"]).sort_values(["Symbol", "Date"])
     dates = sorted(h.Date.unique())[-10:]
@@ -970,27 +1435,178 @@ def compute_10d_bhavcopy(hist, sector_map=None):
     return pd.DataFrame(rows).sort_values(["Activity_Score", "Ret_10D"], ascending=False).reset_index(drop=True)
 
 
-def outcome_dashboard(hist, log=None):
-    """Research backtest: valid logged entry signals only. Same-day SL wins if both SL/T1 touch."""
-    if log is None: log = load_signal_log()
-    if hist is None or hist.empty or log is None or log.empty: return pd.DataFrame()
-    h=hist.copy(); h["Date"]=pd.to_datetime(h["Date"],errors="coerce")
-    h=h.dropna(subset=["Date","Symbol","LOW_PRICE","HIGH_PRICE","CLOSE_PRICE"])
-    grouped={s:g.sort_values("Date") for s,g in h.groupby("Symbol")}
-    rows=[]
-    for _,r in log.iterrows():
+def _prepare_log(log, current_only=True, dedupe=True, gap_days=7):
+    lg = log.copy()
+    if "signal" in lg.columns:
+        lg = lg[lg["signal"].isin(ACC_SIGNALS)]
+    lg["run_date"] = pd.to_datetime(lg["run_date"], errors="coerce")
+    lg = lg.dropna(subset=["run_date"])
+    lg["ver"] = lg["ver"].fillna("v11").astype(str) if "ver" in lg.columns else "v11"
+    if current_only:
+        lg = lg[lg["ver"] == SCORE_VERSION]
+    if dedupe and not lg.empty:
+        # one trade per EPISODE: the same stock re-logged on consecutive days is ONE idea, not many samples
+        keep = set()
+        for sym, g in lg.groupby("symbol"):
+            for ep in _episodes(g.run_date, gap_days):
+                keep.add((sym, ep[0]))
+        lg = lg[[(sy, d) in keep for sy, d in zip(lg.symbol, lg.run_date)]]
+    return lg.sort_values("run_date").reset_index(drop=True)
+
+
+def outcome_dashboard(hist, log=None, nifty=None, current_only=True, dedupe=True):
+    """Realistic replay of every logged signal:
+      pending -> entry must actually trigger (limit if entry <= signal price, else stop-buy) within the validity
+      window, else 'No entry'; gaps fill at the open; split events after the signal rescale the logged levels;
+      SL is checked before T1 on the same bar; time-stop after TIME_STOP_SESSIONS; costs and stop slippage deducted.
+    status: No entry | Pending | Open | SL | T1 | Time.   T2/T3 are tracked as hit flags (reached before SL)."""
+    if log is None:
+        log = load_signal_log()
+    if hist is None or hist.empty or log is None or log.empty:
+        return pd.DataFrame()
+    lg = _prepare_log(log, current_only, dedupe)
+    if lg.empty:
+        return pd.DataFrame()
+    h = hist.copy()
+    h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
+    h = h.dropna(subset=["Date", "Symbol", "LOW_PRICE", "HIGH_PRICE", "CLOSE_PRICE"])
+    syms = set(lg.symbol.astype(str))
+    grouped = {}
+    for sym, g in h[h.Symbol.isin(syms)].groupby("Symbol"):
+        g = g.sort_values("Date").reset_index(drop=True)
+        ratio = _split_ratio(g) if "PREV_CLOSE" in g.columns else np.ones(len(g))
+        opn = g["OPEN_PRICE"].astype(float).values if "OPEN_PRICE" in g.columns else g["CLOSE_PRICE"].astype(float).values
+        grouped[sym] = (g["Date"].values.astype("datetime64[ns]"), np.where(np.isfinite(opn), opn, g["CLOSE_PRICE"].astype(float).values),
+                        g["HIGH_PRICE"].astype(float).values, g["LOW_PRICE"].astype(float).values,
+                        g["CLOSE_PRICE"].astype(float).values, ratio)
+    nd = nc = None
+    try:
+        if nifty is not None and not nifty.empty:
+            nd = pd.to_datetime(nifty["Date"]).values.astype("datetime64[ns]"); nc = nifty["Close"].astype(float).values
+    except Exception:
+        nd = nc = None
+
+    def _bench(dt):
+        if nd is None:
+            return np.nan
+        k = np.searchsorted(nd, np.datetime64(dt), side="right") - 1
+        return float(nc[k]) if k >= 0 else np.nan
+
+    rows = []
+    for r in lg.itertuples(index=False):
         try:
-            sym=str(r.symbol); entry=float(r.entry); sl=float(r.sl); t1=float(r.t1); rd=pd.Timestamp(r.run_date)
-            if entry<=0 or sl<=0 or t1<=entry: continue
-            g=grouped.get(sym); after=g[g.Date>rd] if g is not None else pd.DataFrame()
-            status="Open"; ret=0.0; days=0
-            for _,bar in after.iterrows():
-                days+=1; low=float(bar.LOW_PRICE); high=float(bar.HIGH_PRICE); close=float(bar.CLOSE_PRICE)
-                if low<=sl:
-                    status="SL"; ret=(sl/entry-1)*100; break
-                if high>=t1:
-                    status="T1"; ret=(t1/entry-1)*100; break
-                ret=(close/entry-1)*100
-            rows.append({"run_date":rd,"symbol":sym,"status":status,"return_pct":ret,"days":days})
-        except Exception: continue
+            sym = str(r.symbol); rd = np.datetime64(pd.Timestamp(r.run_date))
+            entry, sl, t1, t2, t3 = (float(getattr(r, k)) for k in ("entry", "sl", "t1", "t2", "t3"))
+            price = float(getattr(r, "price", 0) or 0) or entry
+            if entry <= 0 or sl <= 0 or sl >= entry or t1 <= entry:
+                continue
+            if sym not in grouped:
+                continue
+            D, O, H, L, C, ratio = grouped[sym]
+            f = float(np.prod(ratio[D > rd]))                 # splits/bonus after the signal -> rescale levels
+            entry, sl, t1, t2, t3, price = (x * f for x in (entry, sl, t1, t2, t3, price))
+            n = len(D); i0 = int(np.searchsorted(D, rd, side="right"))
+            valid_n = SIGNAL_VALID_SESSIONS
+            vu = getattr(r, "valid_until", None)
+            if isinstance(vu, str) and vu:
+                try:
+                    valid_n = max(1, int(np.searchsorted(D, np.datetime64(pd.Timestamp(vu)), side="right")) - i0) \
+                        if pd.Timestamp(vu) <= pd.Timestamp(D[-1]) else SIGNAL_VALID_SESSIONS
+                except Exception:
+                    pass
+            base = {"run_date": pd.Timestamp(r.run_date), "symbol": sym, "ver": getattr(r, "ver", "v11"),
+                    "status": "Pending", "return_pct": 0.0, "gross_pct": 0.0, "days": 0, "days_tracked": max(0, n - i0),
+                    "days_to_fill": np.nan, "fill_px": np.nan, "risk_pct": (entry - sl) / entry * 100,
+                    "r_mult": np.nan, "hit_t1": 0, "hit_t2": 0, "hit_t3": 0, "bench_pct": np.nan, "alpha_pct": np.nan}
+            if i0 >= n:
+                rows.append(base); continue
+            mode = "limit" if entry <= price * 1.0005 else "stop"
+            fj = None; fill = np.nan
+            for j in range(i0, min(n, i0 + valid_n)):
+                if mode == "limit" and L[j] <= entry:
+                    fill = min(O[j], entry); fj = j; break
+                if mode == "stop" and H[j] >= entry:
+                    fill = max(O[j], entry)
+                    if fill > entry * 1.02:                  # gapped far above the trigger: not a clean fill
+                        break
+                    fj = j; break
+            if fj is None:
+                base["status"] = "Pending" if n < i0 + valid_n else "No entry"
+                rows.append(base); continue
+            base["days_to_fill"] = fj - i0 + 1; base["fill_px"] = round(fill, 2)
+            base["risk_pct"] = (fill - sl) / fill * 100 if fill > sl else np.nan
+            ex = None; st_ = "Open"; xj = n - 1
+            for j in range(fj, n):
+                held = j - fj + 1
+                if L[j] <= sl or (j > fj and O[j] <= sl):
+                    ex = O[j] if (j > fj and O[j] <= sl) else sl; st_ = "SL"; xj = j; break
+                if H[j] >= t1 or (j > fj and O[j] >= t1):
+                    ex = O[j] if (j > fj and O[j] >= t1) else t1; st_ = "T1"; xj = j; break
+                if held >= TIME_STOP_SESSIONS:
+                    ex = C[j]; st_ = "Time"; xj = j; break
+            if ex is None:
+                ex = C[n - 1]
+            gross = (ex / fill - 1) * 100
+            net = gross - PLAN_COST_PCT - (PLAN_SL_SLIP_PCT if st_ == "SL" else 0.0)
+            base.update({"status": st_, "gross_pct": round(gross, 2), "return_pct": round(net, 2),
+                         "days": xj - fj + 1})
+            if base["risk_pct"] and np.isfinite(base["risk_pct"]) and base["risk_pct"] > 0:
+                base["r_mult"] = round(net / base["risk_pct"], 2)
+            if st_ == "T1":                                   # did it keep running to T2 / T3 before the stop?
+                base["hit_t1"] = 1
+                for k in range(xj, min(n, fj + TIME_STOP_SESSIONS)):
+                    if k > xj and L[k] <= sl:
+                        break
+                    if H[k] >= t2: base["hit_t2"] = 1
+                    if H[k] >= t3:
+                        base["hit_t3"] = 1; break
+            b0, b1 = _bench(D[fj]), _bench(D[xj])
+            if np.isfinite(b0) and np.isfinite(b1) and b0 > 0:
+                base["bench_pct"] = round((b1 / b0 - 1) * 100, 2)
+                base["alpha_pct"] = round(base["return_pct"] - base["bench_pct"], 2)
+            rows.append(base)
+        except Exception:
+            continue
     return pd.DataFrame(rows)
+
+
+def outcome_summary(od):
+    """Honest summary: closed trades and open mark-to-market are reported separately; expectancy is computed
+    from win-rate x avg win - loss-rate x avg loss (in % and in R), after costs."""
+    out = {"signals": 0}
+    if od is None or od.empty:
+        return out
+    trig = od[od.status.isin(["SL", "T1", "Time", "Open"])]
+    closed = trig[trig.status != "Open"]
+    opn = trig[trig.status == "Open"]
+    out.update({
+        "signals": int(len(od)), "no_entry": int((od.status == "No entry").sum()),
+        "pending": int((od.status == "Pending").sum()), "triggered": int(len(trig)),
+        "closed": int(len(closed)), "open": int(len(opn)),
+        "symbols": int(od.symbol.nunique()),
+        "t1": int((closed.status == "T1").sum()), "sl": int((closed.status == "SL").sum()),
+        "time": int((closed.status == "Time").sum()),
+    })
+    out["fill_rate"] = round(100 * out["triggered"] / max(1, out["triggered"] + out["no_entry"]), 1)
+    if len(closed):
+        w = closed[closed.return_pct > 0]; lo = closed[closed.return_pct <= 0]
+        wr = len(w) / len(closed)
+        aw = float(w.return_pct.mean()) if len(w) else 0.0; al = float(-lo.return_pct.mean()) if len(lo) else 0.0
+        out.update({"win_rate_closed": round(wr * 100, 1), "avg_win": round(aw, 2), "avg_loss": round(al, 2),
+                    "expectancy_pct": round(wr * aw - (1 - wr) * al, 2),
+                    "expectancy_r": round(float(closed.r_mult.mean()), 2) if closed.r_mult.notna().any() else np.nan,
+                    "profit_factor": round(float(w.return_pct.sum() / -lo.return_pct.sum()), 2)
+                    if len(lo) and lo.return_pct.sum() < 0 else np.nan,
+                    "avg_days": round(float(closed.days.mean()), 1)})
+        out["t2_of_t1"] = round(100 * closed.hit_t2.sum() / max(1, (closed.status == "T1").sum()), 1)
+        out["t3_of_t1"] = round(100 * closed.hit_t3.sum() / max(1, (closed.status == "T1").sum()), 1)
+        if closed.alpha_pct.notna().any():
+            out["avg_alpha"] = round(float(closed.alpha_pct.mean()), 2)
+    if len(opn):
+        out["open_mtm_avg"] = round(float(opn.return_pct.mean()), 2)
+        out["open_losing"] = int((opn.return_pct < 0).sum())
+    if len(trig):       # everything that triggered, open positions marked to market
+        out["all_triggered_win_pct"] = round(100 * float((trig.return_pct > 0).mean()), 1)
+        out["all_triggered_avg"] = round(float(trig.return_pct.mean()), 2)
+    out["sample_ok"] = bool(len(closed) >= 30)
+    return out

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.nse_cache/
+*.db
+.env
+.streamlit/secrets.toml
