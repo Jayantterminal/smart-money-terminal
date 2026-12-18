@@ -1,18 +1,24 @@
 {
-  "asof": "2026-12-17",
-  "run_at_ist": "2026-12-18 00:04",
-  "stocks": 1210,
-  "accumulation": 375,
-  "fresh": 141,
-  "logged": 375,
+  "asof": "2026-12-18",
+  "run_at_ist": "2026-12-18 23:46",
+  "stocks": 1174,
+  "accumulation": 25,
+  "fresh": 175,
+  "logged": 25,
   "min_turnover_cr": 5.0,
   "info": {
-    "days": 61,
+    "days": 65,
     "errors": 0,
     "missing": 0,
     "delivery_cov": 92.7,
-    "dropped": 0
+    "dropped": 0,
+    "invalid": 0,
+    "long_days": 244
   },
   "deals_stale": false,
+  "score_version": "v12",
+  "regime": "Neutral",
+  "last_day_delivery_cov": 100.0,
+  "new_signals": 25,
   "telegram": "sent"
 }
