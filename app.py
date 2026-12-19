@@ -72,11 +72,11 @@ st.markdown("""
 .pill.g{border-color:#166534;background:#0d2a1a}.pill.y{border-color:#854d0e;background:#2a200a}
 .pill.r{border-color:#7f1d1d;background:#2a0d0d}
 /* NSE-style screen cards: the whole card is the tap target */
-[class*="st-key-card_"]{position:relative;border:1px solid #2a2a38;border-radius:18px;padding:18px 22px;
+[class*="st-key-card_"]{border:1px solid #2a2a38;border-radius:18px;padding:18px 22px;
  background:#0e0e17;margin-bottom:6px;transition:border-color .15s}
 [class*="st-key-card_"]:hover{border-color:#8b7cf6}
-[class*="st-key-card_"] [data-testid="stButton"]{position:absolute;inset:0;z-index:5}
-[class*="st-key-card_"] button{width:100%;height:100%;opacity:0;cursor:pointer}
+[class*="st-key-card_"] button{width:100%;border-radius:12px;border:1px solid #3a3a4c;background:#171722;color:#cfcfdc}
+[class*="st-key-card_"] button:hover{border-color:#8b7cf6;color:#fff}
 .ct{font-size:1.08rem;font-weight:600;color:#f1f1f6;margin-bottom:6px}
 .cd{color:#a2a2b4;font-size:.92rem;line-height:1.4;margin-bottom:12px}
 .cn{color:#8e8ea0;font-size:.85rem}
@@ -489,7 +489,7 @@ def _search_cb():
 
 st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search any stock (e.g. TCS)", key="search_box",
              on_change=_search_cb, label_visibility="collapsed")
-nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market", "Tools"], default="Screens",
+nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market"], default="Screens",
                            key="nav", label_visibility="collapsed") or "Screens"
 
 
@@ -523,8 +523,8 @@ def page_screens():
              lambda p: p[p.Fresh.isin(FRESH)], "Last5_X", "scr"),
             ("sectors", "Leading Sectors", "Accumulation stocks from Leading or Improving sectors only.",
              lambda p: p[p.Signal.isin(ACC) & p.Sector.isin(good_sectors)], "Score", "scr"),
-            ("reentry", "Re-entry Setups", "Signalled before, and delivery buying has returned.",
-             lambda p: p[p.Reentry.astype(str).str.contains("Second|Repeat|SL hit", na=False)], "Score", "scr"),
+            ("reentry", "Re-entry Setups", "Signalled before, went quiet, and delivery buying has returned.",
+             lambda p: p[p.Signal.isin(ACC) & p.Reentry.astype(str).str.contains("Second|SL hit", na=False)], "Score", "scr"),
             ("bulk", "Bulk / Block Buyers", "Accumulation stocks with a bulk or block BUY today.",
              lambda p: p[p.Signal.isin(ACC) & bulk_buy(p)], "Score", "scr"),
             ("allacc", "All Accumulation", "Every Accumulation and Strong Accumulation signal.",
@@ -573,8 +573,8 @@ def page_screens():
                 with col:
                     with st.container(key=f"card_{k}"):
                         st.markdown(f'<div class="ct">{esc(title)}</div><div class="cd">{esc(desc)}</div>'
-                                    f'<div class="cn">{_count(fn, src)} stocks</div>', unsafe_allow_html=True)
-                        st.button("Open", key=f"open_{k}", on_click=_open, args=(k,))
+                                    f'<div class="cn">{_count(fn, src)} {"stock" if _count(fn, src) == 1 else "stocks"}</div>', unsafe_allow_html=True)
+                        st.button("View stocks →", key=f"open_{k}", on_click=_open, args=(k,), use_container_width=True)
         return
 
     title, desc, fn, srt, src = LOOKUP[screen]
@@ -755,116 +755,8 @@ def page_market():
                    "Past results are not a guarantee.")
 
 
-# --------------------------------------------------------------------------- Tools
-def page_tools():
-    view = st.segmented_control("Tool", ["Position size", "Compare", "Alerts"], default="Position size",
-                                key="tool", label_visibility="collapsed") or "Position size"
-    if view == "Position size":
-        c1, c2 = st.columns(2)
-        capital = c1.number_input("Capital (₹)", 1000, 100_000_000, 100_000, 1000)
-        risk_pct = c2.number_input("Risk per trade (%)", 0.25, 5.0, 1.0, 0.25)
-        sym_pick = st.selectbox("Stock (fills entry and stop loss)", ALL_SYMS, index=None,
-                                placeholder="Optional - pick a stock", key="ps_sym")
-        d_entry, d_sl, row = 100.0, 92.0, None
-        if sym_pick:
-            row = scr[scr.Symbol == sym_pick].iloc[0]
-            basis = st.radio("Size from", ["Current price", "Plan entry"], horizontal=True, key="ps_basis")
-            d_entry = float(row.Price) if basis == "Current price" else float(row.Entry)
-            d_sl = float(row.SL)
-            if not bool(row.get("Plan_Valid", True)):
-                st.warning(f"This stock has no valid trade plan: {row.get('Plan_Fail', '')}")
-            elif not bool(row.get("Actionable", True)):
-                st.warning("Price is not inside the entry zone yet - the plan is not actionable.")
-        e1, e2 = st.columns(2)
-        entry_px = e1.number_input("Entry (₹)", 0.01, 1_000_000.0, d_entry, 0.05, key=f"ps_e_{sym_pick}_{d_entry:.2f}")
-        sl_px = e2.number_input("Stop loss (₹)", 0.01, 1_000_000.0, d_sl, 0.05, key=f"ps_s_{sym_pick}_{d_sl:.2f}")
-        with st.expander("Limits (defaults are sensible)"):
-            l1, l2, l3 = st.columns(3)
-            max_pos_pct = l1.number_input("Max per position (% of capital)", 5, 100, 20, 5)
-            open_risk = l2.number_input("Risk already open (%)", 0.0, 20.0, 0.0, 0.25)
-            max_port_risk = l3.number_input("Max total portfolio risk (%)", 0.5, 20.0, 6.0, 0.5)
-        per_share = entry_px - sl_px
-        if per_share <= 0:
-            st.error("Stop loss must be below entry for a long trade.")
-            return
-        room = max(0.0, max_port_risk - open_risk)
-        by_risk = int(capital * risk_pct / 100 / per_share)
-        by_cap = int(capital / entry_px)
-        by_pos = int(capital * max_pos_pct / 100 / entry_px)
-        by_port = int(capital * min(risk_pct, room) / 100 / per_share)
-        shares = max(0, min(by_risk, by_cap, by_pos, by_port))
-        if open_risk + risk_pct > max_port_risk:
-            st.warning(f"Portfolio risk limit reached: size reduced to {room:.2f}% risk.")
-        elif shares == by_pos and by_pos < min(by_risk, by_port):
-            st.info(f"Capped by the per-position limit ({max_pos_pct}% of capital).")
-        deployed = shares * entry_px
-        chips([("Shares", f"{shares:,}", "", ""),
-               ("Capital used", f"₹{deployed:,.0f}", f"{deployed / capital * 100:.1f}% of capital", "y" if deployed / capital > 0.5 else ""),
-               ("Max loss", f"₹{shares * per_share:,.0f}", f"{shares * per_share / capital * 100:.2f}% of capital", "r"),
-               ("Risk per share", f"₹{per_share:.2f}", f"{per_share / entry_px * 100:.1f}% of entry", "")])
-        if row is not None:
-            rr1 = (float(row.T1) - entry_px) / per_share
-            if rr1 < 1.0:
-                st.error(f"Reward:risk to T1 is only {rr1:.2f}x - skip this trade.")
-            elif rr1 < 1.5:
-                st.warning(f"Reward:risk to T1 is {rr1:.2f}x - below 1.5x, and lower after costs.")
-            chips([(f"{n} ₹{float(row[n]):.2f}", f"+₹{shares * (float(row[n]) - entry_px):,.0f}",
-                    f"R:R {(float(row[n]) - entry_px) / per_share:.1f}x", "g") for n in ["T1", "T2", "T3"]])
-        st.caption("A calculator, not a recommendation.")
-
-    elif view == "Compare":
-        top2 = pool.sort_values("Score", ascending=False).Symbol.head(2).tolist()
-        pick = st.multiselect("Pick up to 4 stocks", ALL_SYMS, default=top2, max_selections=4)
-        if pick:
-            fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.07,
-                                subplot_titles=("Delivery % (5-day average)", "Cumulative net delivery", "Price (rebased to 100)"))
-            for s in pick:
-                gs = E.symbol_view(hist, s).tail(80)
-                up, dn = gs.CLOSE_PRICE > gs.PREV_CLOSE, gs.CLOSE_PRICE < gs.PREV_CLOSE
-                net = (gs.DELIV_QTY.where(up, 0) - gs.DELIV_QTY.where(dn, 0)).cumsum()
-                fig.add_trace(go.Scatter(x=gs.Date, y=gs.DELIV_PER.rolling(5).mean(), name=s), row=1, col=1)
-                fig.add_trace(go.Scatter(x=gs.Date, y=net, name=s, showlegend=False), row=2, col=1)
-                fig.add_trace(go.Scatter(x=gs.Date, y=gs.CLOSE_PRICE / gs.CLOSE_PRICE.iloc[0] * 100, name=s,
-                                         showlegend=False), row=3, col=1)
-            fig.update_layout(height=760, template="plotly_dark", hovermode="x unified",
-                              paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=30, b=10))
-            st.plotly_chart(fig, width="stretch", key="cmp_chart")
-            cc = [c for c in ["Symbol", "Price", "Score", "Signal", "Entry_Zone", "SL", "T1", "Buying_Status", "Deliv_Qty_X",
-                              "Net_Flow_1M", "RS_1M", "Stage"] if c in scr.columns]
-            st.dataframe(scr[scr.Symbol.isin(pick)][cc], hide_index=True, width="stretch")
-
-    else:
-        env_tok, env_chat = A.telegram_creds_from_env()
-        tok = env_tok or st.session_state.get("tg_token", "")
-        cid = env_chat or st.session_state.get("tg_chat", "")
-        if env_tok and env_chat:
-            st.success("Telegram credentials found in the environment secrets. The daily alert runs automatically at 7 PM IST.")
-        else:
-            st.markdown('<div class="hint">Create a bot with @BotFather, get your chat id from @userinfobot, '
-                        'send /start to your bot, then enter both below. For the daily auto-alert, save them as '
-                        '<code>TELEGRAM_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in GitHub Actions secrets.</div>',
-                        unsafe_allow_html=True)
-            t1 = st.text_input("Bot token", value=st.session_state.get("tg_token", ""), type="password")
-            t2 = st.text_input("Chat ID", value=st.session_state.get("tg_chat", ""))
-            if st.button("Save for this session"):
-                st.session_state["tg_token"], st.session_state["tg_chat"] = t1, t2
-                st.rerun()
-        if tok and cid:
-            st.caption(f"Chat …{str(cid)[-3:]}")
-            if st.button("Send today's alert now", type="primary"):
-                msg = A.format_telegram_alert(scr, deals, breadth, f"{asof:%d %b %Y}", top_n=10,
-                                              nifty=nifty_snap, stale_deals=DEALS_STALE)
-                ok, tg_info = A.send_telegram_message(tok, cid, msg)
-                if ok:
-                    st.success("Alert sent.")
-                    with st.expander("Message preview"):
-                        st.code(msg)
-                else:
-                    st.error(f"Could not send: {tg_info}")
-
-
 {"Screens": page_screens, "Sectors": page_sectors, "Stock": page_stock,
- "Market": page_market, "Tools": page_tools}[nav]()
+ "Market": page_market}[nav]()
 
 st.caption("Source: NSE bhavcopy, bulk/block deals, FII/DII, Yahoo Nifty (end of day). Analysis tool only, not investment advice.")
 

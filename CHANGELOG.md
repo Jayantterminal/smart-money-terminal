@@ -58,7 +58,7 @@
 
 # Changelog
 
-## v15 - clean UI + data fixes
+## v15 - clean UI + data fixes (Tools page removed; card click made reliable; Re-entry limited to live signals)
 - UI rebuilt: no sidebar, 5 sections (Screens / Sectors / Stock / Market / Tools), NSE-style preset cards, fixed 9-10 column tables,
   stock detail = plan + reasons + chart, everything else inside one "Full delivery data" expander.
 - Removed: Custom Screen (12 filters), 10D numeric-operator forms, sidebar universe/turnover/watchlist controls, 8 KPI boxes.
