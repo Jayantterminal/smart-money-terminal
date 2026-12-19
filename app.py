@@ -54,7 +54,7 @@ st.markdown("""
 .stApp, .stApp p, .stApp span, .stApp label, .stApp div, .stApp li, .stApp h1, .stApp h2, .stApp h3,
 .stApp h4, .stMarkdown, [data-testid="stCaptionContainer"]{color:#000000}
 #MainMenu, footer {visibility:hidden}
-.block-container{padding:1.2rem 2.2rem 3rem 2.2rem!important;max-width:100%!important;width:100%!important}
+.block-container{padding:4.2rem 2.2rem 3rem 2.2rem!important;max-width:100%!important;width:100%!important}
 .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 4px 0}
 .brand{font-size:1.6rem;font-weight:800;color:#000;letter-spacing:.3px}
 .brand b{color:var(--org)}
@@ -115,6 +115,24 @@ li[role="option"]:hover,li[role="option"][aria-selected="true"]{background:var(-
 [data-testid="stAlert"] *{color:#000!important}
 [data-testid="stCheckbox"] *,[data-testid="stRadio"] *{color:#000!important}
 [data-testid="stTooltipContent"]{background:#ffffff!important;color:#000!important;border:1px solid var(--line)}
+
+/* ---- Streamlit >= 1.5x (react-aria widgets) ---- */
+button[data-variant="segmented_control"],button[data-variant="pills"]{
+ background:#ffffff!important;color:#000!important;border:1px solid var(--line)!important;font-weight:600}
+button[data-variant="segmented_control"][data-selected="true"],button[data-variant="pills"][data-selected="true"],
+button[data-variant="segmented_control"][aria-checked="true"],button[data-variant="pills"][aria-checked="true"]{
+ background:var(--org-m)!important;color:#000!important;border:1px solid var(--org)!important;font-weight:700}
+button[data-variant="segmented_control"]:hover,button[data-variant="pills"]:hover{background:var(--org-l)!important}
+button[data-variant] *{color:#000!important}
+.react-aria-ComboBox [role="group"],[data-testid="stSelectbox"] [role="group"]{
+ background:#ffffff!important;border:1px solid var(--line)!important;border-radius:10px!important}
+.react-aria-ComboBox input,[data-testid="stSelectbox"] input{background:#ffffff!important;color:#000!important;-webkit-text-fill-color:#000!important}
+.react-aria-ComboBox button,[data-testid="stSelectbox"] button{background:transparent!important;color:#000!important}
+.react-aria-ComboBox svg,[data-testid="stSelectbox"] svg{fill:#000!important;color:#000!important}
+.react-aria-Popover,.react-aria-ListBox,[role="listbox"],[role="listbox"] [role="option"]{
+ background:#ffffff!important;color:#000!important}
+[role="listbox"] [role="option"] *{color:#000!important}
+[role="option"][data-focused="true"],[role="option"][data-hovered="true"],[role="option"]:hover{background:var(--org-l)!important}
 </style>
 """, unsafe_allow_html=True)
 

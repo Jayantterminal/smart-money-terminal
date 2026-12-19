@@ -1,5 +1,8 @@
+## v17 - theme fix
+- Works on latest Streamlit widgets (search, tabs, pills), header no longer covers the title. Light theme needs .streamlit/config.toml.
+
 ## v16 - theme
-- One light theme everywhere: white + light orange, black text, full-width layout, light charts/tables (.streamlit/config.toml required).
+- One light theme: white + light orange, black text, full width.
 
 ## v14 - UI simplification (app.py only, engine untouched)
 
