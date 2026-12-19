@@ -1,3 +1,16 @@
+## v14 - UI simplification (app.py only, engine untouched)
+
+- Screener is now preset cards (Actionable Today, Strong Accumulation, Fresh Delivery Spike, Leading Sectors Only,
+  Re-entry Setups, Bulk/Block Buyers, Saare Accumulation, Avoid List) with live counts. One tap opens the list;
+  "Aur filter lagao" holds 3 optional tweaks. All old filters live under "Custom Screen (expert)".
+- Override bug fixed: in Custom Screen every filter is AND-ed. Before, picking Fresh silently ignored Signal,
+  "Sirf Accumulation" and the delivery preset. Search now says it bypasses screens. Default delivery preset = Off.
+- Navigation: 9 tabs -> 5 (Screens, Sectors, Stock, Alerts, More). Stock = Plan/Compare, More = 10D, Bulk/Block, Breadth, Sizing.
+- Data Health now also checks delivery coverage (>=85%) and data age (<=4 days), not just fetch errors.
+- 10D tab variable renamed (min_turn10) so it no longer shadows the sidebar min_turn.
+- yfinance capped (<2). Workflow no longer hides a failed `git pull --rebase` (|| true removed).
+- Tested with synthetic data (all screens + nav open without errors). Not yet run against live NSE data.
+
 ## v12 - Part C: outcome dashboard / logging
 
 - Outcome replay rewritten (engine.outcome_dashboard / outcome_summary): entry must really trigger (limit if entry <=
@@ -44,6 +57,22 @@
 - Thresholds are reasoned defaults, NOT backtest-calibrated.
 
 # Changelog
+
+## v15 - clean UI + data fixes
+- UI rebuilt: no sidebar, 5 sections (Screens / Sectors / Stock / Market / Tools), NSE-style preset cards, fixed 9-10 column tables,
+  stock detail = plan + reasons + chart, everything else inside one "Full delivery data" expander.
+- Removed: Custom Screen (12 filters), 10D numeric-operator forms, sidebar universe/turnover/watchlist controls, 8 KPI boxes.
+  10D scanner is now four preset cards (Volume Surge, Rising Delivery, Steady Climbers, Top Activity Score).
+- FIX engine.compute_10d_bhavcopy: "3D / 5D / 10D" returns were really 2 / 4 / 9-session returns (off by one). Now uses 11 closes.
+- FIX header regime: app computed its own regime (incl. one-day FII flow) that could disagree with the regime the engine used
+  for signals. Header now shows the engine's regime.
+- FIX stale text: warnings still said targets were 10/20/35% based; v12+ targets are R-multiples and wide-range stocks get no plan.
+- FIX: tapping the same table row twice never reopened the stock; selection now resets after every open.
+- FIX: hard-coded default stock (BAJAJHFL) in Stock Plan / Compare replaced by the top-scored stock.
+- FIX: HTML in KPI chips is now escaped.
+- Track record no longer renders blank when the log has no current-version rows; it falls back and says so.
+- Nifty history fetched once (cached) instead of twice.
+
 
 ## Part 3 - data layer
 - BE / trade-to-trade series (and EQ<->BE flips) excluded from screener + 10D scanner (forced ~100% delivery = fake signals)

@@ -3,4 +3,4 @@ pandas>=2.2,<3
 numpy>=1.26,<3
 plotly>=5.22,<7
 requests>=2.31,<3
-yfinance>=0.2.40
+yfinance>=0.2.40,<2

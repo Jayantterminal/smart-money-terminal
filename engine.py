@@ -1385,7 +1385,8 @@ def reentry_history(symbol, limit=20, outcomes=None):
 
 
 def compute_10d_bhavcopy(hist, sector_map=None):
-    """Build a security-wise 10-session activity view from NSE bhavcopy data."""
+    """Security-wise 10-session activity view from NSE bhavcopy.
+    Returns need 11 closes (10 sessions of change); volume / delivery stats use the last 10 sessions only."""
     if hist is None or hist.empty:
         return pd.DataFrame()
     h = hist.copy()
@@ -1393,7 +1394,7 @@ def compute_10d_bhavcopy(hist, sector_map=None):
         h = h[h["SERIES"].astype(str) == "EQ"]
     h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
     h = h.dropna(subset=["Date", "Symbol", "CLOSE_PRICE"]).sort_values(["Symbol", "Date"])
-    dates = sorted(h.Date.unique())[-10:]
+    dates = sorted(h.Date.unique())[-11:]
     h = h[h.Date.isin(dates)].copy()
     if h.empty:
         return pd.DataFrame()
@@ -1401,31 +1402,34 @@ def compute_10d_bhavcopy(hist, sector_map=None):
     sector_map = sector_map or {}
     for sym, g in h.groupby("Symbol", sort=False):
         g = g.sort_values("Date").copy()
-        if len(g) < 5:
+        if len(g) < 6:
             continue
-        close = pd.to_numeric(g.CLOSE_PRICE, errors="coerce")
-        qty = pd.to_numeric(g.TTL_TRD_QNTY, errors="coerce").fillna(0)
-        dq = pd.to_numeric(g.DELIV_QTY, errors="coerce").fillna(0)
-        dp = pd.to_numeric(g.DELIV_PER, errors="coerce")
+        close_all = pd.to_numeric(g.CLOSE_PRICE, errors="coerce")
+        g10 = g.tail(10)
+        close = pd.to_numeric(g10.CLOSE_PRICE, errors="coerce")
+        qty = pd.to_numeric(g10.TTL_TRD_QNTY, errors="coerce").fillna(0)
+        dp = pd.to_numeric(g10.DELIV_PER, errors="coerce")
         turn = qty * close / 1e7
         price = float(close.iloc[-1])
-        p1 = float(close.iloc[0])
-        def ret(n):
-            return float((close.iloc[-1] / close.iloc[-min(n, len(close))] - 1) * 100) if p1 > 0 else 0.0
+
+        def ret(n):          # n-session return: close today vs close n sessions ago
+            if len(close_all) <= n:
+                n = len(close_all) - 1
+            base = float(close_all.iloc[-1 - n])
+            return float((close_all.iloc[-1] / base - 1) * 100) if base > 0 else 0.0
         avg_vol = float(qty.mean())
         latest_vol = float(qty.iloc[-1])
         avg_turn = float(turn.mean())
-        deliv_trend = float(dp.iloc[-1] - dp.mean()) if dp.notna().any() else 0.0
-        positive = int((close.diff() > 0).sum())
+        deliv_trend = float(dp.iloc[-1] - dp.mean()) if dp.notna().any() and pd.notna(dp.iloc[-1]) else 0.0
+        positive = int((close_all.diff().tail(10) > 0).sum())
         active = int((qty > qty.mean()).sum())
-        # Delivery-weighted activity score, capped 0..100.
         dscore = float(dp.fillna(0).mean()) / 100 * 25
         volscore = min(25.0, max(0.0, (latest_vol / avg_vol if avg_vol else 0) * 12.5))
         ret_score = min(30.0, max(0.0, (ret(10) + 10) * 1.5))
         cons_score = min(20.0, active * 2.0)
         score = round(min(100.0, dscore + volscore + ret_score + cons_score), 1)
         rows.append({"Symbol": sym, "Sector": sector_map.get(str(sym).upper(), "Other"),
-                     "Price": price, "Ret_1D": ret(2), "Ret_3D": ret(3), "Ret_5D": ret(5),
+                     "Price": price, "Ret_1D": ret(1), "Ret_3D": ret(3), "Ret_5D": ret(5),
                      "Ret_10D": ret(10), "Avg_Vol_10D": avg_vol, "Latest_Vol": latest_vol,
                      "Vol_vs_Avg": latest_vol / avg_vol if avg_vol else 0.0,
                      "Delivery_Pct": float(dp.iloc[-1]) if pd.notna(dp.iloc[-1]) else 0.0,
