@@ -49,37 +49,49 @@ _password_gate()
 # --------------------------------------------------------------------------- style
 st.markdown("""
 <style>
+:root{--org:#f97316;--org-l:#fff1e0;--org-m:#fed7aa;--line:#f3d3b0;--mut:#4b4b4b}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"]{background:#ffffff!important}
+.stApp, .stApp p, .stApp span, .stApp label, .stApp div, .stApp li, .stApp h1, .stApp h2, .stApp h3,
+.stApp h4, .stMarkdown, [data-testid="stCaptionContainer"]{color:#000000}
 #MainMenu, footer {visibility:hidden}
-.block-container{padding-top:1.2rem;padding-bottom:3rem;max-width:1180px}
+.block-container{padding:1.2rem 2.2rem 3rem 2.2rem!important;max-width:100%!important;width:100%!important}
 .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 4px 0}
-.brand{font-size:1.5rem;font-weight:800;color:#f1f1f6;letter-spacing:.3px}
-.brand b{color:#8b7cf6}
-.meta{color:#8e8ea0;font-size:.82rem}
-.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 16px}
-.chip{background:#10101a;border:1px solid #2a2a38;border-radius:14px;padding:10px 14px}
-.chip .l{color:#8e8ea0;font-size:.7rem;text-transform:uppercase;letter-spacing:.7px}
-.chip .v{color:#f1f1f6;font-size:1.12rem;font-weight:700;margin-top:2px}
-.chip .d{color:#8e8ea0;font-size:.78rem;margin-top:1px}
-.g{color:#22c55e!important}.r{color:#ef4444!important}.y{color:#f59e0b!important}
-.sec{font-size:1.05rem;font-weight:700;color:#f1f1f6;margin:18px 0 4px 0}
-.hint{color:#8e8ea0;font-size:.85rem;margin:0 0 8px 0}
-.why{background:#10101a;border-left:3px solid #8b7cf6;padding:8px 14px;margin:6px 0;border-radius:8px;
- color:#dcdce6;font-size:.9rem}
+.brand{font-size:1.6rem;font-weight:800;color:#000;letter-spacing:.3px}
+.brand b{color:var(--org)}
+.meta{color:var(--mut);font-size:.84rem}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:8px 0 16px}
+.chip{background:var(--org-l);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.chip .l{color:var(--mut);font-size:.7rem;text-transform:uppercase;letter-spacing:.7px}
+.chip .v{color:#000;font-size:1.15rem;font-weight:700;margin-top:2px}
+.chip .d{color:var(--mut);font-size:.8rem;margin-top:1px}
+.g{color:#15803d!important}.r{color:#dc2626!important}.y{color:#c2410c!important}
+.sec{font-size:1.1rem;font-weight:700;color:#000;margin:18px 0 4px 0;border-left:4px solid var(--org);padding-left:10px}
+.hint{color:var(--mut);font-size:.88rem;margin:0 0 8px 0}
+.why{background:var(--org-l);border-left:4px solid var(--org);padding:9px 14px;margin:6px 0;border-radius:8px;
+ color:#000;font-size:.92rem}
 .dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.dsym{font-size:1.5rem;font-weight:800;color:#f1f1f6}
-.dsec{color:#8e8ea0;font-size:.9rem}
-.pill{padding:3px 11px;border-radius:999px;border:1px solid #3a3a4c;color:#cfcfdc;font-size:.75rem;font-weight:600}
-.pill.g{border-color:#166534;background:#0d2a1a}.pill.y{border-color:#854d0e;background:#2a200a}
-.pill.r{border-color:#7f1d1d;background:#2a0d0d}
-/* NSE-style screen cards: the whole card is the tap target */
-[class*="st-key-card_"]{border:1px solid #2a2a38;border-radius:18px;padding:18px 22px;
- background:#0e0e17;margin-bottom:6px;transition:border-color .15s}
-[class*="st-key-card_"]:hover{border-color:#8b7cf6}
-[class*="st-key-card_"] button{width:100%;border-radius:12px;border:1px solid #3a3a4c;background:#171722;color:#cfcfdc}
-[class*="st-key-card_"] button:hover{border-color:#8b7cf6;color:#fff}
-.ct{font-size:1.08rem;font-weight:600;color:#f1f1f6;margin-bottom:6px}
-.cd{color:#a2a2b4;font-size:.92rem;line-height:1.4;margin-bottom:12px}
-.cn{color:#8e8ea0;font-size:.85rem}
+.dsym{font-size:1.6rem;font-weight:800;color:#000}
+.dsec{color:var(--mut);font-size:.92rem}
+.pill{padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#000;font-size:.75rem;font-weight:600}
+.pill.g{border-color:#86efac;background:#f0fdf4}.pill.y{border-color:var(--org-m);background:var(--org-l)}
+.pill.r{border-color:#fca5a5;background:#fef2f2}
+[class*="st-key-card_"]{border:1px solid var(--line);border-radius:18px;padding:18px 22px;
+ background:#ffffff;box-shadow:0 1px 4px rgba(249,115,22,.10);margin-bottom:8px;transition:all .15s}
+[class*="st-key-card_"]:hover{border-color:var(--org);background:var(--org-l)}
+[class*="st-key-card_"] button{width:100%;border-radius:12px;border:1px solid var(--org);background:var(--org-m);color:#000;font-weight:600}
+[class*="st-key-card_"] button:hover{background:var(--org);color:#000;border-color:var(--org)}
+.ct{font-size:1.1rem;font-weight:700;color:#000;margin-bottom:6px}
+.cd{color:var(--mut);font-size:.93rem;line-height:1.4;margin-bottom:12px}
+.cn{color:#000;font-size:.88rem;font-weight:600}
+.stButton>button,.stDownloadButton>button{background:var(--org-m);color:#000;border:1px solid var(--org);border-radius:10px;font-weight:600}
+.stButton>button:hover,.stDownloadButton>button:hover{background:var(--org);color:#000;border-color:var(--org)}
+[data-testid="stExpander"]{background:#fff;border:1px solid var(--line);border-radius:12px}
+[data-testid="stExpander"] summary{background:var(--org-l);border-radius:12px}
+div[data-baseweb="select"]>div,div[data-baseweb="input"]>div{background:#fff!important;border-color:var(--line)!important;color:#000!important}
+[data-testid="stSegmentedControl"] button,[data-testid="stPills"] button{color:#000}
+[data-testid="stSegmentedControl"] button[aria-checked="true"],[data-testid="stPills"] button[aria-checked="true"]{background:var(--org-m)!important;border-color:var(--org)!important;color:#000!important}
+[data-testid="stDialog"] div[role="dialog"]{background:#fff;color:#000}
+[data-testid="stAlert"]{color:#000}
 </style>
 """, unsafe_allow_html=True)
 
@@ -385,14 +397,14 @@ def render_detail(sym, k):
     fig.add_trace(go.Scatter(x=g.Date, y=g.CLOSE_PRICE.rolling(20).mean(), name="20 DMA",
                              line=dict(color="#f59e0b", width=1.3)), row=1, col=1)
     if bool(G("Plan_Valid", False)):
-        for lvl, col, name in [(r.Entry, "#8b7cf6", "Entry"), (r.SL, "#ef4444", "SL"), (r.T1, "#22c55e", "T1"),
+        for lvl, col, name in [(r.Entry, "#f97316", "Entry"), (r.SL, "#ef4444", "SL"), (r.T1, "#22c55e", "T1"),
                                (r.T2, "#22c55e", "T2"), (r.T3, "#22c55e", "T3")]:
             fig.add_hline(y=lvl, line_dash="dot", line_color=col, annotation_text=f"{name} {lvl:,.1f}",
                           annotation_position="right", row=1, col=1)
     colors = np.where((g.CLOSE_PRICE >= g.PREV_CLOSE).values, "#22c55e", "#ef4444")
     fig.add_trace(go.Bar(x=g.Date, y=g.DELIV_PER, marker_color=colors), row=2, col=1)
     fig.add_hline(y=r.Deliv_Per_3M, line_dash="dash", line_color="#94a3b8", row=2, col=1)
-    fig.update_layout(height=560, template="plotly_dark", showlegend=False, xaxis_rangeslider_visible=False,
+    fig.update_layout(height=560, template="plotly_white", font=dict(color="#000000"), showlegend=False, xaxis_rangeslider_visible=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       margin=dict(l=10, r=70, t=30, b=10))
     st.plotly_chart(fig, width="stretch", key=f"{k}_price")
@@ -445,7 +457,7 @@ def render_detail(sym, k):
             wf = E.weekly_flows(g, 12)
             fig2 = go.Figure(go.Bar(x=[d.strftime("%d %b") for d, _ in wf], y=[f for _, f in wf],
                                     marker_color=["#22c55e" if f > 0 else "#ef4444" for _, f in wf]))
-            fig2.update_layout(height=260, template="plotly_dark", margin=dict(l=10, r=10, t=40, b=10),
+            fig2.update_layout(height=260, template="plotly_white", font=dict(color="#000000"), margin=dict(l=10, r=10, t=40, b=10),
                                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                                title="Weekly net delivery buying (12 weeks)")
             st.plotly_chart(fig2, width="stretch", key=f"{k}_wk")
@@ -608,7 +620,7 @@ def page_sectors():
            for q in ["Leading", "Improving", "Weakening", "Lagging"]])
     st.markdown('<div class="hint">Net buy flow (x) and its change vs the previous two months (y). '
                 'Leading and Improving sectors are where institutions are adding.</div>', unsafe_allow_html=True)
-    QCOL = {"Leading": "#22c55e", "Improving": "#8b7cf6", "Weakening": "#f59e0b", "Lagging": "#ef4444"}
+    QCOL = {"Leading": "#22c55e", "Improving": "#f97316", "Weakening": "#f59e0b", "Lagging": "#ef4444"}
     try:
         xs = sec.Flow_1M.replace([np.inf, -np.inf], np.nan).dropna()
         ys = sec.Flow_Chg.replace([np.inf, -np.inf], np.nan).dropna()
@@ -623,10 +635,10 @@ def page_sectors():
                 x=s.Flow_1M, y=s.Flow_Chg, mode="markers+text", text=s.Sector, textposition="top center",
                 textfont=dict(size=10), name=qn,
                 marker=dict(size=np.clip(s.Stocks * 1.2 + 12, 14, 40), color=col, opacity=0.85,
-                            line=dict(color="#0b0b12", width=1.5)),
+                            line=dict(color="#ffffff", width=1.5)),
                 hovertemplate="<b>%{text}</b><br>Flow 1M: %{x:+.1f}%<br>Change vs prior 2M: %{y:+.1f} pts<extra></extra>"))
-        fig.add_vline(x=0, line_color="#475569"); fig.add_hline(y=0, line_color="#475569")
-        fig.update_layout(height=440, template="plotly_dark", margin=dict(l=10, r=10, t=10, b=10),
+        fig.add_vline(x=0, line_color="#9ca3af"); fig.add_hline(y=0, line_color="#9ca3af")
+        fig.update_layout(height=440, template="plotly_white", font=dict(color="#000000"), margin=dict(l=10, r=10, t=10, b=10),
                           paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                           xaxis=dict(title="Net buy flow, 1M (%)", range=[-px_, px_]),
                           yaxis=dict(title="Change vs prior 2M (pts)", range=[-py_, py_]),
