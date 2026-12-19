@@ -1,3 +1,6 @@
+## v16 - theme
+- One light theme everywhere: white + light orange, black text, full-width layout, light charts/tables (.streamlit/config.toml required).
+
 ## v14 - UI simplification (app.py only, engine untouched)
 
 - Screener is now preset cards (Actionable Today, Strong Accumulation, Fresh Delivery Spike, Leading Sectors Only,

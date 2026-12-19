@@ -92,6 +92,29 @@ div[data-baseweb="select"]>div,div[data-baseweb="input"]>div{background:#fff!imp
 [data-testid="stSegmentedControl"] button[aria-checked="true"],[data-testid="stPills"] button[aria-checked="true"]{background:var(--org-m)!important;border-color:var(--org)!important;color:#000!important}
 [data-testid="stDialog"] div[role="dialog"]{background:#fff;color:#000}
 [data-testid="stAlert"]{color:#000}
+
+/* ---- one consistent theme for every widget (white / light orange / black text) ---- */
+::placeholder{color:#6b6b6b!important;opacity:1!important}
+[data-baseweb="select"]>div,[data-baseweb="input"]>div,[data-baseweb="base-input"],
+[data-testid="stSelectbox"] div[data-baseweb="select"]>div{background:#ffffff!important;border:1px solid var(--line)!important;color:#000!important}
+[data-baseweb="select"] *,[data-baseweb="input"] input{color:#000!important;-webkit-text-fill-color:#000!important}
+[data-baseweb="select"] svg{fill:#000!important}
+[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="menu"],[data-baseweb="menu"] ul,
+ul[role="listbox"]{background:#ffffff!important;color:#000!important;border-radius:10px}
+li[role="option"],li[role="option"] *{background:#ffffff!important;color:#000!important}
+li[role="option"]:hover,li[role="option"][aria-selected="true"]{background:var(--org-l)!important}
+[data-testid="stBaseButton-segmented_control"],[data-testid="stBaseButton-pills"]{
+ background:#ffffff!important;color:#000!important;border:1px solid var(--line)!important;font-weight:600}
+[data-testid="stBaseButton-segmented_controlActive"],[data-testid="stBaseButton-pillsActive"]{
+ background:var(--org-m)!important;color:#000!important;border:1px solid var(--org)!important;font-weight:700}
+[data-testid="stBaseButton-segmented_control"]:hover,[data-testid="stBaseButton-pills"]:hover{background:var(--org-l)!important}
+[data-testid^="stBaseButton"] p,[data-testid^="stBaseButton"] span{color:#000!important}
+[data-testid="stButtonGroup"]{background:transparent!important}
+[data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+[data-testid="stDialog"] div[role="dialog"],[data-testid="stModal"] div[role="dialog"]{background:#ffffff!important;color:#000!important}
+[data-testid="stAlert"] *{color:#000!important}
+[data-testid="stCheckbox"] *,[data-testid="stRadio"] *{color:#000!important}
+[data-testid="stTooltipContent"]{background:#ffffff!important;color:#000!important;border:1px solid var(--line)}
 </style>
 """, unsafe_allow_html=True)
 
