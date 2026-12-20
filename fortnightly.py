@@ -9,9 +9,12 @@ The owner uploads one file every fortnight; each upload is merged into a small h
   Quadrant = Leading (Latest >= 0, Change >= 0) | Improving (Latest < 0, Change >= 0)
              Weakening (Latest >= 0, Change < 0) | Lagging (Latest < 0, Change < 0)
 
-Excel layouts differ from file to file, so nothing is hard-wired: the header row, sector column, value column and
-fortnight date are guessed, shown to the user, and can be changed before saving. No Streamlit import here, so
-everything is unit-tested.
+Two kinds of file are understood:
+  * the NSDL "FPI fortnightly sector-wise" report (24 sectors x 4 blocks: AUC at the start, net investment of the two
+    fortnights, AUC at the end; INR Cr and USD Mn side by side) - recognised automatically, see parse_nsdl();
+  * any other simple table (one sector column + one value column, or one column per fortnight): the header row, sector
+    column, value column and fortnight date are guessed, shown to the user and can be changed before saving.
+No Streamlit import here, so everything is unit-tested.
 """
 from __future__ import annotations
 
@@ -24,7 +27,8 @@ import numpy as np
 import pandas as pd
 
 HISTORY_NAME = "fortnightly_flows.csv"
-HISTORY_COLS = ["Fortnight", "Sector", "Value", "Kind"]       # Kind: "flow" (net buy/sell) or "holding" (stock of money)
+HISTORY_COLS = ["Fortnight", "Sector", "Value", "Kind"]       # Kind: "flow" (net buy/sell), "holding" (flow = change) or "auc"
+NON_SECTORS = {"sovereign", "others", "other", "grand total", "total"}   # in the NSDL file but not stock sectors
 QUADRANTS = ["Leading", "Improving", "Weakening", "Lagging"]
 
 _MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
@@ -248,13 +252,7 @@ def merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     frames = [f for f in (old, new) if f is not None and not f.empty]
     if not frames:
         return pd.DataFrame(columns=HISTORY_COLS)
-    both = pd.concat(frames, ignore_index=True)[HISTORY_COLS].copy()
-    both["Fortnight"] = pd.to_datetime(both["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
-    both["Sector"] = both["Sector"].astype(str).str.strip()
-    both["Kind"] = both["Kind"].astype(str).str.strip().str.lower()
-    both["Value"] = pd.to_numeric(both["Value"], errors="coerce")
-    both = both.dropna(subset=["Fortnight", "Value"])
-    both = both[both.Sector.ne("") & both.Kind.isin(["flow", "holding"])]
+    both = pd.concat(frames, ignore_index=True)[HISTORY_COLS]
     both = both.drop_duplicates(["Fortnight", "Sector", "Kind"], keep="last")
     return both.sort_values(["Fortnight", "Sector", "Kind"]).reset_index(drop=True)
 
@@ -271,181 +269,91 @@ def drop_fortnights(hist: pd.DataFrame, dates) -> pd.DataFrame:
 
 
 def fortnights(hist: pd.DataFrame) -> list:
-    return sorted(hist["Fortnight"].unique().tolist()) if hist is not None and not hist.empty else []
+    """Fortnight end dates that carry flow data (AUC-only dates are not fortnights)."""
+    if hist is None or hist.empty:
+        return []
+    return sorted(hist.loc[hist["Kind"] != "auc", "Fortnight"].unique().tolist())
 
 
 # ----------------------------------------------------------------------------- rotation
 def flows_table(hist: pd.DataFrame) -> pd.DataFrame:
-    """Sector x fortnight matrix of net flows. 'holding' rows become the change from the previous fortnight."""
+    """Sector x fortnight matrix of net flows. 'holding' rows become the change from the previous fortnight; 'auc'
+    rows (levels, used only to scale flows) are ignored here."""
     if hist is None or hist.empty:
         return pd.DataFrame()
     parts = []
     for kind, h in hist.groupby("Kind"):
+        if kind == "auc":
+            continue
         m = h.pivot_table(index="Sector", columns="Fortnight", values="Value", aggfunc="sum").sort_index(axis=1)
         if kind == "holding":
             m = m.diff(axis=1).iloc[:, 1:]                  # first fortnight has nothing to compare with
         parts.append(m)
+    if not parts:
+        return pd.DataFrame()
     m = pd.concat(parts, axis=0) if len(parts) > 1 else parts[0]
     return m.groupby(level=0).sum(min_count=1).sort_index(axis=1)
 
 
+def pct_table(hist: pd.DataFrame, m: pd.DataFrame):
+    """Each fortnight's flow as % of the sector's AUC at the START of that fortnight (the AUC reading 10-20 days earlier).
+    If that reading is not in the history, the AUC at the end of the fortnight is used. None if there is no AUC at all."""
+    a = hist[hist["Kind"] == "auc"] if hist is not None and not hist.empty else pd.DataFrame()
+    if a.empty or m.empty:
+        return None
+    auc = a.pivot_table(index="Sector", columns="Fortnight", values="Value", aggfunc="sum")
+    dates = sorted(auc.columns)
+    out = pd.DataFrame(np.nan, index=m.index, columns=m.columns)
+    for c in m.columns:
+        cd = pd.Timestamp(c)
+        ref = next((d for d in reversed(dates) if 10 <= (cd - pd.Timestamp(d)).days <= 20), None)
+        if ref is None and c in dates:
+            ref = c
+        if ref is None:
+            continue
+        base = auc[ref].reindex(m.index)
+        out[c] = m[c] / base.where(base > 0) * 100
+    return out
+
+
+def _quadrant(x, ch) -> str:
+    if pd.isna(x):
+        return "Lagging"
+    if pd.isna(ch):                                         # only one fortnight uploaded so far: sign of the flow only
+        return "Leading" if x >= 0 else "Lagging"
+    if x >= 0 and ch >= 0: return "Leading"
+    if x < 0 and ch >= 0: return "Improving"
+    if x >= 0 and ch < 0: return "Weakening"
+    return "Lagging"
+
+
 def rotation(hist: pd.DataFrame, window: int = 4) -> pd.DataFrame:
-    """One row per sector: Latest, Previous, Change, Quadrant, Last-N-fortnight total. Empty if no data."""
+    """One row per sector. Latest / Previous / Change are amounts (unit of the file, Rs Cr for NSDL); the *_Pct columns
+    are the same as % of the sector's AUC. When AUC is available (Basis == 'pct') the quadrant uses the percentages, so a
+    big sector does not look 'Leading' just because it is big; otherwise it uses the amounts."""
     m = flows_table(hist)
     if m.empty or m.shape[1] == 0:
         return pd.DataFrame()
     cols = list(m.columns)
     latest_col = cols[-1]
     prev_col = cols[-2] if len(cols) >= 2 else None
+    p = pct_table(hist, m)
     out = pd.DataFrame({"Sector": m.index})
     out["Latest"] = m[latest_col].values
     out["Previous"] = m[prev_col].values if prev_col else np.nan
     out["Change"] = out["Latest"] - out["Previous"]
+    out["Latest_Pct"] = p[latest_col].values if p is not None else np.nan
+    out["Previous_Pct"] = p[prev_col].values if (p is not None and prev_col) else np.nan
+    out["Change_Pct"] = out["Latest_Pct"] - out["Previous_Pct"]
     out[f"Last_{window}"] = m[cols[-window:]].sum(axis=1, min_count=1).values
     out["Fortnights"] = m.notna().sum(axis=1).values
-
-    def _q(r):
-        if pd.isna(r.Latest):
-            return "Lagging"
-        if pd.isna(r.Change):                               # only one fortnight uploaded so far: sign of the flow only
-            return "Leading" if r.Latest >= 0 else "Lagging"
-        if r.Latest >= 0 and r.Change >= 0: return "Leading"
-        if r.Latest < 0 and r.Change >= 0: return "Improving"
-        if r.Latest >= 0 and r.Change < 0: return "Weakening"
-        return "Lagging"
-    out["Quadrant"] = out.apply(_q, axis=1)
+    use_pct = p is not None and out["Latest_Pct"].notna().sum() >= max(1, len(out) // 2)
+    out["Basis"] = "pct" if use_pct else "amount"
+    xc, cc = ("Latest_Pct", "Change_Pct") if use_pct else ("Latest", "Change")
+    out["Quadrant"] = [_quadrant(x, c) for x, c in zip(out[xc], out[cc])]
     out["Latest_Date"] = latest_col
-    return out.sort_values(["Change", "Latest"], ascending=False, na_position="last").reset_index(drop=True)
+    return out.sort_values([cc, xc], ascending=False, na_position="last").reset_index(drop=True)
 
-
-
-def parse_nsdl_fpi_sector_file(file) -> pd.DataFrame:
-    """Parse NSDL FPI sector-wise workbook: extract Equity INR-crore net investment
-    for every fortnight block present in the workbook. Other asset classes/currencies
-    and AUC holdings are deliberately excluded."""
-    name = getattr(file, "name", file if isinstance(file, str) else "")
-    if isinstance(file, (bytes, bytearray)):
-        file = io.BytesIO(file)
-    if hasattr(file, "seek"):
-        file.seek(0)
-    try:
-        sheets = pd.read_excel(file, sheet_name=None, header=None, dtype=object)
-    except Exception:
-        return pd.DataFrame(columns=HISTORY_COLS)
-    if not sheets:
-        return pd.DataFrame(columns=HISTORY_COLS)
-    out = []
-    reconciliation = []
-    for _, raw in sheets.items():
-        if raw is None or raw.empty:
-            continue
-        # NSDL layout: sector names in column B, fortnight blocks start at column 26,
-        # 50, ...; the first column in each INR Cr block is Equity net investment.
-        sector_col = next((j for j in range(min(4, raw.shape[1]))
-                           if raw.iloc[:, j].astype(str).str.contains(
-                               "Automobile and Auto Components", case=False, na=False).any()), None)
-        if sector_col is None:
-            continue
-        title_row = next((i for i in range(min(5, len(raw)))
-                          if raw.iloc[i].astype(str).str.contains(
-                              "Net Investment", case=False, na=False).any()), None)
-        if title_row is None:
-            continue
-        for j, title in enumerate(raw.iloc[title_row].tolist()):
-            if not isinstance(title, str) or "net investment" not in title.lower():
-                continue
-            # Only INR crore block. NSDL block layout repeats INR Cr (12 cols), USD Mn (12 cols).
-            if j >= raw.shape[1] or (j - 2) % 24 != 0:
-                continue
-            dates = find_dates_in_text(title)
-            if dates:
-                end = max(dates)
-            else:
-                m = re.search(r"([A-Za-z]+)\s+\d{1,2}\s*-\s*(\d{1,2}),?\s*(\d{4})", title)
-                if not m:
-                    continue
-                end = pd.to_datetime(f"{m.group(1)} {m.group(2)} {m.group(3)}", errors="coerce")
-            if pd.isna(end):
-                continue
-            # NSDL's Equity field is the first column of each INR Cr block.
-            value_col = j
-            report_total = np.nan
-            for i in range(title_row + 1, min(len(raw), title_row + 40)):
-                sector = raw.iat[i, sector_col]
-                if pd.isna(sector):
-                    continue
-                sec = clean_sector_name(sector)
-                if _TOTAL_RE.match(sec):
-                    report_total = _num(raw.iat[i, value_col])
-                    continue
-                if not sec or sec.lower() in {"nan", "none"}:
-                    continue
-                val = _num(raw.iat[i, value_col])
-                if pd.notna(val):
-                    out.append({"Fortnight": pd.Timestamp(end).strftime("%Y-%m-%d"),
-                                "Sector": sec, "Value": float(val), "Kind": "flow"})
-            reconciliation.append({"Fortnight": pd.Timestamp(end).strftime("%Y-%m-%d"),
-                                   "Report_Total_Cr": report_total})
-    if not out:
-        return pd.DataFrame(columns=HISTORY_COLS)
-    result = pd.DataFrame(out, columns=HISTORY_COLS)
-    result = (result.groupby(["Fortnight", "Sector", "Kind"], as_index=False)["Value"].sum()
-                    .sort_values(["Fortnight", "Sector"]).reset_index(drop=True))
-    audit = pd.DataFrame(reconciliation)
-    if not audit.empty:
-        sums = result.groupby("Fortnight").Value.sum()
-        audit["Sector_Sum_Cr"] = audit.Fortnight.map(sums)
-        audit["Difference_Cr"] = audit["Sector_Sum_Cr"] - audit["Report_Total_Cr"]
-        result.attrs["total_reconciliation"] = audit.to_dict("records")
-    return result
-
-
-def _periods_are_consecutive(dates) -> bool:
-    """Fortnight-end dates should be 12–18 days apart; larger gaps mean missing uploads."""
-    ds = sorted(pd.to_datetime(dates, errors="coerce").dropna().unique())
-    if len(ds) < 3:
-        return False
-    return all(12 <= (pd.Timestamp(b) - pd.Timestamp(a)).days <= 18 for a, b in zip(ds, ds[1:]))
-
-
-def three_fortnight_buying(hist: pd.DataFrame, min_total_cr: float = 100.0,
-                           heavy_quantile: float = 0.75) -> pd.DataFrame:
-    """Sectors with positive net equity FPI buying in the latest 3 consecutive fortnights.
-    Heavy = 3-fortnight cumulative net buying >= max(min_total_cr, 75th percentile
-    among eligible sectors). Missing fortnights never count as consecutive."""
-    cols = ["Sector", "Fortnight_1", "Fortnight_2", "Fortnight_3",
-            "Buy_1_Cr", "Buy_2_Cr", "Buy_3_Cr", "Total_3_Cr", "Heavy_Buying"]
-    if hist is None or hist.empty:
-        return pd.DataFrame(columns=cols)
-    h = hist.copy()
-    h["Fortnight"] = pd.to_datetime(h["Fortnight"], errors="coerce")
-    h["Value"] = pd.to_numeric(h["Value"], errors="coerce")
-    h = h[(h["Kind"].astype(str).str.lower() == "flow") & h["Fortnight"].notna() & h["Value"].notna()]
-    dates = sorted(h.Fortnight.unique())
-    if len(dates) < 3 or not _periods_are_consecutive(dates[-3:]):
-        return pd.DataFrame(columns=cols)
-    last3 = [pd.Timestamp(d) for d in dates[-3:]]
-    p = h[h.Fortnight.isin(last3)].pivot_table(index="Sector", columns="Fortnight",
-                                                values="Value", aggfunc="sum")
-    p = p.reindex(columns=last3)
-    p = p.dropna()
-    p = p[(p > 0).all(axis=1)]
-    if p.empty:
-        return pd.DataFrame(columns=cols)
-    total = p.sum(axis=1)
-    threshold = max(float(min_total_cr), float(total.quantile(heavy_quantile)))
-    out = pd.DataFrame({
-        "Sector": p.index,
-        "Fortnight_1": last3[0].strftime("%Y-%m-%d"),
-        "Fortnight_2": last3[1].strftime("%Y-%m-%d"),
-        "Fortnight_3": last3[2].strftime("%Y-%m-%d"),
-        "Buy_1_Cr": p.iloc[:, 0].values,
-        "Buy_2_Cr": p.iloc[:, 1].values,
-        "Buy_3_Cr": p.iloc[:, 2].values,
-        "Total_3_Cr": total.values,
-    })
-    out["Heavy_Buying"] = out.Total_3_Cr >= threshold
-    return out[out.Heavy_Buying].sort_values("Total_3_Cr", ascending=False).reset_index(drop=True)
 
 # ----------------------------------------------------------------------------- matching sector names
 _ALIASES = {
@@ -456,7 +364,7 @@ _ALIASES = {
     "oil gas": "oil gas and consumable fuels", "oil and gas": "oil gas and consumable fuels",
     "metals": "metals and mining", "metal": "metals and mining", "realty": "realty", "real estate": "realty",
     "telecom": "telecommunication", "capital goods": "capital goods", "infrastructure": "construction",
-    "consumer goods": "fast moving consumer goods", "media": "media entertainment and publication",
+    "consumer goods": "fast moving consumer goods", "retail": "consumer services", "media": "media entertainment and publication",
     "cement": "construction materials", "textile": "textiles", "services": "services",
 }
 
@@ -468,29 +376,162 @@ def norm_sector(name) -> str:
     return _ALIASES.get(s, s)
 
 
-def match_sectors(upload_names, app_sectors) -> dict:
-    """{uploaded sector name: matching sector name used by the app, or None}. Exact after normalising, then a
-    containment check, then a close-spelling match."""
-    app = [str(a) for a in app_sectors if str(a) and str(a) not in ("Unknown", "Other", "nan")]
-    by_norm = {norm_sector(a): a for a in app}
+def match_sectors(app_sectors, upload_names) -> dict:
+    """{app sector name: matching uploaded sector name, or None}. Direction is app -> upload on purpose: this app's own
+    list can be finer (Metals and Mining separately) than the uploaded one (Metals & Mining), and every app sector
+    should still find its group. Order: exact after normalising, containment, close spelling."""
+    ups = [str(u) for u in upload_names]
+    by_norm = {norm_sector(u): u for u in ups}
     out = {}
-    for u in upload_names:
-        n = norm_sector(u)
+    for a in app_sectors:
+        a = str(a)
+        if not a or a in ("Unknown", "Other", "nan"):
+            continue
+        n = norm_sector(a)
         hit = by_norm.get(n)
         if hit is None:
-            cont = [a for k, a in by_norm.items() if k and (k in n or n in k) and min(len(k), len(n)) >= 5]
+            cont = [u for k, u in by_norm.items() if k and (k in n or n in k) and min(len(k), len(n)) >= 5]
             hit = cont[0] if len(cont) == 1 else None
         if hit is None:
             close = difflib.get_close_matches(n, list(by_norm), n=1, cutoff=0.72)
             hit = by_norm[close[0]] if close else None
-        out[u] = hit
+        out[a] = hit
     return out
 
 
+def app_sectors_by_upload(app_sectors, upload_names) -> dict:
+    """{uploaded sector: [app sectors that belong to it]}"""
+    groups: dict = {}
+    for a, u in match_sectors(app_sectors, upload_names).items():
+        if u is not None:
+            groups.setdefault(u, []).append(a)
+    return groups
+
+
 def good_app_sectors(rot: pd.DataFrame, app_sectors) -> tuple:
-    """(set of app sector names that are Leading/Improving in the upload, list of uploaded names with no match)."""
+    """(set of app sector names whose uploaded sector is Leading/Improving, uploaded sectors no app sector maps to)."""
     if rot is None or rot.empty:
         return set(), []
-    mp = match_sectors(rot.Sector.tolist(), app_sectors)
-    good = {mp[s] for s in rot[rot.Quadrant.isin(["Leading", "Improving"])].Sector if mp.get(s)}
-    return good, [s for s, v in mp.items() if v is None]
+    groups = app_sectors_by_upload(list(app_sectors), rot.Sector.tolist())
+    good_up = set(rot[rot.Quadrant.isin(["Leading", "Improving"])].Sector)
+    good = {a for u in good_up for a in groups.get(u, [])}
+    return good, [u for u in rot.Sector if u not in groups]
+
+
+# ----------------------------------------------------------------------------- NSDL FPI fortnightly sector-wise report
+_NET_RE = re.compile(r"net\s+invest\w*\s+([A-Za-z]+)\s+(\d{1,2})\s*-\s*(\d{1,2})\s*,?\s*(\d{4})", re.I)
+_AUC_RE = re.compile(r"auc\s+as\s+on\s+(.+)", re.I)
+
+
+def _cell(raw, i, j):
+    try:
+        v = raw.iat[i, j]
+    except IndexError:
+        return None
+    return None if pd.isna(v) else v
+
+
+def parse_nsdl(raw: pd.DataFrame):
+    """Recognise the NSDL 'FPI fortnightly sector-wise' sheet. Layout (verified on five real files):
+       row 0  block titles: 'AUC as on <date>' | 'Net Investment <Month d1-d2, yyyy>' (x2) | 'AUC as on <date>'
+       row 1  currency of each half block: 'IN INR Cr.' then 'IN USD Mn'
+       row 2  instrument groups (Equity, Debt, Hybrid, Mutual Funds, AIF), row 3 column names ('Sectors', 'Equity', ...)
+       rows 4.. one sector per row, ending with 'Grand Total'.
+    Returns {'raw', 'blocks': [{'kind','date','col','title'}], 'cats': {category: offset}, 'rows': [(row, sector)]} or None."""
+    if raw is None or raw.shape[0] < 6 or raw.shape[1] < 8:
+        return None
+    hdr = sector_col = None
+    for i in range(min(12, len(raw))):
+        for j, c in enumerate(raw.iloc[i].tolist()):
+            if isinstance(c, str) and c.strip().lower() == "sectors":
+                hdr, sector_col = i, j
+                break
+        if hdr is not None:
+            break
+    if hdr is None:
+        return None
+    blocks, cur_row = [], None
+    for i in range(hdr):
+        if any(isinstance(c, str) and "INR" in c.upper() for c in raw.iloc[i].tolist()):
+            cur_row = i
+    for i in range(hdr):
+        for j, c in enumerate(raw.iloc[i].tolist()):
+            if j <= sector_col or not isinstance(c, str):
+                continue
+            m = _NET_RE.search(c)
+            if m:
+                d = pd.to_datetime(f"{m.group(3)} {m.group(1)} {m.group(4)}", errors="coerce")
+                kind = "net"
+            else:
+                m = _AUC_RE.search(c)
+                found = find_dates_in_text(m.group(1)) if m else []
+                d, kind = (found[0] if found else pd.NaT), "auc"
+            if m and pd.notna(d):
+                if cur_row is not None and "USD" in str(_cell(raw, cur_row, j) or "").upper():
+                    continue                                # only the INR half is used
+                blocks.append({"kind": kind, "date": pd.Timestamp(d).normalize(), "col": j, "title": re.sub(r"\s+", " ", c).strip()})
+    if not blocks:
+        return None
+    blocks.sort(key=lambda b: b["col"])
+    j0 = blocks[0]["col"]
+    if cur_row is not None:
+        nxt = [j for j in range(j0 + 1, raw.shape[1]) if _cell(raw, cur_row, j) is not None]
+        width = (nxt[0] - j0) if nxt else raw.shape[1] - j0
+    else:
+        width = (blocks[1]["col"] - j0) if len(blocks) > 1 else raw.shape[1] - j0
+    cats, group = {}, ""
+    for off in range(width):
+        g_ = _cell(raw, hdr - 1, j0 + off) if hdr >= 1 else None
+        if g_ is not None:
+            group = str(g_).strip()
+        lab = str(_cell(raw, hdr, j0 + off) or "").strip()
+        if not lab:
+            continue
+        name = lab
+        if group.lower().startswith("mutual") and not lab.lower().startswith("mutual"):
+            name = f"Mutual Funds - {lab}"
+        if lab.lower() == "total":
+            name = "Total"
+        if name in cats:
+            name = f"{name} ({off})"
+        cats[name] = off
+    rows = []
+    for i in range(hdr + 1, len(raw)):
+        v = _cell(raw, i, sector_col)
+        name = clean_sector_name(v) if v is not None else ""
+        if not name:
+            if rows:
+                break
+            continue
+        if _TOTAL_RE.match(name):
+            break
+        rows.append((i, name))
+    if not rows or not cats:
+        return None
+    return {"raw": raw, "blocks": blocks, "cats": cats, "rows": rows, "layout": "nsdl"}
+
+
+def nsdl_describe(parsed: dict) -> str:
+    net = [b["date"] for b in parsed["blocks"] if b["kind"] == "net"]
+    auc = [b["date"] for b in parsed["blocks"] if b["kind"] == "auc"]
+    f = lambda ds: ", ".join(d.strftime("%d %b %Y") for d in sorted(ds))
+    return f"fortnights ending {f(net)}; AUC on {f(auc)}"
+
+
+def nsdl_long(parsed: dict, category: str = "Equity", skip_non_sectors: bool = True) -> pd.DataFrame:
+    """Long rows (Fortnight, Sector, Value, Kind) for one instrument category: Kind 'flow' for each Net Investment block,
+    'auc' for each AUC block. Sovereign / Others / totals are left out (they are not stock sectors)."""
+    if not parsed or category not in parsed["cats"]:
+        return pd.DataFrame(columns=HISTORY_COLS)
+    off, raw, out = parsed["cats"][category], parsed["raw"], []
+    for b in parsed["blocks"]:
+        for i, name in parsed["rows"]:
+            if skip_non_sectors and name.strip().lower() in NON_SECTORS:
+                continue
+            v = _num(raw.iat[i, b["col"] + off])
+            if not np.isnan(v):
+                out.append({"Fortnight": b["date"].strftime("%Y-%m-%d"), "Sector": name, "Value": v,
+                            "Kind": "flow" if b["kind"] == "net" else "auc"})
+    if not out:
+        return pd.DataFrame(columns=HISTORY_COLS)
+    return pd.DataFrame(out).groupby(["Fortnight", "Sector", "Kind"], as_index=False)["Value"].sum()[HISTORY_COLS]

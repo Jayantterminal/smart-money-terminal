@@ -1,3 +1,21 @@
+## v21 - NSDL fortnightly file understood, two bugs fixed
+- **Your NSDL file is read directly** (`fortnightly.parse_nsdl`). Layout verified on the five real files (Jul 31, Sep 15,
+  Sep 30, Oct 15, Oct 31): each file holds AUC at the start, net investment of the two fortnights, and AUC at the end, in
+  INR Cr and USD Mn. The app takes the INR half, lets you pick the instrument category (default **Equity**; Total, Debt,
+  Mutual Funds... also available) and saves 2 fortnights of flows + 2 AUC readings per file. Sector sums were checked against
+  the file's own Grand Total row for every block. Overlapping files (Sep 15 appears in the Sep 15 and Sep 30 files) agree, and
+  a re-upload replaces, never doubles. **Sovereign** and **Others** are not stock sectors and are left out.
+- **Rotation is scaled by AUC**: flow as % of the sector's AUC at the start of the fortnight, so a big sector no longer looks
+  "Leading" just because it is big. Quadrant, chart and ranking use the % when AUC is available (₹ Cr shown beside it).
+- Sector names: matching now runs from this app's sectors to the uploaded ones, so "Metals" and "Mining" both belong to
+  "Metals & Mining", FMCG / Automobile / Pharmaceuticals / Cement / Retail find their NSDL group. Clicking a sector lists all its stocks.
+- **Fixed: "Save to history" crashed** (`StreamlitWidgetAlreadyInstantiatedError`: the source switch was written after its
+  widget existed). It now goes through a pending key applied before the widget. Covered by a real-Streamlit test that clicks the button.
+- **Fixed: 1M / 10D returns in the momentum tables ignored splits and bonuses**, so a 2-for-1 split showed about -50%. The
+  10-day table now back-adjusts like the screener does.
+- Market cap: when the source is down the app waits 10 minutes before asking again (it used to ask on every click) and tells you.
+- `xlrd` added so old `.xls` files can be read. The five sample files are kept in `tests/data/` for regression tests.
+
 ## v20 - readable text, direct Tickertape, 1M + market cap, Excel-driven sector rotation
 **Readability**
 - The black boxes in the stock window (new-listing / wide-range / "No valid trade plan" notices) were Streamlit alert
@@ -164,21 +182,3 @@
 
 ## Part 1 - security / ops
 - Bot token redaction, no --force in workflow, concurrency group, commit only on success, .gitignore, pinned bounds, APP_PASSWORD gate, masked chat id
-
-
-## v21 — data-integrity hardening
-- Reject mismatched bhavcopy dates and invalid/missing core trading fields.
-- Validate OHLC bounds, quantity relationships, delivery percentage range and quantity-derived delivery percentage.
-- Resolve same-session symbol duplicates with EQ priority.
-- Add SHA-256 snapshot integrity checks; tampered/mixed snapshots are rejected.
-- Bump signal version to v13 to isolate new signal history.
-- Fix deprecated pandas downcasting path in company-name fallback.
-
-
-## v22 - Fortnightly sector accumulation
-- Added explicit NSDL FPI workbook parser for Equity net investment in INR crore across all fortnight blocks in a workbook.
-- Seeded the history with the user's July 31 and October 15, 2026 workbooks (four periods; 96 sector-period rows).
-- Added a strict 3-consecutive-fortnight positive-buying + heavy cumulative-flow screen.
-- Missing fortnight gaps break the three-period sequence; no interpolation or false continuity.
-- Uploads preserve prior history and replace only matching period/sector/kind rows; removed the delete-history UI.
-- Added regression tests for history retention, consecutive periods and missing-period gaps.

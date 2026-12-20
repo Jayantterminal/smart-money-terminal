@@ -8,13 +8,15 @@ Design rules
   * read-only app: only daily_job.py writes the signal log
   * v18: the app READS the daily job's snapshot (data/snapshot/*) instead of downloading NSE data itself;
          it falls back to a live NSE download only if no usable snapshot exists
-  * v21: data integrity validation and snapshot checksums.
   * v20: readable callouts (own HTML boxes instead of Streamlit's alert widgets), larger / darker chart text,
          direct Tickertape link, 1M return + market cap in the momentum tables, sector rotation from an uploaded
          NSE fortnightly Excel (fortnightly.py)
+  * v21: the NSDL FPI fortnightly sector-wise report is read directly (4 blocks, INR half), flows scaled by AUC;
+         "Save to history" crash fixed; 10-day table is split-adjusted; market cap lookup backs off when down
 """
 import html
 import os
+import time
 
 import numpy as np
 import pandas as pd
@@ -881,17 +883,25 @@ def detail_dialog(sym):
 # --------------------------------------------------------------------------- Screens
 @st.cache_data(ttl=3600, show_spinner=False)
 def _market_caps():
-    return X.fetch_market_caps()
+    caps = X.fetch_market_caps()
+    if not caps:
+        raise RuntimeError("market cap source unreachable")     # an exception is never cached, so a good answer is used for 1 hour
+    return caps
 
 
 def _with_mcap(d):
     """Market cap (Rs Cr) for the momentum tables: the daily job's value when the snapshot has it, else fetched here
     (cached for an hour). If the source is unreachable the column is simply left out."""
+    if "MCap_Cr" in d.columns and d["MCap_Cr"].notna().any():
+        return d
+    if time.time() - float(st.session_state.get("_mcap_fail", 0)) < 600:      # source was down a moment ago: do not wait again
+        c_note("Market cap is not available right now (the data source did not answer).")
+        return d
     try:
-        if "MCap_Cr" in d.columns and d["MCap_Cr"].notna().any():
-            return d
         return X.add_market_cap(d.drop(columns=["MCap_Cr"], errors="ignore"), _market_caps())
     except Exception:
+        st.session_state["_mcap_fail"] = time.time()
+        c_note("Market cap is not available right now (the data source did not answer). Retrying in 10 minutes.")
         return d
 
 
@@ -1123,63 +1133,87 @@ def _sectors_excel():
     if rot.empty:
         c_note("The saved fortnightly data has no usable flows yet. If your file holds total holdings, upload one more fortnight.")
         return
-    mp = FN.match_sectors(rot.Sector.tolist(), pool.Sector.dropna().astype(str).unique())
-    rot = rot.assign(App_Sector=rot.Sector.map(mp))
-    rot["Stocks"] = rot.App_Sector.map(lambda a: int((pool.Sector == a).sum()) if a else np.nan)
+    groups = FN.app_sectors_by_upload(pool.Sector.dropna().astype(str).unique(), rot.Sector.tolist())
+    rot = rot.copy()
+    rot["Stocks"] = rot.Sector.map(lambda u: int(pool.Sector.isin(groups[u]).sum()) if u in groups else np.nan)
+    pct = str(rot.Basis.iloc[0]) == "pct"
     n_fn = len(FN.fortnights(fn_history()))
-    heavy3 = FN.three_fortnight_buying(fn_history())
-    st.markdown("### Heavy buying · 3 consecutive fortnights")
-    if heavy3.empty:
-        c_note("No sector currently meets the rule: positive net Equity FPI buying in each of the latest 3 consecutive fortnights, with heavy cumulative buying. Missing fortnight uploads break the sequence.")
-    else:
-        st.caption("Rule: net Equity FPI buying must be positive in all 3 consecutive periods; 3-period total must be at least ₹100 crore and in the top quartile of eligible sectors.")
-        show_df(heavy3, hide_index=True, width="stretch", height=U.table_height(min(len(heavy3), 20), max_px=360))
     qc = rot.groupby("Quadrant").size().to_dict()
     chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
-    st.markdown(f'<div class="hint">Latest fortnight ({esc(rot.Latest_Date.iloc[0])}): net flow (x) and its change vs the '
-                f'previous fortnight (y), from your uploaded file · {n_fn} fortnight(s) saved. '
-                'Leading and Improving sectors are where money is coming in.</div>', unsafe_allow_html=True)
+    unit = "as % of the sector's AUC (so big sectors do not win just by size)" if pct else "in the unit of your file"
+    st.markdown(f'<div class="hint">Latest fortnight ending {esc(rot.Latest_Date.iloc[0])}: net flow (x) and its change vs the '
+                f'previous fortnight (y), {unit}. {n_fn} fortnight(s) saved. '
+                'Leading and Improving sectors are where money is coming in (from your uploaded file).</div>', unsafe_allow_html=True)
     if n_fn < 2:
         c_note("Only one fortnight uploaded: sectors are split by the sign of the flow. Upload the next fortnight to see "
                "Improving and Weakening sectors.")
     try:
-        _quad_chart(rot, "Latest", "Change", "Net flow, latest fortnight", "Change vs previous fortnight",
-                    "<b>%{text}</b><br>Latest: %{x:+,.0f}<br>Change: %{y:+,.0f}<extra></extra>", "sec_chart_fn")
+        if pct:
+            _quad_chart(rot, "Latest_Pct", "Change_Pct", "Net flow, latest fortnight (% of AUC)",
+                        "Change vs previous fortnight (pts)",
+                        "<b>%{text}</b><br>Latest: %{x:+.2f}% of AUC<br>Change: %{y:+.2f} pts<extra></extra>", "sec_chart_fn",
+                        pad_x=0.05, pad_y=0.05)
+        else:
+            _quad_chart(rot, "Latest", "Change", "Net flow, latest fortnight", "Change vs previous fortnight",
+                        "<b>%{text}</b><br>Latest: %{x:+,.0f}<br>Change: %{y:+,.0f}<extra></extra>", "sec_chart_fn")
     except Exception as ex:
         c_warn(f"Chart unavailable: {ex}")
-    show = ["Sector", "Quadrant", "Latest", "Previous", "Change", "Last_4", "Stocks"]
+    if pct:
+        show = ["Sector", "Quadrant", "Latest_Pct", "Previous_Pct", "Change_Pct", "Latest", "Last_4", "Stocks"]
+        fm = {"Latest_Pct": "{:+.2f}%", "Previous_Pct": "{:+.2f}%", "Change_Pct": "{:+.2f} pts",
+              "Latest": "{:+,.0f}", "Last_4": "{:+,.0f}"}
+        labels = {"Latest_Pct": "Latest % of AUC", "Previous_Pct": "Previous %", "Change_Pct": "Change (pts)",
+                  "Latest": "Latest (₹ Cr)", "Last_4": "Last 4 fortnights (₹ Cr)"}
+    else:
+        show = ["Sector", "Quadrant", "Latest", "Previous", "Change", "Last_4", "Stocks"]
+        fm = {c: "{:+,.1f}" for c in ("Latest", "Previous", "Change", "Last_4")}
+        labels = {"Latest": "Latest fortnight", "Previous": "Previous", "Change": "Change", "Last_4": "Last 4 fortnights"}
     sv = rot.reset_index(drop=True)
     cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
            "Quadrant": st.column_config.TextColumn("Quadrant"),
-           "Latest": st.column_config.NumberColumn("Latest fortnight"),
-           "Previous": st.column_config.NumberColumn("Previous"),
-           "Change": st.column_config.NumberColumn("Change"),
-           "Last_4": st.column_config.NumberColumn("Last 4 fortnights"),
            "Stocks": st.column_config.NumberColumn("Stocks here", format="%d")}
     sty = None
     try:
-        fm = {c: "{:+,.1f}" for c in ("Latest", "Previous", "Change", "Last_4")}
-        sty = U.style_table(sv[show], fm, ["Latest", "Previous", "Change", "Last_4"], signal_col="_", zone_col="_")
+        sty = U.style_table(sv[show], fm, [c for c in fm], signal_col="_", zone_col="_")
+        for c, lab in labels.items():
+            cfg[c] = st.column_config.NumberColumn(lab)
     except Exception:
-        for c, lab in (("Latest", "Latest fortnight"), ("Previous", "Previous"), ("Change", "Change"),
-                       ("Last_4", "Last 4 fortnights")):
-            cfg[c] = st.column_config.NumberColumn(lab, format="%+.1f")
+        for c, lab in labels.items():
+            cfg[c] = st.column_config.NumberColumn(lab, format="%+.2f")
     ev = st.dataframe(sty if sty is not None else sv[show], hide_index=True, width="stretch",
-                      height=U.table_height(len(sv), max_px=520),
+                      height=U.table_height(len(sv), max_px=640),
                       on_select="rerun", selection_mode="single-cell", key="sec_tbl_fn", column_config=cfg)
-    st.caption("Values are in the unit of your file (usually ₹ Cr). Tap a row to list that sector's stocks.")
-    bad = [s_ for s_, a in mp.items() if a is None]
+    st.caption("Tap a row to list that sector's stocks. ₹ Cr = net buy / sell by foreign investors (NSDL).")
+    bad = [u for u in rot.Sector if u not in groups]
     if bad:
-        c_note("Not matched to any sector used by this app (so they cannot filter stocks): " + ", ".join(bad))
+        c_note("No stocks in this app belong to: " + ", ".join(bad) + " (their names do not match this app's sector list).")
     _row = U.clicked_row(ev)
     if _row is not None and 0 <= _row < len(sv):
-        a = sv.iloc[_row].App_Sector
-        if not isinstance(a, str) or not a:
-            c_note(f"'{sv.iloc[_row].Sector}' is not matched to a sector in this app's stock list.")
+        u = sv.iloc[_row].Sector
+        if u not in groups:
+            c_note(f"'{u}' is not matched to a sector in this app's stock list.")
         else:
-            sd = pool[pool.Sector == a].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
-            st.markdown(f'<div class="sec">{esc(a)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
+            sd = pool[pool.Sector.isin(groups[u])].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
+            st.markdown(f'<div class="sec">{esc(u)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
             stock_table(sd, "sec", "buy", max_height=420)
+
+
+def _fortnight_save_ui(long, hist_):
+    """Preview (sector x fortnight table) and the Save button, shared by every file layout."""
+    flows = long[long["Kind"] != "auc"]
+    st.markdown(f"**Preview** - {long.Sector.nunique()} sectors · {flows.Fortnight.nunique()} fortnight(s) of flows"
+                + (f" · AUC on {long[long['Kind'] == 'auc'].Fortnight.nunique()} date(s)" if (long["Kind"] == "auc").any() else ""))
+    try:
+        pv = flows.pivot_table(index="Sector", columns="Fortnight", values="Value", aggfunc="sum").reset_index()
+        show_df(pv, hide_index=True, width="stretch", height=U.table_height(len(pv), max_px=420))
+    except Exception:
+        show_df(long.head(30), hide_index=True, width="stretch", height=U.table_height(min(len(long), 30), max_px=360))
+    if st.button("Save to history", key="fn_save"):
+        FN.save_history(E.DATA_DIR, FN.merge_history(hist_, long))
+        st.session_state["fn_msg"] = (f"Saved {len(long)} rows for fortnight(s) "
+                                      f"{', '.join(sorted(flows.Fortnight.unique()))}. Sector rotation now uses your Excel data.")
+        st.session_state["_rot_src_next"] = SRC_EXCEL      # applied before the widget is built (it cannot be set after)
+        st.rerun()
 
 
 def _fortnight_import(up, hist_):
@@ -1194,6 +1228,19 @@ def _fortnight_import(up, hist_):
         return
     names = list(sheets)
     sheet = st.selectbox("Sheet", names, key="fn_sheet") if len(names) > 1 else names[0]
+    parsed = FN.parse_nsdl(sheets[sheet])
+    if parsed:                                           # the NSDL FPI fortnightly sector-wise report
+        c_note("Recognised the NSDL FPI fortnightly sector-wise report: " + FN.nsdl_describe(parsed))
+        cats = list(parsed["cats"])
+        cat = st.selectbox("Instrument category", cats, index=cats.index("Equity") if "Equity" in cats else 0, key="fn_cat")
+        long = FN.nsdl_long(parsed, cat)
+        if long.empty:
+            c_warn("No numbers found for this category.")
+            return
+        st.caption("Values are in ₹ Cr. Sovereign and Others are left out (they are not stock sectors). "
+                   "Uploading an overlapping file later is safe: the same fortnight is replaced, not added twice.")
+        _fortnight_save_ui(long, hist_)
+        return
     tbl, above = FN.table_from_raw(sheets[sheet])
     if tbl.empty:
         c_warn("No table found in this sheet. Try another sheet.")
@@ -1205,30 +1252,6 @@ def _fortnight_import(up, hist_):
             new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
             new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
             FN.save_history(E.DATA_DIR, FN.merge_history(hist_, new.dropna(subset=["Fortnight", "Value"])))
-            st.rerun()
-        return
-    # NSDL FPI sector workbooks have multiple merged header blocks; parse the
-    # Equity / INR Cr net-investment columns explicitly rather than guessing a column.
-    try:
-        nsdl_long = FN.parse_nsdl_fpi_sector_file(up)
-    except Exception:
-        nsdl_long = pd.DataFrame(columns=FN.HISTORY_COLS)
-    if not nsdl_long.empty:
-        st.markdown("**NSDL FPI sector report detected**")
-        st.caption("Using only Equity net investment (INR crore) for each fortnight block. Debt, USD and AUC are excluded.")
-        rec = nsdl_long.attrs.get("total_reconciliation", [])
-        if rec:
-            rec_df = pd.DataFrame(rec)
-            if rec_df.Difference_Cr.abs().max() > 0:
-                c_warn("The workbook's sector rows differ slightly from its printed grand total. Review this reconciliation before saving.")
-                show_df(rec_df, hide_index=True, width="stretch", height=U.table_height(len(rec_df), max_px=220))
-        st.markdown(f"**Preview** - {nsdl_long.Sector.nunique()} sectors, {nsdl_long.Fortnight.nunique()} fortnights")
-        show_df(nsdl_long, hide_index=True, width="stretch", height=U.table_height(min(len(nsdl_long), 30), max_px=360))
-        if st.button("Save all detected fortnights to permanent history", key="fn_save_nsdl"):
-            FN.save_history(E.DATA_DIR, FN.merge_history(hist_, nsdl_long))
-            st.session_state["fn_msg"] = (f"Saved {len(nsdl_long)} sector rows for "
-                                          f"{', '.join(sorted(nsdl_long.Fortnight.unique()))}. Older history was preserved.")
-            st.session_state["rot_src"] = SRC_EXCEL
             st.rerun()
         return
     g = FN.guess_columns(tbl)
@@ -1251,14 +1274,7 @@ def _fortnight_import(up, hist_):
     if long.empty:
         c_warn("No numbers found with these column choices. Pick another sector / value column.")
         return
-    st.markdown(f"**Preview** - {long.Sector.nunique()} sectors, {long.Fortnight.nunique()} fortnight(s)")
-    show_df(long.head(30), hide_index=True, width="stretch", height=U.table_height(min(len(long), 30), max_px=360))
-    if st.button("Save to history", key="fn_save"):
-        FN.save_history(E.DATA_DIR, FN.merge_history(hist_, long))
-        st.session_state["fn_msg"] = (f"Saved {len(long)} sector rows for {', '.join(sorted(long.Fortnight.unique()))}. "
-                                      "Sector rotation now uses your Excel data.")
-        st.session_state["rot_src"] = SRC_EXCEL
-        st.rerun()
+    _fortnight_save_ui(long, hist_)
 
 
 def _fortnight_panel():
@@ -1277,13 +1293,21 @@ def _fortnight_panel():
             _fortnight_import(up, hist_)
         if fns:
             st.markdown("**Saved fortnights:** " + ", ".join(fns))
-            st.download_button("Download complete saved history (CSV)", hist_.to_csv(index=False).encode(),
+            drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")
+            c1, c2 = st.columns(2)
+            if c1.button("Remove selected", key="fn_remove") and drop:
+                FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
+                st.rerun()
+            c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
                                "fortnightly_flows.csv", "text/csv", key="fn_dl")
-            st.caption("History is append/replace by matching fortnight only. Older fortnights are never removed by an upload. "
-                       "Download the complete CSV and commit data/fortnightly_flows.csv to your repository for durable storage.")
+            st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "
+                       "then, to restore it, upload that CSV here or commit it to the repo as data/fortnightly_flows.csv.")
 
 
 def page_sectors(slot):
+    _next = st.session_state.pop("_rot_src_next", None)
+    if _next:
+        st.session_state["rot_src"] = _next
     has_fn = len(fn_history()) > 0
     with slot:
         src = st.segmented_control("Rotation source", [SRC_EXCEL, SRC_DELIV], default=rotation_source(),

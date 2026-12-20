@@ -1,5 +1,6 @@
 """Runs app.py in the REAL Streamlit (streamlit.testing AppTest, no browser) so that wrong widget arguments, version
 mismatches and exceptions in the page code show up. Skipped automatically when Streamlit is not installed."""
+import io
 import os
 
 import pandas as pd
@@ -67,3 +68,39 @@ def test_leading_sectors_screen_names_its_source(snap_env, monkeypatch):
     at = _run(monkeypatch)                                         # Screens home lists the cards
     assert not at.exception, [e.value for e in at.exception]
     assert "source: fortnightly Excel" in _texts(at) or "source: delivery data" in _texts(at)
+
+
+FIXTURE = os.path.join(os.path.dirname(__file__), "data", "fpi_2026-10-31.xlsx")
+
+
+@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="sample NSDL file not present")
+def test_nsdl_upload_then_save_works_in_real_streamlit(snap_env, monkeypatch):
+    """The 'Save to history' click used to crash (session_state written after the widget existed)."""
+    import streamlit as st
+    pytest.importorskip("openpyxl")
+    data = open(FIXTURE, "rb").read()
+
+    def fake_uploader(*a, **k):
+        b = io.BytesIO(data)
+        b.name = "oct31.xlsx"
+        return b
+    monkeypatch.setattr(st, "file_uploader", fake_uploader)
+    at = _run(monkeypatch, nav="Sectors")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Recognised the NSDL" in _texts(at)
+    at.button(key="fn_save").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert FN.fortnights(FN.load_history(snap_env)) == ["2026-10-15", "2026-10-31"]
+    assert "from your uploaded file" in _texts(at)                 # the page switched to the Excel view by itself
+
+
+def test_pending_source_switch_is_applied_before_the_widget(snap_env, monkeypatch):
+    FN.save_history(snap_env, pd.DataFrame([{"Fortnight": "2026-10-31", "Sector": "Sector A", "Value": 5.0, "Kind": "flow"}]))
+    at = _run(monkeypatch, nav="Sectors")
+    at.session_state["rot_src"] = "Delivery data"
+    at.run()
+    assert "from your uploaded file" not in _texts(at)
+    at.session_state["_rot_src_next"] = "Fortnightly Excel"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert "from your uploaded file" in _texts(at)

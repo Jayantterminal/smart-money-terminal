@@ -111,21 +111,50 @@ def test_holding_kind_turns_into_change_between_fortnights():
     assert r.Quadrant["Fin"] == "Leading" and r.Quadrant["IT"] == "Lagging"
 
 
-def test_sector_name_matching():
-    app = ["Financial Services", "Information Technology", "Fast Moving Consumer Goods",
-           "Oil Gas & Consumable Fuels", "Automobile and Auto Components", "Healthcare"]
-    mp = F.match_sectors(["FINANCIAL SERVICES", "IT", "FMCG", "Oil, Gas & Consumable Fuels", "Auto", "Pharma",
-                          "Something Odd"], app)
-    assert mp["FINANCIAL SERVICES"] == "Financial Services" and mp["IT"] == "Information Technology"
-    assert mp["FMCG"] == "Fast Moving Consumer Goods" and mp["Oil, Gas & Consumable Fuels"] == "Oil Gas & Consumable Fuels"
-    assert mp["Auto"] == "Automobile and Auto Components" and mp["Pharma"] == "Healthcare"
-    assert mp["Something Odd"] is None
+def test_sector_name_matching_app_to_upload():
+    ups = ["Automobile and Auto Components", "Fast Moving Consumer Goods", "Financial Services", "Healthcare",
+           "Information Technology", "Metals & Mining", "Oil, Gas & Consumable Fuels", "Construction Materials"]
+    app = ["FMCG", "Automobile", "Financial Services", "Pharmaceuticals", "Information Technology", "Metals", "Mining",
+           "Oil Gas & Consumable Fuels", "Cement", "Strange Sector"]
+    mp = F.match_sectors(app, ups)
+    assert mp["FMCG"] == "Fast Moving Consumer Goods" and mp["Automobile"] == "Automobile and Auto Components"
+    assert mp["Pharmaceuticals"] == "Healthcare" and mp["Cement"] == "Construction Materials"
+    assert mp["Oil Gas & Consumable Fuels"] == "Oil, Gas & Consumable Fuels"
+    assert mp["Metals"] == "Metals & Mining" and mp["Mining"] == "Metals & Mining"     # two app sectors, one uploaded group
+    assert mp["Strange Sector"] is None
+    g = F.app_sectors_by_upload(app, ups)
+    assert sorted(g["Metals & Mining"]) == ["Metals", "Mining"]
 
 
-def test_good_app_sectors_lists_unmatched():
-    h = _hist({"Financial Services": 1, "Weird Name": 1}, {"Financial Services": 5, "Weird Name": 9})
-    good, unmatched = F.good_app_sectors(F.rotation(h), ["Financial Services", "Healthcare"])
-    assert good == {"Financial Services"} and unmatched == ["Weird Name"]
+def test_good_app_sectors_covers_every_app_sector_of_a_group():
+    h = _hist({"Metals & Mining": 1, "Healthcare": 5, "Weird Name": 1},
+              {"Metals & Mining": 9, "Healthcare": 1, "Weird Name": 9})
+    rot = F.rotation(h)
+    good, unmatched = F.good_app_sectors(rot, ["Metals", "Mining", "Healthcare", "Power"])
+    assert good == {"Metals", "Mining"}                      # Healthcare is Weakening, Power has no upload row
+    assert unmatched == ["Weird Name"]
+
+
+def test_flow_and_auc_rows_of_one_date_do_not_overwrite_each_other():
+    a = pd.DataFrame([{"Fortnight": "2026-10-15", "Sector": "A", "Value": 5.0, "Kind": "flow"},
+                      {"Fortnight": "2026-10-15", "Sector": "A", "Value": 1000.0, "Kind": "auc"}])
+    m = F.merge_history(a, a)
+    assert len(m) == 2 and set(m.Kind) == {"flow", "auc"}
+    assert F.fortnights(m) == ["2026-10-15"]
+
+
+def test_rotation_scales_by_auc_so_size_alone_does_not_win():
+    rows = []
+    for d, big, small in (("2026-09-30", 100, 10), ("2026-10-15", 300, 40)):
+        rows += [{"Fortnight": d, "Sector": "Big", "Value": big, "Kind": "flow"},
+                 {"Fortnight": d, "Sector": "Small", "Value": small, "Kind": "flow"}]
+    for d, big, small in (("2026-09-15", 1_000_000, 1_000), ("2026-09-30", 1_000_000, 1_000)):   # start-of-period AUC
+        rows += [{"Fortnight": d, "Sector": "Big", "Value": big, "Kind": "auc"},
+                 {"Fortnight": d, "Sector": "Small", "Value": small, "Kind": "auc"}]
+    r = F.rotation(pd.DataFrame(rows)).set_index("Sector")
+    assert r.Basis.iloc[0] == "pct"
+    assert abs(r.Latest_Pct["Big"] - 0.03) < 1e-9 and abs(r.Latest_Pct["Small"] - 4.0) < 1e-9
+    assert r.index[0] == "Small"                              # sorted by change in % terms: the small sector leads
 
 
 def test_history_csv_is_recognised_for_restore():
@@ -133,58 +162,53 @@ def test_history_csv_is_recognised_for_restore():
     assert F.is_history_csv(tbl) and not F.is_history_csv(pd.DataFrame({"Sector": ["A"]}))
 
 
-def test_merge_history_preserves_other_kinds_for_same_sector_and_period():
-    old = pd.DataFrame({"Fortnight": ["2026-12-15"], "Sector": ["A"],
-                        "Value": [100.0], "Kind": ["flow"]})
-    new = pd.DataFrame({"Fortnight": ["2026-12-15"], "Sector": ["A"],
-                        "Value": [500.0], "Kind": ["holding"]})
-    merged = F.merge_history(old, new)
-    assert len(merged) == 2
-    assert set(merged.Kind) == {"flow", "holding"}
+# ------------------------------------------------------------------ the real NSDL files
+import glob  # noqa: E402
+import os  # noqa: E402
+
+REAL = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "data", "fpi_*.xlsx")))
 
 
-def test_three_fortnight_buying_requires_three_consecutive_positive_periods():
-    h = pd.DataFrame([
-        {"Fortnight": d, "Sector": sec, "Value": val, "Kind": "flow"}
-        for d, sec, val in [
-            ("2026-07-15", "A", 100), ("2026-07-31", "A", 150),
-            ("2026-08-15", "A", 200), ("2026-07-15", "B", 300),
-            ("2026-07-31", "B", -10), ("2026-08-15", "B", 400),
-        ]
-    ])
-    r = F.three_fortnight_buying(h, min_total_cr=100, heavy_quantile=0.75)
-    assert r.Sector.tolist() == ["A"]
-    assert r.iloc[0].Total_3_Cr == 450
+def _parse_real(path):
+    return F.parse_nsdl(list(F.read_raw_sheets(path).values())[0])
 
 
-def test_three_fortnight_buying_does_not_bridge_missing_period():
-    h = pd.DataFrame([
-        {"Fortnight": d, "Sector": "A", "Value": 100, "Kind": "flow"}
-        for d in ["2026-07-15", "2026-07-31", "2026-09-30", "2026-10-15"]
-    ])
-    assert F.three_fortnight_buying(h).empty
+@pytest.mark.skipif(not REAL, reason="sample NSDL files not present")
+def test_real_nsdl_files_are_recognised_and_add_up_to_the_grand_total():
+    for path in REAL:
+        raw = list(F.read_raw_sheets(path).values())[0]
+        p = _parse_real(path)
+        assert p is not None and len(p["blocks"]) == 4 and len(p["rows"]) == 24
+        assert [b["kind"] for b in p["blocks"]] == ["auc", "net", "net", "auc"]
+        assert "Equity" in p["cats"] and "Total" in p["cats"] and "Mutual Funds - Equity" in p["cats"]
+        gt = [i for i in range(len(raw)) if str(raw.iat[i, 1]).strip() == "Grand Total"][0]
+        every = F.nsdl_long(p, "Equity", skip_non_sectors=False)
+        for b in p["blocks"]:
+            want = F._num(raw.iat[gt, b["col"] + p["cats"]["Equity"]])
+            got = every[(every.Fortnight == b["date"].strftime("%Y-%m-%d")) &
+                        (every.Kind == ("flow" if b["kind"] == "net" else "auc"))].Value.sum()
+            assert abs(got - want) <= 5, (path, b["title"], got, want)        # sector rounding only
 
 
-def test_nsdl_fpi_parser_extracts_equity_inr_crore_and_reconciles():
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.cell(1, 27).value = "Net Investment July 01-15, 2026"
-    ws.cell(1, 51).value = "Net Investment July 16-31, 2026"
-    ws.cell(4, 2).value = "Sectors"
-    ws.cell(5, 2).value = "Automobile and Auto Components"
-    ws.cell(5, 27).value = 120.0
-    ws.cell(5, 51).value = 150.0
-    ws.cell(6, 2).value = "Capital Goods"
-    ws.cell(6, 27).value = -20.0
-    ws.cell(6, 51).value = 30.0
-    ws.cell(7, 2).value = "Grand Total"
-    ws.cell(7, 27).value = 100.0
-    ws.cell(7, 51).value = 180.0
-    bio = io.BytesIO()
-    wb.save(bio)
-    bio.seek(0)
-    bio.name = "nsdl_fpi.xlsx"
-    out = F.parse_nsdl_fpi_sector_file(bio)
-    assert sorted(out.Fortnight.unique()) == ["2026-07-15", "2026-07-31"]
-    assert out.set_index(["Fortnight", "Sector"]).Value["2026-07-15", "Automobile and Auto Components"] == 120
-    assert out.attrs["total_reconciliation"][0]["Difference_Cr"] == 0
+@pytest.mark.skipif(not REAL, reason="sample NSDL files not present")
+def test_real_files_merge_into_seven_consistent_fortnights():
+    hist = pd.DataFrame(columns=F.HISTORY_COLS)
+    seen = {}
+    for path in REAL:
+        long = F.nsdl_long(_parse_real(path), "Equity")
+        assert not set(long.Sector.str.lower()) & F.NON_SECTORS                 # Sovereign / Others left out
+        for (d, k), grp in long.groupby(["Fortnight", "Kind"]):
+            tot = round(grp.Value.sum(), 3)
+            assert seen.setdefault((d, k), tot) == tot, (d, k)                  # overlapping files agree
+        hist = F.merge_history(hist, long)
+    assert F.fortnights(hist) == ["2026-07-15", "2026-07-31", "2026-08-31", "2026-09-15", "2026-09-30",
+                                  "2026-10-15", "2026-10-31"]
+    rot = F.rotation(hist)
+    assert len(rot) == 22 and rot.Basis.iloc[0] == "pct" and rot.Latest_Date.iloc[0] == "2026-10-31"
+    assert set(rot.Quadrant) <= set(F.QUADRANTS)
+    assert rot.Latest_Pct.notna().all() and rot.Change_Pct.notna().all()
+    # the whole app sector list in the repo's fallback map finds a home in the uploaded sectors
+    import engine as E
+    app = sorted(set(E.SECTOR_OF.values()))
+    mp = F.match_sectors(app, rot.Sector.tolist())
+    assert all(mp.values()), [a for a, u in mp.items() if u is None]

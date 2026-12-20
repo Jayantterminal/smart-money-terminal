@@ -8,3 +8,4 @@ plotly>=5.22,<7
 requests>=2.31,<3
 yfinance>=0.2.40,<2
 openpyxl>=3.1,<4        # reads the uploaded fortnightly .xlsx
+xlrd>=2.0.1,<3          # old .xls fortnightly files

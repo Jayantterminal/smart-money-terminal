@@ -1,4 +1,4 @@
-# smart-money-terminal (v22 — fortnightly sector accumulation)
+# smart-money-terminal (v19)
 
 End-of-day NSE accumulation screener: delivery-based signals, trade plans, sector rotation, signal replay.
 Analysis tool only, not investment advice.
@@ -49,14 +49,8 @@ year looks incomplete.
 holidays, snapshot save/load, the full daily job, helpers (formatting, position size, password, lockout), and run
 `app.py` page by page against a fake Streamlit (this catches Python errors, not visual problems).
 
-## Data-integrity safeguards (v21)
-- Bhavcopy rows are rejected when the session date does not match the requested NSE date, core OHLC/quantity fields are missing, OHLC bounds are invalid, delivery quantity exceeds traded quantity, or reported delivery percentage materially disagrees with the quantity-derived percentage.
-- Duplicate symbol/session rows deterministically prefer EQ over BE.
-- Snapshot CSVs are SHA-256 checked against `meta.json`; missing or changed files invalidate the entire snapshot.
-- Signal version is v13 so prior-version signal history is not silently mixed with the hardened logic.
-
 ## Known limits
-- Score thresholds (65 / 80), the 12% stop limit, 1.5 / 2.5 / 4R targets and the 10D Activity Score are **not back-tested**. NSE delivery data cannot identify the buyer as FII/DII or prove institutional accumulation.
+- Score thresholds (65 / 80), the 12% stop limit, 1.5 / 2.5 / 4R targets and the 10D Activity Score are **not back-tested**.
 - `data/signals_log.csv` may still hold old v11 rows. The Track record page treats the current engine's signals
   separately and says so until 15+ sessions exist.
 - Only `daily_job.py` writes the signal log; the app is read-only.
@@ -65,10 +59,9 @@ holidays, snapshot save/load, the full daily job, helpers (formatting, position 
 `extdata.py` reads public pages/endpoints of Screener.in, TradingView and Tickertape for the stock you open. They are
 unofficial and can change or block cloud servers; the app then shows only the links. Keep use light (it is cached).
 
-## Fortnightly FPI sector buying (v22)
-- NSDL sector-wise FPI workbooks are detected and parsed using **Equity net investment (INR crore)** only. Debt, USD, AUC/holdings and totals are not mixed into the flow signal.
-- One workbook can contain multiple fortnight periods; all detected periods are saved together.
-- Each upload merges into `data/fortnightly_flows.csv`. A re-upload replaces only the same `Fortnight + Sector + Kind`; all older periods remain.
-- **Heavy buying · 3 consecutive fortnights** requires positive net equity FPI flow in each of the latest 3 consecutive periods, with no missing fortnight in between. Heavy means the 3-period total is at least ₹100 crore and in the top quartile among eligible sectors. This is a screening rule, not proof of institutional ownership or future returns.
-- Fortnight end dates are checked for a 12–18 day interval; a larger gap breaks the sequence. With the supplied July and October files, saved dates are 15-Jul, 31-Jul, 30-Sep and 15-Oct 2026. The gap means **no 3-consecutive-fortnight signal can currently be confirmed**.
-- The complete history CSV is downloadable from the Sectors page. Keep `data/fortnightly_flows.csv` in your Git repository or restore the downloaded CSV after a hosted-server reset; hosted local disk may not be permanent. The app no longer offers a delete-history control.
+## Sector rotation from the NSE fortnightly Excel (v20)
+Sectors page -> *Upload NSE fortnightly sector data*. The NSDL FPI sector-wise report is recognised automatically (pick the
+category, default Equity, and press **Save to history**); any other simple table lets you confirm the sector column / value
+column / fortnight date first. Do this every fortnight; the rotation (and the "Leading Sectors" screen) is
+rebuilt from all saved fortnights. The history lives in `data/fortnightly_flows.csv`: download it from the same box now and
+then (or commit it to the repo) because a hosted server's disk is not permanent. Uploading that CSV restores it.

@@ -142,3 +142,22 @@ def test_log_signals_and_reentry_roundtrip(hist, tmp_data):
 def test_compute_10d_bhavcopy(hist):
     b = E.compute_10d_bhavcopy(hist, {})
     assert len(b) > 30 and b.Activity_Score.between(0, 100).all()
+
+
+def test_10d_table_adjusts_for_a_split_inside_the_window():
+    from conftest import make_hist
+    h = make_hist(n_days=40, n_sym=3, n_acc=0)
+    sym = h.Symbol.iloc[0]
+    m = (h.Symbol == sym)
+    days = sorted(h.Date.unique())
+    cut = days[-8]                                   # 2-for-1 split 8 sessions ago
+    pre = m & (h.Date < cut)
+    # post-split: prices halve and NSE's PREV_CLOSE on the ex-date is already adjusted
+    post = m & (h.Date >= cut)
+    for c in ("OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE", "PREV_CLOSE"):
+        h.loc[post, c] = h.loc[post, c] / 2
+    ex = m & (h.Date == cut)
+    prev_actual = float(h.loc[m & (h.Date == days[-9]), "CLOSE_PRICE"].iloc[0])
+    h.loc[ex, "PREV_CLOSE"] = prev_actual / 2
+    out = E.compute_10d_bhavcopy(h).set_index("Symbol")
+    assert abs(out.loc[sym, "Ret_1M"]) < 35 and abs(out.loc[sym, "Ret_10D"]) < 30   # not about -50%
