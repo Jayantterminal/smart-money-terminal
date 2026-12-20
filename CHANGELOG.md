@@ -182,3 +182,8 @@
 
 ## Part 1 - security / ops
 - Bot token redaction, no --force in workflow, concurrency group, commit only on success, .gitignore, pinned bounds, APP_PASSWORD gate, masked chat id
+
+## v22
+- `.streamlit/config.toml`: light theme + `baseFontSize = 17` restored (repo had the old dark file; the light one sat in a root `config.toml` that Streamlit ignores). Root file removed.
+- `data/fortnightly_flows.csv`: full history from all 5 NSDL files (7 fortnights, flow + AUC) instead of 4 fortnights.
+- Removed committed `__pycache__`.
