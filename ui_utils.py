@@ -52,6 +52,35 @@ def age_label(age) -> str:
     return "New" if a == 1 else f"{a}d"
 
 
+def clicked_row(ev):
+    """Row position of the tapped cell (or row) in a st.dataframe selection state; None when nothing is selected.
+    Works with the dict stored in session_state and with the event object the call returns."""
+    sel = None
+    try:
+        sel = ev["selection"]
+    except Exception:
+        sel = getattr(ev, "selection", None)
+    if sel is None:
+        return None
+
+    def get(name):
+        try:
+            return sel[name]
+        except Exception:
+            return getattr(sel, name, None)
+
+    try:
+        cells = get("cells") or []
+        if len(cells):
+            return int(cells[0][0])
+        rows = get("rows") or []
+        if len(rows):
+            return int(rows[0])
+    except Exception:
+        pass
+    return None
+
+
 # ----------------------------------------------------------------------------- table view
 ESTAT = {"In zone": "In zone", "Above zone (wait)": "Above zone", "Below zone": "Below zone"}
 

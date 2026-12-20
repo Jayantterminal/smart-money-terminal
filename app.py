@@ -20,6 +20,7 @@ from plotly.subplots import make_subplots
 
 import engine as E
 import alt_data as A
+import extdata as X
 import market as M
 import nse_holidays as H
 import snapshot as S
@@ -71,6 +72,33 @@ def _password_gate():
 _password_gate()
 
 # Streamlit's dark theme turns every table black (tables are drawn on a canvas and ignore our CSS).
+def _reset_saved_theme():
+    """A browser that once chose Dark/Light in Settings keeps that choice and ignores config.toml. Tables (drawn on a
+    canvas) and dialogs then follow the stale dark choice. Forget any saved choice once per browser session, then reload
+    so the light theme from config.toml applies."""
+    try:
+        import streamlit.components.v1 as components
+        components.html("""<script>
+        try {
+          var p = window.parent, ls = p.localStorage, hit = false;
+          if (!p.sessionStorage.getItem("smt_theme_reset")) {
+            for (var i = ls.length - 1; i >= 0; i--) {
+              var k = ls.key(i);
+              if (k && k.indexOf("stActiveTheme") === 0) {
+                var v = ls.getItem(k) || "";
+                if (v.toLowerCase().indexOf("light") === -1 && v.indexOf("Custom") === -1) { ls.removeItem(k); hit = true; }
+              }
+            }
+            p.sessionStorage.setItem("smt_theme_reset", "1");
+            if (hit) { p.location.reload(); }
+          }
+        } catch (e) {}
+        </script>""", height=0)
+    except Exception:
+        pass
+
+
+_reset_saved_theme()
 try:
     if st.context.theme.type == "dark":
         st.warning("Dark theme detected. This app is designed for the light theme: open the top-right menu "
@@ -143,7 +171,12 @@ li[role="option"]:hover,li[role="option"][aria-selected="true"]{background:var(-
 [data-testid^="stBaseButton"] p,[data-testid^="stBaseButton"] span{color:#000!important}
 [data-testid="stButtonGroup"]{background:transparent!important}
 [data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-[data-testid="stDialog"] div[role="dialog"],[data-testid="stModal"] div[role="dialog"]{background:#ffffff!important;color:#000!important}
+[data-testid="stDialog"] div[role="dialog"],[data-testid="stModal"] div[role="dialog"],[role="dialog"],[role="dialog"]>div,
+[data-testid="stDialog"]>div{background:#ffffff!important;color:#000!important}
+[role="dialog"] h1,[role="dialog"] h2,[role="dialog"] h3,[role="dialog"] p,[role="dialog"] span,[role="dialog"] label{color:#000}
+.ext a{color:#c2410c;font-weight:600}
+.pc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:4px 0}
+.pc li{margin:2px 0;font-size:.9rem}
 [data-testid="stAlert"] *{color:#000!important}
 [data-testid="stCheckbox"] *,[data-testid="stRadio"] *{color:#000!important}
 [data-testid="stTooltipContent"]{background:#ffffff!important;color:#000!important;border:1px solid var(--line)}
@@ -415,9 +448,9 @@ if _n_excl:
 if info.get("invalid", 0):
     _notes.append(f"{info['invalid']} invalid bhavcopy rows dropped.")
 if _notes:
-    with st.expander(f"Data notes ({len(_notes)})"):
-        for n_ in _notes:
-            st.markdown(f"- {n_}")
+    st.markdown('<div class="sec">Data notes</div>', unsafe_allow_html=True)
+    for n_ in _notes:
+        st.markdown(f"- {n_}")
 
 # --------------------------------------------------------------------------- stock table + detail plumbing
 # key -> (label, kind, python format shown via the Styler, C-style format used if the Styler is unavailable)
@@ -491,17 +524,10 @@ def show_df(df, **kw):
 
 
 def _pick(key, syms):
-    """Row tapped -> remember the symbol and reset every table's selection (so the same row can be reopened)."""
-    ev = st.session_state.get(key)
-    try:
-        rows = ev["selection"]["rows"]
-    except Exception:
-        try:
-            rows = ev.selection.rows
-        except Exception:
-            rows = []
-    if rows:
-        st.session_state["_pending"] = syms[rows[0]]
+    """Any cell tapped -> remember the symbol and reset every table's selection (so the same row can be reopened)."""
+    r_ = U.clicked_row(st.session_state.get(key))
+    if r_ is not None and 0 <= r_ < len(syms):
+        st.session_state["_pending"] = syms[r_]
         st.session_state["_nonce"] = st.session_state.get("_nonce", 0) + 1
 
 
@@ -514,8 +540,8 @@ def stock_table(d, name, kind="buy", max_height=640):
     st.dataframe(sty if sty is not None else view[keys], hide_index=True, width="stretch",
                  height=U.table_height(len(view), max_px=max_height),
                  column_config=col_config(keys, sty is None),
-                 on_select=lambda k=key, s=syms: _pick(k, s), selection_mode="single-row", key=key)
-    st.caption("Tap a row to open the stock. Click a column header to sort.")
+                 on_select=lambda k=key, s=syms: _pick(k, s), selection_mode="single-cell", key=key)
+    st.caption("Tap anywhere on a row to open the stock. Click a column header to sort.")
 
 
 def _fmt(v, f, dash="-"):
@@ -523,6 +549,18 @@ def _fmt(v, f, dash="-"):
         return f.format(v) if pd.notna(v) else dash
     except Exception:
         return dash
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _external(symbol):
+    return X.fetch_all(symbol)          # raises if every site failed, so an empty answer is never cached
+
+
+def external_data(symbol):
+    try:
+        return _external(symbol)
+    except Exception:
+        return {}
 
 
 ESTAT = U.ESTAT
@@ -562,6 +600,50 @@ def _position_calc(k, entry, sl, rr_net):
         pass
 
 
+def _outside_view(ext, r):
+    """Fundamentals (Screener.in) and technical rating (TradingView), shown directly - nothing hidden."""
+    scn, tv = ext.get("screener") or {}, ext.get("tradingview") or {}
+    st.markdown('<div class="sec">Outside view: fundamentals and technicals</div>', unsafe_allow_html=True)
+    if not scn and not tv:
+        st.caption("Screener.in / TradingView data could not be loaded right now (the sites may be blocking this server). "
+                   "Use the buttons above.")
+        return
+    if scn:
+        have = dict(scn.get("ratios", []))
+        items = [(n, have[n], "", "") for n in X.RATIO_ORDER if n in have]
+        chips([(n, v, f"Screener.in, {scn.get('basis', '')}" if i == 0 else "", c) for i, (n, v, _d, c) in enumerate(items)])
+        if scn.get("pros") or scn.get("cons"):
+            cp, cc = st.columns(2)
+            with cp:
+                st.markdown("**Pros** (Screener's automatic checklist)")
+                for t in scn.get("pros", []):
+                    st.markdown(f"- {t}")
+            with cc:
+                st.markdown("**Cons**")
+                for t in scn.get("cons", []):
+                    st.markdown(f"- {t}")
+    if tv:
+        def _n(x, f="{:,.1f}"):
+            try:
+                return f.format(float(x))
+            except (TypeError, ValueError):
+                return "-"
+        tone = "g" if "buy" in tv["rating"].lower() else "r" if "sell" in tv["rating"].lower() else "y"
+        px = tv.get("close")
+        def _vs(ma):
+            try:
+                return f"price {(float(px) / float(ma) - 1) * 100:+.1f}% vs it"
+            except (TypeError, ValueError, ZeroDivisionError):
+                return ""
+        chips([("TradingView rating", tv["rating"], f"moving averages {tv['ma_rating']} · oscillators {tv['osc_rating']}", tone),
+               ("RSI (14, daily)", _n(tv.get("rsi")), "above 70 stretched, below 30 weak", ""),
+               ("ADX trend strength", _n(tv.get("adx")), "above 25 = trending", ""),
+               ("50-day average", "₹" + _n(tv.get("sma50"), "{:,.2f}"), _vs(tv.get("sma50")), ""),
+               ("200-day average", "₹" + _n(tv.get("sma200"), "{:,.2f}"), _vs(tv.get("sma200")), "")])
+    st.caption("Outside data is read from the public pages of these sites when you open a stock (cached for 6 hours). "
+               "It can be missing or delayed. Screener's pros and cons are machine generated.")
+
+
 def render_detail(sym, k):
     m = scr[scr.Symbol == sym]
     if m.empty:
@@ -581,11 +663,16 @@ def render_detail(sym, k):
                 f'<span class="dsec">{esc(G("Sector", ""))}</span>'
                 f'<span class="pill {scls}">{esc(sig)}</span><span class="pill">{esc(G("Priority", ""))}</span></div>',
                 unsafe_allow_html=True)
-    lk1, lk2, _lk3 = st.columns([1, 1, 4])
+    with st.spinner("Loading Screener.in / TradingView / Tickertape..."):
+        ext = external_data(sym)
+    tt_url = ext.get("tickertape_url") or X.tickertape_fallback_url(sym, _co if _co != sym else "")
+    lk1, lk2, lk3, _lk4 = st.columns([1, 1, 1, 3])
     with lk1:
         st.link_button("TradingView chart", U.tradingview_url(sym), use_container_width=True)
     with lk2:
-        st.link_button("Screener.in", U.screener_url(sym), use_container_width=True)
+        st.link_button("Screener.in", ext.get("screener", {}).get("url") or U.screener_url(sym), use_container_width=True)
+    with lk3:
+        st.link_button("Tickertape" if ext.get("tickertape_url") else "Tickertape (search)", tt_url, use_container_width=True)
     if G("Is_New_Listing", False):
         st.warning(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
     if G("Has_Split_Adjust", False):
@@ -620,8 +707,8 @@ def render_detail(sym, k):
         ])
         st.caption(f"{G('Plan_Status', '')}  Net reward:risk to T1 after costs: {_fmt(G('RR_Net'), '{:.2f}')}  ·  "
                    f"idea valid until {G('Valid_Until', '-')}  ·  time-stop after {int(G('Time_Stop_Days', 15))} sessions.")
-        with st.expander("Position size"):
-            _position_calc(k, float(r.Entry), float(r.SL), G("RR_Net"))
+        st.markdown('<div class="sec">Position size</div>', unsafe_allow_html=True)
+        _position_calc(k, float(r.Entry), float(r.SL), G("RR_Net"))
     else:
         _fails = [PLAN_FAIL_TXT.get(x, x) for x in str(G("Plan_Fail", "")).split(",") if x]
         st.info("No valid trade plan: " + ("; ".join(_fails) if _fails else "plan rules not met"))
@@ -663,7 +750,10 @@ def render_detail(sym, k):
                       margin=dict(l=10, r=70, t=30, b=10))
     st.plotly_chart(fig, width="stretch", key=f"{k}_price")
 
-    with st.expander("Full delivery data"):
+    _outside_view(ext, r)
+
+    st.markdown('<div class="sec">Full delivery data</div>', unsafe_allow_html=True)
+    with st.container():
         dodq = G("Deliv_Qty_DoD", 0); dodp = G("Deliv_Per_DoD", 0); d3r = G("Deliv_3D_Ratio", 1.0)
         dv1 = G("Deliv_Val_1M_Cr"); to1 = G("Turnover_1M_Cr", 0); tox = G("Turnover_X", 0)
         chips([
@@ -912,10 +1002,11 @@ def page_sectors(slot):
         cfg["Ret_1M"] = st.column_config.NumberColumn("1M return", format="%+.1f%%")
     ev = st.dataframe(sty if sty is not None else sv[show], hide_index=True, width="stretch",
                       height=U.table_height(len(sv), max_px=520),
-                      on_select="rerun", selection_mode="single-row", key="sec_tbl", column_config=cfg)
-    st.caption("Tap a sector to list its stocks.")
-    if ev.selection.rows:
-        chosen = sv.iloc[ev.selection.rows[0]].Sector
+                      on_select="rerun", selection_mode="single-cell", key="sec_tbl", column_config=cfg)
+    st.caption("Tap anywhere on a sector row to list its stocks.")
+    _row = U.clicked_row(ev)
+    if _row is not None and 0 <= _row < len(sv):
+        chosen = sv.iloc[_row].Sector
         sd = pool[pool.Sector == chosen].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
         st.markdown(f'<div class="sec">{esc(chosen)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
         stock_table(sd, "sec", "buy", max_height=420)
@@ -991,7 +1082,8 @@ def page_market(slot):
             st.markdown('<div class="sec">Largest sells</div>', unsafe_allow_html=True)
             show_df(A.deals_table(deals[~is_buy], limit=15), hide_index=True, width="stretch", column_config=dcfg)
         if insider is not None and not insider.empty:
-            with st.expander("Insider / promoter trades (7 days)"):
+            st.markdown('<div class="sec">Insider / promoter trades (7 days)</div>', unsafe_allow_html=True)
+            if True:
                 show_df(insider.head(100), hide_index=True, width="stretch",
                         column_config={"Value_Cr": st.column_config.NumberColumn(format="₹%.2f Cr"),
                                        "Qty": st.column_config.NumberColumn(format="%d")})
@@ -1054,7 +1146,8 @@ elif nav == "Stock":
 else:
     page_market(bar_extra)
 
-with st.expander("Method and limits"):
+st.markdown('<div class="sec">Method and limits</div>', unsafe_allow_html=True)
+if True:
     st.markdown(f"""
 - **Signal**: Accumulation needs score {E.ACC_MIN_SCORE}+ (Strong {E.STRONG_MIN_SCORE}+), net buy flow 12%+, delivery 1.25x+ and every
   quality gate. At most {E.MAX_SIGNALS_MIN}-{E.MAX_SIGNALS_MAX} signals a day; in a bearish market the bar rises by {E.BEAR_EXTRA} and Strong is off.

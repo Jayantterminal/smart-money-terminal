@@ -1,3 +1,14 @@
+## v19 - tap anywhere, nothing hidden, outside data
+- Tables use cell selection: a tap on ANY cell of a row opens the stock. The checkbox column is gone.
+- No expanders or dropdown sections anywhere: data notes, position size, full delivery data, insider trades and
+  "Method and limits" are always visible. (The search box and stock picker are real selectors and stay.)
+- Stock window is forced light (it was dark navy when the browser had saved a Dark theme). The app also forgets a saved
+  Dark/Light browser choice once per browser session and reloads, so `config.toml` applies. The extra `[theme.light]` /
+  `[theme.dark]` tables from v18 are removed (they did not take effect).
+- New "Outside view" block in the stock window (`extdata.py`): Screener.in ratios with its pros/cons, TradingView
+  technical rating / RSI / ADX / 50 and 200-day averages, and a Tickertape link (found through Tickertape's search; falls
+  back to a search link). One request per site when a stock is opened, cached 6 hours, silent fallback to plain links.
+
 ## v18 - speed, trust, readability
 **Data**
 - The app reads a snapshot written by `daily_job.py` (`data/snapshot/*`, see `snapshot.py`) instead of downloading and

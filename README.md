@@ -1,4 +1,4 @@
-# smart-money-terminal (v18)
+# smart-money-terminal (v19)
 
 End-of-day NSE accumulation screener: delivery-based signals, trade plans, sector rotation, signal replay.
 Analysis tool only, not investment advice.
@@ -8,7 +8,8 @@ Analysis tool only, not investment advice.
   Momentum (10D) / Avoid-wait. Tables show company, price vs entry zone, stop, risk %, R:R, signal age, fresh/re-entry
   flags and a one-line "why this tier".
 - **Sectors** - rotation map + table; tap a sector to list its stocks.
-- **Stock** - trade plan, position-size calculator, why it is flagged, chart, TradingView / Screener.in links.
+- **Stock** - trade plan, position-size calculator, why it is flagged, chart, links to TradingView / Screener.in / Tickertape,
+  and an outside view (Screener.in ratios and pros/cons, TradingView technical rating). Tap anywhere on a table row to open it.
 - **Market** - Breadth, Deals, Track record (signal replay).
 
 Search, navigation and the page's own controls sit in one bar at the top.
@@ -34,8 +35,8 @@ GitHub starts scheduled jobs late, sometimes by over an hour. The example workfl
 sends the Telegram alert only once per day. If the app shows "daily job ran after midnight", move the cron earlier.
 
 ## Theme
-Tables are drawn on a canvas and take colours only from the Streamlit theme. `.streamlit/config.toml` sets the same
-light palette for the light and dark themes, and the table cells also carry explicit white backgrounds, so tables stay
+The app also clears a saved Dark/Light browser choice once per session and reloads (a saved choice overrides the config).
+Tables are drawn on a canvas and take colours only from the Streamlit theme. `.streamlit/config.toml` sets the light palette, and the table cells also carry explicit white backgrounds, so tables stay
 readable even if a browser remembers "Dark". The config file must sit next to `app.py` as `.streamlit/config.toml`.
 
 ## NSE holidays
@@ -53,3 +54,7 @@ holidays, snapshot save/load, the full daily job, helpers (formatting, position 
 - `data/signals_log.csv` may still hold old v11 rows. The Track record page treats the current engine's signals
   separately and says so until 15+ sessions exist.
 - Only `daily_job.py` writes the signal log; the app is read-only.
+
+## Outside data
+`extdata.py` reads public pages/endpoints of Screener.in, TradingView and Tickertape for the stock you open. They are
+unofficial and can change or block cloud servers; the app then shows only the links. Keep use light (it is cached).

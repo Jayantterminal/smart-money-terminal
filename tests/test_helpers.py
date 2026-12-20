@@ -97,3 +97,13 @@ def test_login_guard_locks_and_backs_off():
     assert g.fail(11) == 20 and g.fail(40) == 40 and g.fail(100) == 40   # doubles, then capped
     g.ok()
     assert g.seconds_locked(0) == 0 and g.fails == 0
+
+
+def test_clicked_row_reads_cell_or_row_from_dict_or_object():
+    import types
+    assert U.clicked_row({"selection": {"rows": [], "columns": [], "cells": [(3, "Price")]}}) == 3
+    assert U.clicked_row({"selection": {"rows": [2], "columns": [], "cells": []}}) == 2
+    assert U.clicked_row({"selection": {"rows": [], "cells": []}}) is None
+    assert U.clicked_row(None) is None
+    obj = types.SimpleNamespace(selection=types.SimpleNamespace(rows=[], cells=[[5, "Symbol"]]))
+    assert U.clicked_row(obj) == 5
