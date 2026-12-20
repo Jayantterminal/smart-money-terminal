@@ -131,3 +131,60 @@ def test_good_app_sectors_lists_unmatched():
 def test_history_csv_is_recognised_for_restore():
     tbl = pd.DataFrame({"Fortnight": ["2026-12-01"], "Sector": ["A"], "Value": [1.0], "Kind": ["flow"]})
     assert F.is_history_csv(tbl) and not F.is_history_csv(pd.DataFrame({"Sector": ["A"]}))
+
+
+def test_merge_history_preserves_other_kinds_for_same_sector_and_period():
+    old = pd.DataFrame({"Fortnight": ["2026-12-15"], "Sector": ["A"],
+                        "Value": [100.0], "Kind": ["flow"]})
+    new = pd.DataFrame({"Fortnight": ["2026-12-15"], "Sector": ["A"],
+                        "Value": [500.0], "Kind": ["holding"]})
+    merged = F.merge_history(old, new)
+    assert len(merged) == 2
+    assert set(merged.Kind) == {"flow", "holding"}
+
+
+def test_three_fortnight_buying_requires_three_consecutive_positive_periods():
+    h = pd.DataFrame([
+        {"Fortnight": d, "Sector": sec, "Value": val, "Kind": "flow"}
+        for d, sec, val in [
+            ("2026-07-15", "A", 100), ("2026-07-31", "A", 150),
+            ("2026-08-15", "A", 200), ("2026-07-15", "B", 300),
+            ("2026-07-31", "B", -10), ("2026-08-15", "B", 400),
+        ]
+    ])
+    r = F.three_fortnight_buying(h, min_total_cr=100, heavy_quantile=0.75)
+    assert r.Sector.tolist() == ["A"]
+    assert r.iloc[0].Total_3_Cr == 450
+
+
+def test_three_fortnight_buying_does_not_bridge_missing_period():
+    h = pd.DataFrame([
+        {"Fortnight": d, "Sector": "A", "Value": 100, "Kind": "flow"}
+        for d in ["2026-07-15", "2026-07-31", "2026-09-30", "2026-10-15"]
+    ])
+    assert F.three_fortnight_buying(h).empty
+
+
+def test_nsdl_fpi_parser_extracts_equity_inr_crore_and_reconciles():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.cell(1, 27).value = "Net Investment July 01-15, 2026"
+    ws.cell(1, 51).value = "Net Investment July 16-31, 2026"
+    ws.cell(4, 2).value = "Sectors"
+    ws.cell(5, 2).value = "Automobile and Auto Components"
+    ws.cell(5, 27).value = 120.0
+    ws.cell(5, 51).value = 150.0
+    ws.cell(6, 2).value = "Capital Goods"
+    ws.cell(6, 27).value = -20.0
+    ws.cell(6, 51).value = 30.0
+    ws.cell(7, 2).value = "Grand Total"
+    ws.cell(7, 27).value = 100.0
+    ws.cell(7, 51).value = 180.0
+    bio = io.BytesIO()
+    wb.save(bio)
+    bio.seek(0)
+    bio.name = "nsdl_fpi.xlsx"
+    out = F.parse_nsdl_fpi_sector_file(bio)
+    assert sorted(out.Fortnight.unique()) == ["2026-07-15", "2026-07-31"]
+    assert out.set_index(["Fortnight", "Sector"]).Value["2026-07-15", "Automobile and Auto Components"] == 120
+    assert out.attrs["total_reconciliation"][0]["Difference_Cr"] == 0

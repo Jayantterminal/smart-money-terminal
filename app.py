@@ -1127,6 +1127,13 @@ def _sectors_excel():
     rot = rot.assign(App_Sector=rot.Sector.map(mp))
     rot["Stocks"] = rot.App_Sector.map(lambda a: int((pool.Sector == a).sum()) if a else np.nan)
     n_fn = len(FN.fortnights(fn_history()))
+    heavy3 = FN.three_fortnight_buying(fn_history())
+    st.markdown("### Heavy buying · 3 consecutive fortnights")
+    if heavy3.empty:
+        c_note("No sector currently meets the rule: positive net Equity FPI buying in each of the latest 3 consecutive fortnights, with heavy cumulative buying. Missing fortnight uploads break the sequence.")
+    else:
+        st.caption("Rule: net Equity FPI buying must be positive in all 3 consecutive periods; 3-period total must be at least ₹100 crore and in the top quartile of eligible sectors.")
+        show_df(heavy3, hide_index=True, width="stretch", height=U.table_height(min(len(heavy3), 20), max_px=360))
     qc = rot.groupby("Quadrant").size().to_dict()
     chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
     st.markdown(f'<div class="hint">Latest fortnight ({esc(rot.Latest_Date.iloc[0])}): net flow (x) and its change vs the '
@@ -1200,6 +1207,30 @@ def _fortnight_import(up, hist_):
             FN.save_history(E.DATA_DIR, FN.merge_history(hist_, new.dropna(subset=["Fortnight", "Value"])))
             st.rerun()
         return
+    # NSDL FPI sector workbooks have multiple merged header blocks; parse the
+    # Equity / INR Cr net-investment columns explicitly rather than guessing a column.
+    try:
+        nsdl_long = FN.parse_nsdl_fpi_sector_file(up)
+    except Exception:
+        nsdl_long = pd.DataFrame(columns=FN.HISTORY_COLS)
+    if not nsdl_long.empty:
+        st.markdown("**NSDL FPI sector report detected**")
+        st.caption("Using only Equity net investment (INR crore) for each fortnight block. Debt, USD and AUC are excluded.")
+        rec = nsdl_long.attrs.get("total_reconciliation", [])
+        if rec:
+            rec_df = pd.DataFrame(rec)
+            if rec_df.Difference_Cr.abs().max() > 0:
+                c_warn("The workbook's sector rows differ slightly from its printed grand total. Review this reconciliation before saving.")
+                show_df(rec_df, hide_index=True, width="stretch", height=U.table_height(len(rec_df), max_px=220))
+        st.markdown(f"**Preview** - {nsdl_long.Sector.nunique()} sectors, {nsdl_long.Fortnight.nunique()} fortnights")
+        show_df(nsdl_long, hide_index=True, width="stretch", height=U.table_height(min(len(nsdl_long), 30), max_px=360))
+        if st.button("Save all detected fortnights to permanent history", key="fn_save_nsdl"):
+            FN.save_history(E.DATA_DIR, FN.merge_history(hist_, nsdl_long))
+            st.session_state["fn_msg"] = (f"Saved {len(nsdl_long)} sector rows for "
+                                          f"{', '.join(sorted(nsdl_long.Fortnight.unique()))}. Older history was preserved.")
+            st.session_state["rot_src"] = SRC_EXCEL
+            st.rerun()
+        return
     g = FN.guess_columns(tbl)
     cols = list(tbl.columns)
     sector_col = st.selectbox("Sector column", cols, index=cols.index(g["sector"]) if g["sector"] in cols else 0, key="fn_sec")
@@ -1246,15 +1277,10 @@ def _fortnight_panel():
             _fortnight_import(up, hist_)
         if fns:
             st.markdown("**Saved fortnights:** " + ", ".join(fns))
-            drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")
-            c1, c2 = st.columns(2)
-            if c1.button("Remove selected", key="fn_remove") and drop:
-                FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
-                st.rerun()
-            c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
+            st.download_button("Download complete saved history (CSV)", hist_.to_csv(index=False).encode(),
                                "fortnightly_flows.csv", "text/csv", key="fn_dl")
-            st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "
-                       "then, to restore it, upload that CSV here or commit it to the repo as data/fortnightly_flows.csv.")
+            st.caption("History is append/replace by matching fortnight only. Older fortnights are never removed by an upload. "
+                       "Download the complete CSV and commit data/fortnightly_flows.csv to your repository for durable storage.")
 
 
 def page_sectors(slot):

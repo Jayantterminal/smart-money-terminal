@@ -173,3 +173,12 @@
 - Add SHA-256 snapshot integrity checks; tampered/mixed snapshots are rejected.
 - Bump signal version to v13 to isolate new signal history.
 - Fix deprecated pandas downcasting path in company-name fallback.
+
+
+## v22 - Fortnightly sector accumulation
+- Added explicit NSDL FPI workbook parser for Equity net investment in INR crore across all fortnight blocks in a workbook.
+- Seeded the history with the user's July 31 and October 15, 2026 workbooks (four periods; 96 sector-period rows).
+- Added a strict 3-consecutive-fortnight positive-buying + heavy cumulative-flow screen.
+- Missing fortnight gaps break the three-period sequence; no interpolation or false continuity.
+- Uploads preserve prior history and replace only matching period/sector/kind rows; removed the delete-history UI.
+- Added regression tests for history retention, consecutive periods and missing-period gaps.

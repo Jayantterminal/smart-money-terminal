@@ -1,4 +1,4 @@
-# smart-money-terminal (v21 — data-integrity hardening)
+# smart-money-terminal (v22 — fortnightly sector accumulation)
 
 End-of-day NSE accumulation screener: delivery-based signals, trade plans, sector rotation, signal replay.
 Analysis tool only, not investment advice.
@@ -65,8 +65,10 @@ holidays, snapshot save/load, the full daily job, helpers (formatting, position 
 `extdata.py` reads public pages/endpoints of Screener.in, TradingView and Tickertape for the stock you open. They are
 unofficial and can change or block cloud servers; the app then shows only the links. Keep use light (it is cached).
 
-## Sector rotation from the NSE fortnightly Excel (v20)
-Sectors page -> *Upload NSE fortnightly sector data*. Pick the file, check the guessed sector column / value column /
-fortnight date, press **Save to history**. Do this every fortnight; the rotation (and the "Leading Sectors" screen) is
-rebuilt from all saved fortnights. The history lives in `data/fortnightly_flows.csv`: download it from the same box now and
-then (or commit it to the repo) because a hosted server's disk is not permanent. Uploading that CSV restores it.
+## Fortnightly FPI sector buying (v22)
+- NSDL sector-wise FPI workbooks are detected and parsed using **Equity net investment (INR crore)** only. Debt, USD, AUC/holdings and totals are not mixed into the flow signal.
+- One workbook can contain multiple fortnight periods; all detected periods are saved together.
+- Each upload merges into `data/fortnightly_flows.csv`. A re-upload replaces only the same `Fortnight + Sector + Kind`; all older periods remain.
+- **Heavy buying · 3 consecutive fortnights** requires positive net equity FPI flow in each of the latest 3 consecutive periods, with no missing fortnight in between. Heavy means the 3-period total is at least ₹100 crore and in the top quartile among eligible sectors. This is a screening rule, not proof of institutional ownership or future returns.
+- Fortnight end dates are checked for a 12–18 day interval; a larger gap breaks the sequence. With the supplied July and October files, saved dates are 15-Jul, 31-Jul, 30-Sep and 15-Oct 2026. The gap means **no 3-consecutive-fortnight signal can currently be confirmed**.
+- The complete history CSV is downloadable from the Sectors page. Keep `data/fortnightly_flows.csv` in your Git repository or restore the downloaded CSV after a hosted-server reset; hosted local disk may not be permanent. The app no longer offers a delete-history control.

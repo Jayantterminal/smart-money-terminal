@@ -248,9 +248,15 @@ def merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     frames = [f for f in (old, new) if f is not None and not f.empty]
     if not frames:
         return pd.DataFrame(columns=HISTORY_COLS)
-    both = pd.concat(frames, ignore_index=True)[HISTORY_COLS]
-    both = both.drop_duplicates(["Fortnight", "Sector"], keep="last")
-    return both.sort_values(["Fortnight", "Sector"]).reset_index(drop=True)
+    both = pd.concat(frames, ignore_index=True)[HISTORY_COLS].copy()
+    both["Fortnight"] = pd.to_datetime(both["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
+    both["Sector"] = both["Sector"].astype(str).str.strip()
+    both["Kind"] = both["Kind"].astype(str).str.strip().str.lower()
+    both["Value"] = pd.to_numeric(both["Value"], errors="coerce")
+    both = both.dropna(subset=["Fortnight", "Value"])
+    both = both[both.Sector.ne("") & both.Kind.isin(["flow", "holding"])]
+    both = both.drop_duplicates(["Fortnight", "Sector", "Kind"], keep="last")
+    return both.sort_values(["Fortnight", "Sector", "Kind"]).reset_index(drop=True)
 
 
 def save_history(data_dir: str, hist: pd.DataFrame) -> None:
@@ -311,6 +317,135 @@ def rotation(hist: pd.DataFrame, window: int = 4) -> pd.DataFrame:
     out["Latest_Date"] = latest_col
     return out.sort_values(["Change", "Latest"], ascending=False, na_position="last").reset_index(drop=True)
 
+
+
+def parse_nsdl_fpi_sector_file(file) -> pd.DataFrame:
+    """Parse NSDL FPI sector-wise workbook: extract Equity INR-crore net investment
+    for every fortnight block present in the workbook. Other asset classes/currencies
+    and AUC holdings are deliberately excluded."""
+    name = getattr(file, "name", file if isinstance(file, str) else "")
+    if isinstance(file, (bytes, bytearray)):
+        file = io.BytesIO(file)
+    if hasattr(file, "seek"):
+        file.seek(0)
+    try:
+        sheets = pd.read_excel(file, sheet_name=None, header=None, dtype=object)
+    except Exception:
+        return pd.DataFrame(columns=HISTORY_COLS)
+    if not sheets:
+        return pd.DataFrame(columns=HISTORY_COLS)
+    out = []
+    reconciliation = []
+    for _, raw in sheets.items():
+        if raw is None or raw.empty:
+            continue
+        # NSDL layout: sector names in column B, fortnight blocks start at column 26,
+        # 50, ...; the first column in each INR Cr block is Equity net investment.
+        sector_col = next((j for j in range(min(4, raw.shape[1]))
+                           if raw.iloc[:, j].astype(str).str.contains(
+                               "Automobile and Auto Components", case=False, na=False).any()), None)
+        if sector_col is None:
+            continue
+        title_row = next((i for i in range(min(5, len(raw)))
+                          if raw.iloc[i].astype(str).str.contains(
+                              "Net Investment", case=False, na=False).any()), None)
+        if title_row is None:
+            continue
+        for j, title in enumerate(raw.iloc[title_row].tolist()):
+            if not isinstance(title, str) or "net investment" not in title.lower():
+                continue
+            # Only INR crore block. NSDL block layout repeats INR Cr (12 cols), USD Mn (12 cols).
+            if j >= raw.shape[1] or (j - 2) % 24 != 0:
+                continue
+            dates = find_dates_in_text(title)
+            if dates:
+                end = max(dates)
+            else:
+                m = re.search(r"([A-Za-z]+)\s+\d{1,2}\s*-\s*(\d{1,2}),?\s*(\d{4})", title)
+                if not m:
+                    continue
+                end = pd.to_datetime(f"{m.group(1)} {m.group(2)} {m.group(3)}", errors="coerce")
+            if pd.isna(end):
+                continue
+            # NSDL's Equity field is the first column of each INR Cr block.
+            value_col = j
+            report_total = np.nan
+            for i in range(title_row + 1, min(len(raw), title_row + 40)):
+                sector = raw.iat[i, sector_col]
+                if pd.isna(sector):
+                    continue
+                sec = clean_sector_name(sector)
+                if _TOTAL_RE.match(sec):
+                    report_total = _num(raw.iat[i, value_col])
+                    continue
+                if not sec or sec.lower() in {"nan", "none"}:
+                    continue
+                val = _num(raw.iat[i, value_col])
+                if pd.notna(val):
+                    out.append({"Fortnight": pd.Timestamp(end).strftime("%Y-%m-%d"),
+                                "Sector": sec, "Value": float(val), "Kind": "flow"})
+            reconciliation.append({"Fortnight": pd.Timestamp(end).strftime("%Y-%m-%d"),
+                                   "Report_Total_Cr": report_total})
+    if not out:
+        return pd.DataFrame(columns=HISTORY_COLS)
+    result = pd.DataFrame(out, columns=HISTORY_COLS)
+    result = (result.groupby(["Fortnight", "Sector", "Kind"], as_index=False)["Value"].sum()
+                    .sort_values(["Fortnight", "Sector"]).reset_index(drop=True))
+    audit = pd.DataFrame(reconciliation)
+    if not audit.empty:
+        sums = result.groupby("Fortnight").Value.sum()
+        audit["Sector_Sum_Cr"] = audit.Fortnight.map(sums)
+        audit["Difference_Cr"] = audit["Sector_Sum_Cr"] - audit["Report_Total_Cr"]
+        result.attrs["total_reconciliation"] = audit.to_dict("records")
+    return result
+
+
+def _periods_are_consecutive(dates) -> bool:
+    """Fortnight-end dates should be 12–18 days apart; larger gaps mean missing uploads."""
+    ds = sorted(pd.to_datetime(dates, errors="coerce").dropna().unique())
+    if len(ds) < 3:
+        return False
+    return all(12 <= (pd.Timestamp(b) - pd.Timestamp(a)).days <= 18 for a, b in zip(ds, ds[1:]))
+
+
+def three_fortnight_buying(hist: pd.DataFrame, min_total_cr: float = 100.0,
+                           heavy_quantile: float = 0.75) -> pd.DataFrame:
+    """Sectors with positive net equity FPI buying in the latest 3 consecutive fortnights.
+    Heavy = 3-fortnight cumulative net buying >= max(min_total_cr, 75th percentile
+    among eligible sectors). Missing fortnights never count as consecutive."""
+    cols = ["Sector", "Fortnight_1", "Fortnight_2", "Fortnight_3",
+            "Buy_1_Cr", "Buy_2_Cr", "Buy_3_Cr", "Total_3_Cr", "Heavy_Buying"]
+    if hist is None or hist.empty:
+        return pd.DataFrame(columns=cols)
+    h = hist.copy()
+    h["Fortnight"] = pd.to_datetime(h["Fortnight"], errors="coerce")
+    h["Value"] = pd.to_numeric(h["Value"], errors="coerce")
+    h = h[(h["Kind"].astype(str).str.lower() == "flow") & h["Fortnight"].notna() & h["Value"].notna()]
+    dates = sorted(h.Fortnight.unique())
+    if len(dates) < 3 or not _periods_are_consecutive(dates[-3:]):
+        return pd.DataFrame(columns=cols)
+    last3 = [pd.Timestamp(d) for d in dates[-3:]]
+    p = h[h.Fortnight.isin(last3)].pivot_table(index="Sector", columns="Fortnight",
+                                                values="Value", aggfunc="sum")
+    p = p.reindex(columns=last3)
+    p = p.dropna()
+    p = p[(p > 0).all(axis=1)]
+    if p.empty:
+        return pd.DataFrame(columns=cols)
+    total = p.sum(axis=1)
+    threshold = max(float(min_total_cr), float(total.quantile(heavy_quantile)))
+    out = pd.DataFrame({
+        "Sector": p.index,
+        "Fortnight_1": last3[0].strftime("%Y-%m-%d"),
+        "Fortnight_2": last3[1].strftime("%Y-%m-%d"),
+        "Fortnight_3": last3[2].strftime("%Y-%m-%d"),
+        "Buy_1_Cr": p.iloc[:, 0].values,
+        "Buy_2_Cr": p.iloc[:, 1].values,
+        "Buy_3_Cr": p.iloc[:, 2].values,
+        "Total_3_Cr": total.values,
+    })
+    out["Heavy_Buying"] = out.Total_3_Cr >= threshold
+    return out[out.Heavy_Buying].sort_values("Total_3_Cr", ascending=False).reset_index(drop=True)
 
 # ----------------------------------------------------------------------------- matching sector names
 _ALIASES = {
