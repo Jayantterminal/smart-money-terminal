@@ -92,8 +92,11 @@ def build(force=None, state=None):
     st.checkbox = lambda *a, **k: k.get("value", False)
     st.toggle = st.checkbox
     st.slider = lambda label, min_value=0, max_value=1, value=None, **k: value
-    st.button = lambda *a, **k: False
+    st.button = lambda *a, key=None, **k: bool(force.get(key, False))
     st.download_button = lambda *a, **k: False
+    st.file_uploader = lambda *a, key=None, **k: force.get(key)
+    st.multiselect = lambda label, options, default=None, **k: list(default or [])
+    st.date_input = lambda label, value=None, **k: value
     st.link_button = lambda *a, **k: Any_()
 
     def dataframe(data, *a, **k):

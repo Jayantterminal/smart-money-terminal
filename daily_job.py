@@ -22,6 +22,7 @@ import pandas as pd
 
 import alt_data as A
 import engine as E
+import extdata as X
 import market as M
 import nse_holidays as H
 import snapshot as S
@@ -166,6 +167,12 @@ def _run() -> int:
     try:
         stats_now = dict(scr.attrs.get("stats", {}))
         bh10 = E.compute_10d_bhavcopy(hist, sector_map)
+        try:
+            bh10 = X.add_market_cap(bh10)          # market cap (Rs Cr) for the momentum tables; unchanged if unreachable
+            print("Market cap: " + (f"{int(bh10.MCap_Cr.notna().sum())} of {len(bh10)} stocks"
+                                    if "MCap_Cr" in bh10.columns else "source unreachable, skipped"))
+        except Exception as ex:
+            print("Market cap failed:", A.redact(repr(ex), ""))
         try:
             fiidii = A.fetch_fiidii()
         except Exception:

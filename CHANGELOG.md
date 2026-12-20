@@ -1,3 +1,35 @@
+## v20 - readable text, direct Tickertape, 1M + market cap, Excel-driven sector rotation
+**Readability**
+- The black boxes in the stock window (new-listing / wide-range / "No valid trade plan" notices) were Streamlit alert
+  widgets whose background followed the browser theme while the text stayed black. All notices are now our own
+  `.co` callouts with a fixed light background and black text (`c_note / c_warn / c_ok / c_bad` in `app.py`). The few
+  `st.error` calls left (fatal errors only) also get a forced light background in the CSS.
+- Charts: `st.plotly_chart(theme=None)` plus `style_fig()` - Streamlit's own plotly theme was washing the titles and axis
+  labels out (e.g. "Weekly net delivery buying"). Titles, ticks and axis names are black and larger.
+- `baseFontSize = 17` in `.streamlit/config.toml`: bigger text everywhere, including the canvas tables ("Earlier signals",
+  "Last 14 sessions"). Captions are darker and larger.
+**Links**
+- Tickertape: the lookup retries once and also tries the plain-letters symbol. When it still fails, the button goes
+  through DuckDuckGo's "first result" redirect (leading backslash), so it lands on the Tickertape page and not on a
+  Google results page. The button is always just "Tickertape".
+**Momentum tables**
+- New columns: **1M %** right after 10D % (`Ret_1M`, 21 sessions; blank for stocks with less history) and **Market cap**
+  (`MCap_Cr`, Rs Cr) after Price. Market cap comes from the public TradingView scanner (`extdata.fetch_market_caps`), fetched
+  by `daily_job.py` into the snapshot; if the snapshot lacks it the app fetches it (cached 1 hour). If the source is
+  unreachable the column is left out; nothing breaks.
+**Sector rotation from your Excel (`fortnightly.py`)**
+- Sectors page: new switch *Fortnightly Excel / Delivery data*, and an upload box. Upload the NSE fortnightly sector file
+  each fortnight; the app guesses the header row, sector column, value column and fortnight date, shows a preview, and
+  saves it to `data/fortnightly_flows.csv`. Rotation = latest fortnight's net flow (x) vs its change from the previous
+  fortnight (y) -> Leading / Improving / Weakening / Lagging. Files with one column per fortnight, and files that hold
+  total holdings instead of flows (flow = change between fortnights), are handled. Re-uploading a fortnight replaces it.
+- The "Leading Sectors" screen uses the same source and says which one in its description. Sector names in the Excel are
+  matched to this app's sector names (aliases + close spelling); unmatched names are listed.
+- The history can be downloaded and restored by uploading that CSV (the server disk can be wiped on a restart).
+- New dependency: `openpyxl` (reads .xlsx). Old .xls files: save as .xlsx first.
+**Tests**: `tests/test_fortnightly.py`, and `tests/test_app_real_streamlit.py` runs every page in the real Streamlit
+(skipped when Streamlit is not installed).
+
 ## v19 - tap anywhere, nothing hidden, outside data
 - Tables use cell selection: a tap on ANY cell of a row opens the stock. The checkbox column is gone.
 - No expanders or dropdown sections anywhere: data notes, position size, full delivery data, insider trades and

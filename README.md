@@ -58,3 +58,9 @@ holidays, snapshot save/load, the full daily job, helpers (formatting, position 
 ## Outside data
 `extdata.py` reads public pages/endpoints of Screener.in, TradingView and Tickertape for the stock you open. They are
 unofficial and can change or block cloud servers; the app then shows only the links. Keep use light (it is cached).
+
+## Sector rotation from the NSE fortnightly Excel (v20)
+Sectors page -> *Upload NSE fortnightly sector data*. Pick the file, check the guessed sector column / value column /
+fortnight date, press **Save to history**. Do this every fortnight; the rotation (and the "Leading Sectors" screen) is
+rebuilt from all saved fortnights. The history lives in `data/fortnightly_flows.csv`: download it from the same box now and
+then (or commit it to the repo) because a hosted server's disk is not permanent. Uploading that CSV restores it.

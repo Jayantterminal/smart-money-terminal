@@ -1536,7 +1536,7 @@ def compute_10d_bhavcopy(hist, sector_map=None):
         h = h[h["SERIES"].astype(str) == "EQ"]
     h["Date"] = pd.to_datetime(h["Date"], errors="coerce")
     h = h.dropna(subset=["Date", "Symbol", "CLOSE_PRICE"]).sort_values(["Symbol", "Date"])
-    dates = sorted(h.Date.unique())[-11:]
+    dates = sorted(h.Date.unique())[-22:]          # 22 closes = 21 sessions of change = the 1M return
     h = h[h.Date.isin(dates)].copy()
     if h.empty:
         return pd.DataFrame()
@@ -1544,7 +1544,8 @@ def compute_10d_bhavcopy(hist, sector_map=None):
     sector_map = sector_map or {}
     for sym, g in h.groupby("Symbol", sort=False):
         g = g.sort_values("Date").copy()
-        if len(g) < 6:
+        g10_n = g.tail(11)
+        if len(g10_n) < 6:
             continue
         close_all = pd.to_numeric(g.CLOSE_PRICE, errors="coerce")
         g10 = g.tail(10)
@@ -1559,6 +1560,11 @@ def compute_10d_bhavcopy(hist, sector_map=None):
                 n = len(close_all) - 1
             base = float(close_all.iloc[-1 - n])
             return float((close_all.iloc[-1] / base - 1) * 100) if base > 0 else 0.0
+        def ret_1m():        # ~1 month = 21 sessions; NaN when the stock has less history than that
+            if len(close_all) <= 21:
+                return np.nan
+            base = float(close_all.iloc[-22])
+            return float((close_all.iloc[-1] / base - 1) * 100) if base > 0 else np.nan
         avg_vol = float(qty.mean())
         latest_vol = float(qty.iloc[-1])
         avg_turn = float(turn.mean())
@@ -1572,7 +1578,7 @@ def compute_10d_bhavcopy(hist, sector_map=None):
         score = round(min(100.0, dscore + volscore + ret_score + cons_score), 1)
         rows.append({"Symbol": sym, "Sector": sector_map.get(str(sym).upper(), "Other"),
                      "Price": price, "Ret_1D": ret(1), "Ret_3D": ret(3), "Ret_5D": ret(5),
-                     "Ret_10D": ret(10), "Avg_Vol_10D": avg_vol, "Latest_Vol": latest_vol,
+                     "Ret_10D": ret(10), "Ret_1M": ret_1m(), "Avg_Vol_10D": avg_vol, "Latest_Vol": latest_vol,
                      "Vol_vs_Avg": latest_vol / avg_vol if avg_vol else 0.0,
                      "Delivery_Pct": float(dp.iloc[-1]) if pd.notna(dp.iloc[-1]) else 0.0,
                      "Delivery_Trend": deliv_trend, "Turnover_10D_Cr": avg_turn,

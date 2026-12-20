@@ -117,6 +117,66 @@ def fetch_tradingview(symbol: str) -> dict:
         return {}
 
 
+# ------------------------------------------------------------------ Market cap (all NSE stocks at once)
+MCAP_PAGE = 1000
+
+
+def parse_tv_mcaps(js: dict) -> dict:
+    """{NSE symbol: market cap in Rs Cr} from one page of TradingView scanner output (columns: name, market_cap_basic)."""
+    out = {}
+    try:
+        for row in js["data"]:
+            name, cap = row["d"][0], row["d"][1]
+            if name and cap is not None and float(cap) > 0:
+                out[str(name).upper()] = round(float(cap) / 1e7, 2)       # rupees -> crore
+    except Exception:
+        return {}
+    return out
+
+
+def fetch_market_caps(max_pages: int = 8) -> dict:
+    """Market cap (Rs Cr) for every NSE stock, from the same public TradingView scanner the single-stock lookup uses.
+    One request returns up to MCAP_PAGE stocks, so 3-4 requests cover the market. Returns {} on any failure."""
+    out: dict = {}
+    for page in range(max_pages):
+        body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"}],
+                "options": {"lang": "en"}, "markets": ["india"],
+                "symbol": {"query": {"types": ["stock"]}, "tickers": []},
+                "columns": ["name", "market_cap_basic"],
+                "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc"},
+                "range": [page * MCAP_PAGE, (page + 1) * MCAP_PAGE]}
+        try:
+            r = requests.post("https://scanner.tradingview.com/india/scan", timeout=TIMEOUT * 2,
+                              headers={"User-Agent": _UA, "Content-Type": "application/json"}, json=body)
+            if r.status_code != 200:
+                break
+            got = parse_tv_mcaps(r.json())
+        except Exception:
+            break
+        if not got:
+            break
+        out.update(got)
+        if len(got) < MCAP_PAGE * 0.5 and page > 0:            # a short page = the end of the list
+            break
+    return out
+
+
+def add_market_cap(df, caps: dict | None = None, sym_col: str = "Symbol"):
+    """Adds 'MCap_Cr' (NaN where unknown). Never raises: on any problem the frame comes back unchanged."""
+    try:
+        if df is None or df.empty or sym_col not in df.columns:
+            return df
+        caps = fetch_market_caps() if caps is None else caps
+        if not caps:
+            return df
+        out = df.copy()
+        out["MCap_Cr"] = out[sym_col].astype(str).str.upper().map(caps)
+        out.attrs = dict(getattr(df, "attrs", {}))
+        return out
+    except Exception:
+        return df
+
+
 # ------------------------------------------------------------------ Tickertape
 def find_tickertape_slug(payload, symbol: str):
     """Walks any JSON shape and returns the 'slug' of the item whose 'ticker' equals the NSE symbol."""
@@ -132,23 +192,41 @@ def find_tickertape_slug(payload, symbol: str):
     return None
 
 
+def _tickertape_search(text: str, symbol: str) -> str:
+    r = requests.get("https://api.tickertape.in/search", timeout=TIMEOUT,
+                     params={"text": text, "types": "stock", "pageNumber": 0},
+                     headers={"User-Agent": _UA, "Accept": "application/json, text/plain, */*",
+                              "accept-version": "7.9.0", "Referer": "https://www.tickertape.in/",
+                              "Origin": "https://www.tickertape.in"})
+    if r.status_code != 200:
+        return ""
+    slug = find_tickertape_slug(r.json(), symbol)
+    return "https://www.tickertape.in" + slug if slug and slug.startswith("/") else ""
+
+
 def fetch_tickertape_url(symbol: str) -> str:
-    try:
-        r = requests.get("https://api.tickertape.in/search", timeout=TIMEOUT,
-                         params={"text": symbol, "types": "stock", "pageNumber": 0},
-                         headers={"User-Agent": _UA, "Accept": "application/json, text/plain, */*",
-                                  "accept-version": "7.9.0", "Referer": "https://www.tickertape.in/"})
-        if r.status_code == 200:
-            slug = find_tickertape_slug(r.json(), symbol)
-            if slug and slug.startswith("/"):
-                return "https://www.tickertape.in" + slug
-    except Exception:
-        pass
+    """Direct Tickertape stock page, or '' when the lookup fails. Tries the symbol as typed and, for symbols with
+    '&' / '-', the plain-letters form (Tickertape's own search normalises those)."""
+    tries = [symbol]
+    plain = re.sub(r"[^A-Za-z0-9]", "", symbol)
+    if plain and plain != symbol:
+        tries.append(plain)
+    for text in tries:
+        for _attempt in range(2):                     # one retry: the endpoint is flaky from cloud servers
+            try:
+                url = _tickertape_search(text, symbol)
+                if url:
+                    return url
+                break                                  # answered, but no match: a retry will not help
+            except Exception:
+                continue
     return ""
 
 
 def tickertape_fallback_url(symbol: str, company: str = "") -> str:
-    return "https://www.google.com/search?q=" + quote(f"site:tickertape.in/stocks {company or symbol} {symbol}")
+    """Used only when the lookup above failed. DuckDuckGo's leading backslash means 'go straight to the first
+    result', so the button lands on the Tickertape page itself and not on a list of search results."""
+    return "https://duckduckgo.com/?q=" + quote(f"\\site:tickertape.in/stocks {company or symbol} {symbol}")
 
 
 # ------------------------------------------------------------------ all at once

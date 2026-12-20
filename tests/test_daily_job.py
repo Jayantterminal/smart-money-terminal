@@ -9,6 +9,7 @@ import pytest
 import alt_data as A
 import daily_job as J
 import engine as E
+import extdata as X
 import market as M
 import snapshot as S
 from conftest import make_hist
@@ -26,6 +27,7 @@ def job_env(tmp_data, monkeypatch):
     nifty["Close"] = nifty["Close"] + range(300)
     monkeypatch.setattr(M, "fetch_index", lambda *a, **k: nifty.copy())
     monkeypatch.setattr(A, "fetch_bulk_block_deals", lambda: pd.DataFrame())
+    monkeypatch.setattr(X, "fetch_market_caps", lambda *a, **k: {"ACC00": 12345.67, "STK10": 800.0})
     monkeypatch.setattr(A, "fetch_fiidii", lambda: {"fii_net": -120.5, "dii_net": 340.0})
     monkeypatch.setattr(A, "fetch_insider_trades", lambda days_back=7: pd.DataFrame())
     monkeypatch.setattr(sys, "argv", ["daily_job.py", "--no-telegram", "--max-wait-min", "0"])
@@ -49,6 +51,10 @@ def test_job_writes_log_status_and_a_loadable_snapshot(job_env):
     assert snap["meta"]["fiidii"]["dii_net"] == 340.0
     assert snap["meta"]["nifty_snap"]["price"] > 0
     assert len(snap["nifty"]) == 300 and not snap["bh10"].empty
+    bh = snap["bh10"]
+    assert {"Ret_1M", "MCap_Cr"}.issubset(bh.columns)          # 1M return + market cap reach the snapshot
+    assert abs(bh.loc[bh.Symbol == "ACC00", "MCap_Cr"].iloc[0] - 12345.67) < 0.01
+    assert bh.Ret_1M.notna().all()                              # 80 synthetic sessions >= 22 closes
     # every symbol in the signal log has history, so the Track record page can replay it
     log = E.load_signal_log()
     assert set(log.symbol) <= set(snap["hist"].Symbol)

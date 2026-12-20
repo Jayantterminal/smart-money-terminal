@@ -1,5 +1,5 @@
 """
-app.py - Smart Money Terminal (v18)
+app.py - Smart Money Terminal (v20)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
@@ -8,6 +8,9 @@ Design rules
   * read-only app: only daily_job.py writes the signal log
   * v18: the app READS the daily job's snapshot (data/snapshot/*) instead of downloading NSE data itself;
          it falls back to a live NSE download only if no usable snapshot exists
+  * v20: readable callouts (own HTML boxes instead of Streamlit's alert widgets), larger / darker chart text,
+         direct Tickertape link, 1M return + market cap in the momentum tables, sector rotation from an uploaded
+         NSE fortnightly Excel (fortnightly.py)
 """
 import html
 import os
@@ -21,6 +24,7 @@ from plotly.subplots import make_subplots
 import engine as E
 import alt_data as A
 import extdata as X
+import fortnightly as FN
 import market as M
 import nse_holidays as H
 import snapshot as S
@@ -28,6 +32,18 @@ import ui_utils as U
 
 st.set_page_config(page_title="Smart Money Terminal", page_icon="📈", layout="wide",
                    initial_sidebar_state="collapsed")
+
+
+# Own HTML callouts instead of st.warning / st.info: Streamlit's alert widgets take their background from the
+# browser theme (they turned black with black text on some browsers). These have a fixed light background.
+def _callout(msg, kind):
+    st.markdown(f'<div class="co {kind}">{html.escape(str(msg))}</div>', unsafe_allow_html=True)
+
+
+def c_note(msg): _callout(msg, "note")
+def c_warn(msg): _callout(msg, "warn")
+def c_ok(msg): _callout(msg, "ok")
+def c_bad(msg): _callout(msg, "bad")
 
 
 # --------------------------------------------------------------------------- password gate
@@ -101,7 +117,7 @@ def _reset_saved_theme():
 _reset_saved_theme()
 try:
     if st.context.theme.type == "dark":
-        st.warning("Dark theme detected. This app is designed for the light theme: open the top-right menu "
+        c_warn("Dark theme detected. This app is designed for the light theme: open the top-right menu "
                    "(three dots) -> Settings -> Theme -> Light. (Tables look black otherwise.)")
 except Exception:
     pass
@@ -175,6 +191,16 @@ li[role="option"]:hover,li[role="option"][aria-selected="true"]{background:var(-
 [data-testid="stDialog"]>div{background:#ffffff!important;color:#000!important}
 [role="dialog"] h1,[role="dialog"] h2,[role="dialog"] h3,[role="dialog"] p,[role="dialog"] span,[role="dialog"] label{color:#000}
 .ext a{color:#c2410c;font-weight:600}
+/* callouts: fixed light background, black text, readable from a distance */
+.co{border:1px solid;border-left-width:6px;border-radius:10px;padding:11px 16px;margin:8px 0;color:#000!important;
+ font-size:1.02rem;font-weight:500;line-height:1.4;background:#fff7ed;border-color:#fdba74}
+.co.note{background:#eff6ff;border-color:#60a5fa}.co.warn{background:#fffbeb;border-color:#f59e0b}
+.co.ok{background:#f0fdf4;border-color:#22c55e}.co.bad{background:#fef2f2;border-color:#ef4444}
+/* any Streamlit alert that is still used (fatal errors): force a light background so the text is never black on black */
+[data-testid="stAlert"],[data-testid="stAlert"]>div,[data-testid="stAlertContainer"],
+[data-baseweb="notification"]{background:#fff7ed!important;color:#000!important}
+.stApp [data-testid="stMarkdownContainer"] li,.stApp [data-testid="stMarkdownContainer"] p{font-size:1.02rem}
+[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] *{color:#1f2937!important;font-size:.95rem!important}
 .pc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:4px 0}
 .pc li{margin:2px 0;font-size:.9rem}
 [data-testid="stAlert"] *{color:#000!important}
@@ -216,6 +242,20 @@ def chips(items):
         out.append(f'<div class="chip"><div class="l">{esc(lab)}</div>'
                    f'<div class="v {cls}">{esc(val)}</div><div class="d">{esc(sub)}</div></div>')
     st.markdown('<div class="chips">' + "".join(out) + "</div>", unsafe_allow_html=True)
+
+
+def style_fig(fig, title_size=17):
+    """Black, larger chart text on every chart. Used together with st.plotly_chart(theme=None): Streamlit's own plotly
+    theme otherwise overrides the title / axis colours with faint grey on some browsers."""
+    ax = dict(tickfont=dict(color="#000000", size=13), title_font=dict(color="#000000", size=14),
+              gridcolor="#e5e7eb", linecolor="#6b7280")
+    fig.update_layout(template="plotly_white", font=dict(color="#000000", size=14),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      title_font=dict(color="#000000", size=title_size))
+    fig.update_xaxes(**ax)
+    fig.update_yaxes(**ax)
+    fig.update_annotations(font=dict(color="#000000", size=14))
+    return fig
 
 
 # --------------------------------------------------------------------------- data
@@ -475,17 +515,18 @@ COLS = {
     "Ret_1D": ("1D %", "num", "{:+.2f}%", "%+.2f%%"),
     "Ret_5D": ("5D %", "num", "{:+.2f}%", "%+.2f%%"),
     "Ret_10D": ("10D %", "num", "{:+.2f}%", "%+.2f%%"),
+    "MCap_Cr": ("Market cap", "num", "₹{:,.0f} Cr", "₹%.0f Cr"),
     "Vol_vs_Avg": ("Volume vs avg", "num", "{:.2f}x", "%.2fx"),
     "Delivery_Pct": ("Delivery %", "num", "{:.1f}%", "%.1f%%"),
     "Activity_Score": ("Activity", "progress100", None, None),
     "Flow_1M": ("Net flow 1M", "num", "{:+.1f}%", "%+.1f%%"),
     "Flow_Chg": ("Change", "num", "{:+.1f} pts", "%+.1f pts"),
-    "Ret_1M": ("1M return", "num", "{:+.1f}%", "%+.1f%%"),
+    "Ret_1M": ("1M %", "num", "{:+.2f}%", "%+.2f%%"),
 }
 BUY_COLS = ["Symbol", "Company", "Price", "Chg_Pct", "Score", "Signal", "Age", "Entry_Zone", "Entry_Status",
             "SL", "Risk_Pct", "T1", "RR_Net", "Fresh", "Reentry", "Tier_Note", "Sector"]
-MOM_COLS = ["Symbol", "Company", "Price", "Ret_1D", "Ret_5D", "Ret_10D", "Vol_vs_Avg", "Delivery_Pct",
-            "Activity_Score", "Sector"]
+MOM_COLS = ["Symbol", "Company", "Price", "MCap_Cr", "Ret_1D", "Ret_5D", "Ret_10D", "Ret_1M", "Vol_vs_Avg",
+            "Delivery_Pct", "Activity_Score", "Sector"]
 SIGN_COLS = ["Chg_Pct", "Ret_1D", "Ret_5D", "Ret_10D", "Flow_1M", "Flow_Chg", "Ret_1M"]
 
 
@@ -584,7 +625,7 @@ def _position_calc(k, entry, sl, rr_net):
     st.session_state["pos_cap"], st.session_state["pos_risk"], st.session_state["pos_max"] = cap, risk, mx
     ps = U.position_size(cap, risk, entry, sl, mx)
     if not ps["ok"]:
-        st.warning(ps["error"])
+        c_warn(ps["error"])
         return
     chips([("Quantity", f"{ps['qty']:,} shares", f"at entry ₹{entry:,.2f}", ""),
            ("Position value", f"₹{ps['value']:,.0f}", f"{ps['position_pct']:.1f}% of capital", ""),
@@ -592,10 +633,10 @@ def _position_calc(k, entry, sl, rr_net):
     if ps["capped"]:
         st.caption(f"Capped by the {mx:.0f}% max position, so the real risk is below the {risk:.2f}% you asked for.")
     if ps["error"]:
-        st.warning(ps["error"])
+        c_warn(ps["error"])
     try:
         if rr_net is not None and float(rr_net) < 1.5:
-            st.warning(f"Net reward:risk is only {float(rr_net):.2f} - thin for the risk taken.")
+            c_warn(f"Net reward:risk is only {float(rr_net):.2f} - thin for the risk taken.")
     except (TypeError, ValueError):
         pass
 
@@ -647,7 +688,7 @@ def _outside_view(ext, r):
 def render_detail(sym, k):
     m = scr[scr.Symbol == sym]
     if m.empty:
-        st.info(f"{sym} is not in the screener universe (below the liquidity filter or excluded).")
+        c_note(f"{sym} is not in the screener universe (below the liquidity filter or excluded).")
         return
     r = m.iloc[0]
     g = E.symbol_view(hist, sym).tail(80)
@@ -672,13 +713,13 @@ def render_detail(sym, k):
     with lk2:
         st.link_button("Screener.in", ext.get("screener", {}).get("url") or U.screener_url(sym), use_container_width=True)
     with lk3:
-        st.link_button("Tickertape" if ext.get("tickertape_url") else "Tickertape (search)", tt_url, use_container_width=True)
+        st.link_button("Tickertape", tt_url, use_container_width=True)
     if G("Is_New_Listing", False):
-        st.warning(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
+        c_warn(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
     if G("Has_Split_Adjust", False):
-        st.warning("Split/bonus detected - prices and quantities are auto-adjusted. Verify ratios.")
+        c_warn("Split/bonus detected - prices and quantities are auto-adjusted. Verify ratios.")
     if G("Wide_Range", False):
-        st.warning(f"30-day range is very wide ({G('Range_Pct', 0):.1f}%) - no trade plan is issued for such stocks.")
+        c_warn(f"30-day range is very wide ({G('Range_Pct', 0):.1f}%) - no trade plan is issued for such stocks.")
 
     score = int(G("Score", 0))
     bstat = str(G("Buying_Status", "-"))
@@ -711,7 +752,7 @@ def render_detail(sym, k):
         _position_calc(k, float(r.Entry), float(r.SL), G("RR_Net"))
     else:
         _fails = [PLAN_FAIL_TXT.get(x, x) for x in str(G("Plan_Fail", "")).split(",") if x]
-        st.info("No valid trade plan: " + ("; ".join(_fails) if _fails else "plan rules not met"))
+        c_note("No valid trade plan: " + ("; ".join(_fails) if _fails else "plan rules not met"))
 
     st.markdown('<div class="sec">Why it is flagged</div>', unsafe_allow_html=True)
     why = [f"Delivered quantity over the last month is <b>{r.Deliv_Qty_X:.2f}x</b> the previous two-month average; "
@@ -741,14 +782,13 @@ def render_detail(sym, k):
         for lvl, col, name in [(r.Entry, "#f97316", "Entry"), (r.SL, "#ef4444", "SL"), (r.T1, "#22c55e", "T1"),
                                (r.T2, "#22c55e", "T2"), (r.T3, "#22c55e", "T3")]:
             fig.add_hline(y=lvl, line_dash="dot", line_color=col, annotation_text=f"{name} {lvl:,.1f}",
-                          annotation_position="right", row=1, col=1)
+                          annotation_position="right", annotation_font=dict(color="#000000", size=12), row=1, col=1)
     colors = np.where((g.CLOSE_PRICE >= g.PREV_CLOSE).values, "#22c55e", "#ef4444")
     fig.add_trace(go.Bar(x=g.Date, y=g.DELIV_PER, marker_color=colors), row=2, col=1)
     fig.add_hline(y=r.Deliv_Per_3M, line_dash="dash", line_color="#94a3b8", row=2, col=1)
-    fig.update_layout(height=560, template="plotly_white", font=dict(color="#000000"), showlegend=False, xaxis_rangeslider_visible=False,
-                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      margin=dict(l=10, r=70, t=30, b=10))
-    st.plotly_chart(fig, width="stretch", key=f"{k}_price")
+    fig.update_layout(height=560, showlegend=False, xaxis_rangeslider_visible=False, margin=dict(l=10, r=80, t=36, b=10))
+    style_fig(fig)
+    st.plotly_chart(fig, width="stretch", theme=None, key=f"{k}_price")
 
     _outside_view(ext, r)
 
@@ -796,15 +836,17 @@ def render_detail(sym, k):
                                         "Deliv_%": st.column_config.NumberColumn("Deliv %", format="%.2f%%"),
                                         "DoD_Deliv_%": st.column_config.NumberColumn("Deliv % chg", format="%+.2f")})
         except Exception as ex:
-            st.warning(f"Session table error: {ex}")
+            c_warn(f"Session table error: {ex}")
         try:
             wf = E.weekly_flows(g, 12)
             fig2 = go.Figure(go.Bar(x=[d.strftime("%d %b") for d, _ in wf], y=[f for _, f in wf],
                                     marker_color=["#22c55e" if f > 0 else "#ef4444" for _, f in wf]))
-            fig2.update_layout(height=260, template="plotly_white", font=dict(color="#000000"), margin=dict(l=10, r=10, t=40, b=10),
-                               paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                               title="Weekly net delivery buying (12 weeks)")
-            st.plotly_chart(fig2, width="stretch", key=f"{k}_wk")
+            fig2.update_layout(height=300, margin=dict(l=10, r=10, t=56, b=10),
+                               title=dict(text="Weekly net delivery buying (12 weeks)", x=0.01,
+                                          font=dict(color="#000000", size=18)))
+            fig2.update_yaxes(title_text="Net delivered shares", tickformat=".2s")
+            style_fig(fig2, title_size=18)
+            st.plotly_chart(fig2, width="stretch", theme=None, key=f"{k}_wk")
         except Exception:
             pass
         rh = E.reentry_history(sym, limit=30, outcomes=outcomes)
@@ -836,18 +878,28 @@ def detail_dialog(sym):
 
 
 # --------------------------------------------------------------------------- Screens
+@st.cache_data(ttl=3600, show_spinner=False)
+def _market_caps():
+    return X.fetch_market_caps()
+
+
+def _with_mcap(d):
+    """Market cap (Rs Cr) for the momentum tables: the daily job's value when the snapshot has it, else fetched here
+    (cached for an hour). If the source is unreachable the column is simply left out."""
+    try:
+        if "MCap_Cr" in d.columns and d["MCap_Cr"].notna().any():
+            return d
+        return X.add_market_cap(d.drop(columns=["MCap_Cr"], errors="ignore"), _market_caps())
+    except Exception:
+        return d
+
+
 def _flag(df, col):
     return df[col].fillna(False).astype(bool) if col in df.columns else pd.Series(False, index=df.index)
 
 
 def page_screens(slot):
-    good_sectors = set()
-    try:
-        sr = E.sector_rotation(pool)
-        if sr is not None and not sr.empty:
-            good_sectors = set(sr[sr.Quadrant.isin(["Leading", "Improving"])].Sector)
-    except Exception:
-        pass
+    good_sectors, rot_label = active_good_sectors()
 
     def bulk_buy(p):
         return p.Bulk_Flag.astype(str).str.contains("Buy", na=False) if "Bulk_Flag" in p.columns \
@@ -865,7 +917,7 @@ def page_screens(slot):
              lambda p: p[p.Signal == "Strong Accumulation"], "Score", "scr"),
             ("fresh", "Fresh Delivery Spike", "Delivery jumped in the last few days - new institutional activity.",
              lambda p: p[p.Fresh.isin(FRESH)], "Last5_X", "scr"),
-            ("sectors", "Leading Sectors", "Accumulation stocks from Leading or Improving sectors only.",
+            ("sectors", "Leading Sectors", f"Accumulation stocks from Leading or Improving sectors only (source: {rot_label}).",
              lambda p: p[p.Signal.isin(ACC) & p.Sector.isin(good_sectors)], "Score", "scr"),
             ("reentry", "Re-entry Setups", "Signalled before, went quiet, and delivery buying has returned.",
              lambda p: p[p.Signal.isin(ACC) & p.Reentry.astype(str).str.contains("Second|SL hit", na=False)], "Score", "scr"),
@@ -936,52 +988,105 @@ def page_screens(slot):
     st.markdown(f'<div class="sec">{esc(title)}</div><div class="hint">{esc(desc)} · {len(d)} stocks · {asof:%d %b %Y}'
                 f'{(" · " + esc(MOM_NOTE)) if src == "mom" else ""}</div>', unsafe_allow_html=True)
     if d.empty:
-        st.info("No stock matches today. Strict screens are often empty - that is normal.")
+        c_note("No stock matches today. Strict screens are often empty - that is normal.")
         return
+    if src == "mom":
+        d = _with_mcap(d)
     stock_table(d, ("scr_" if src == "scr" else "mom_") + screen, "buy" if src == "scr" else "mom")
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 
 # --------------------------------------------------------------------------- Sectors
-def page_sectors(slot):
+QCOL = {"Leading": "#16a34a", "Improving": "#f97316", "Weakening": "#d97706", "Lagging": "#dc2626"}
+QCHIP = {"Leading": "g", "Improving": "g", "Weakening": "y", "Lagging": "r"}
+SRC_EXCEL, SRC_DELIV = "Fortnightly Excel", "Delivery data"
+
+
+def fn_history():
+    """Saved fortnightly uploads (data/fortnightly_flows.csv). Empty frame if nothing was uploaded yet."""
+    try:
+        return FN.load_history(E.DATA_DIR)
+    except Exception:
+        return pd.DataFrame(columns=FN.HISTORY_COLS)
+
+
+def rotation_source():
+    """Which data drives sector rotation: the uploaded fortnightly Excel once there is one, else the delivery data.
+    The Sectors page and the 'Leading Sectors' screen both use this, so they never disagree."""
+    has = len(fn_history()) > 0
+    pick = st.session_state.get("rot_src")
+    if pick == SRC_EXCEL and not has:
+        pick = None
+    return pick or (SRC_EXCEL if has else SRC_DELIV)
+
+
+def active_good_sectors():
+    """(set of this app's sector names that are Leading / Improving, short label of the data used)."""
+    if rotation_source() == SRC_EXCEL:
+        try:
+            rot = FN.rotation(fn_history())
+            good, unmatched = FN.good_app_sectors(rot, pool.Sector.dropna().astype(str).unique())
+            if not rot.empty and len(unmatched) < len(rot):
+                return good, f"fortnightly Excel, {rot.Latest_Date.iloc[0]}"
+        except Exception:
+            pass
+    try:
+        sr = E.sector_rotation(pool)
+        if sr is not None and not sr.empty:
+            lab = "delivery data" if rotation_source() == SRC_DELIV else "delivery data - Excel sector names did not match"
+            return set(sr[sr.Quadrant.isin(["Leading", "Improving"])].Sector), lab
+    except Exception:
+        pass
+    return set(), "no sector data"
+
+
+def _quad_chart(sec, xcol, ycol, xtitle, ytitle, hover, key, pad_x=0.0, pad_y=0.0, sizes=None):
+    """Quadrant scatter: sector flow (x) against its change (y), one colour per quadrant."""
+    xs = sec[xcol].replace([np.inf, -np.inf], np.nan).dropna()
+    ys = sec[ycol].replace([np.inf, -np.inf], np.nan).dropna()
+    if xs.empty or ys.empty:
+        c_note("Not enough data for the chart yet.")
+        return
+    px_ = max(abs(xs.min()), abs(xs.max())) * 1.15 + pad_x
+    py_ = max(abs(ys.min()), abs(ys.max())) * 1.15 + pad_y
+    sz = sizes if sizes is not None else pd.Series(22.0, index=sec.index)
+    fig = go.Figure()
+    for qn, col in QCOL.items():
+        m_ = sec.Quadrant == qn
+        if not m_.any():
+            continue
+        s = sec[m_]
+        fig.add_trace(go.Scatter(
+            x=s[xcol], y=s[ycol], mode="markers+text", text=s.Sector, textposition="top center",
+            textfont=dict(size=12, color="#000000"), name=qn,
+            marker=dict(size=np.clip(sz[m_], 16, 42), color=col, opacity=0.9, line=dict(color="#ffffff", width=1.5)),
+            hovertemplate=hover))
+    fig.add_vline(x=0, line_color="#6b7280"); fig.add_hline(y=0, line_color="#6b7280")
+    fig.update_layout(height=470, margin=dict(l=10, r=10, t=10, b=10),
+                      xaxis=dict(title=xtitle, range=[-px_, px_]), yaxis=dict(title=ytitle, range=[-py_, py_]),
+                      legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center", font=dict(color="#000000", size=13)))
+    style_fig(fig)
+    st.plotly_chart(fig, width="stretch", theme=None, key=key)
+
+
+def _sectors_delivery():
     try:
         sec = E.sector_rotation(pool)
     except Exception as ex:
         sec = pd.DataFrame(); st.error(f"Sector error: {ex}")
     if sec is None or sec.empty:
-        st.warning("Sector data is not available.")
+        c_warn("Sector data is not available.")
         return
     qc = sec.groupby("Quadrant").size().to_dict()
-    chips([(q, f"{int(qc.get(q, 0))} sectors", "", {"Leading": "g", "Improving": "g", "Weakening": "y", "Lagging": "r"}[q])
-           for q in ["Leading", "Improving", "Weakening", "Lagging"]])
-    st.markdown('<div class="hint">Net buy flow (x) and its change vs the previous two months (y). '
+    chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
+    st.markdown('<div class="hint">Net buy flow (x) and its change vs the previous two months (y), from delivery data. '
                 'Leading and Improving sectors are where institutions are adding.</div>', unsafe_allow_html=True)
-    QCOL = {"Leading": "#22c55e", "Improving": "#f97316", "Weakening": "#f59e0b", "Lagging": "#ef4444"}
     try:
-        xs = sec.Flow_1M.replace([np.inf, -np.inf], np.nan).dropna()
-        ys = sec.Flow_Chg.replace([np.inf, -np.inf], np.nan).dropna()
-        px_ = max(abs(xs.min()), abs(xs.max())) * 1.15 + 5
-        py_ = max(abs(ys.min()), abs(ys.max())) * 1.15 + 3
-        fig = go.Figure()
-        for qn, col in QCOL.items():
-            s = sec[sec.Quadrant == qn]
-            if s.empty:
-                continue
-            fig.add_trace(go.Scatter(
-                x=s.Flow_1M, y=s.Flow_Chg, mode="markers+text", text=s.Sector, textposition="top center",
-                textfont=dict(size=10), name=qn,
-                marker=dict(size=np.clip(s.Stocks * 1.2 + 12, 14, 40), color=col, opacity=0.85,
-                            line=dict(color="#ffffff", width=1.5)),
-                hovertemplate="<b>%{text}</b><br>Flow 1M: %{x:+.1f}%<br>Change vs prior 2M: %{y:+.1f} pts<extra></extra>"))
-        fig.add_vline(x=0, line_color="#9ca3af"); fig.add_hline(y=0, line_color="#9ca3af")
-        fig.update_layout(height=440, template="plotly_white", font=dict(color="#000000"), margin=dict(l=10, r=10, t=10, b=10),
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                          xaxis=dict(title="Net buy flow, 1M (%)", range=[-px_, px_]),
-                          yaxis=dict(title="Change vs prior 2M (pts)", range=[-py_, py_]),
-                          legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"))
-        st.plotly_chart(fig, width="stretch", key="sec_chart")
+        _quad_chart(sec, "Flow_1M", "Flow_Chg", "Net buy flow, 1M (%)", "Change vs prior 2M (pts)",
+                    "<b>%{text}</b><br>Flow 1M: %{x:+.1f}%<br>Change vs prior 2M: %{y:+.1f} pts<extra></extra>",
+                    "sec_chart", pad_x=5, pad_y=3, sizes=sec.Stocks * 1.2 + 12)
     except Exception as ex:
-        st.warning(f"Chart unavailable: {ex}")
+        c_warn(f"Chart unavailable: {ex}")
 
     show = [c for c in ["Sector", "Quadrant", "Flow_1M", "Flow_Chg", "Acc_Pct", "Stocks", "Ret_1M"] if c in sec.columns]
     sv = sec.sort_values("Flow_Chg", ascending=False).reset_index(drop=True)
@@ -1010,6 +1115,159 @@ def page_sectors(slot):
         sd = pool[pool.Sector == chosen].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
         st.markdown(f'<div class="sec">{esc(chosen)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
         stock_table(sd, "sec", "buy", max_height=420)
+
+
+def _sectors_excel():
+    rot = FN.rotation(fn_history())
+    if rot.empty:
+        c_note("The saved fortnightly data has no usable flows yet. If your file holds total holdings, upload one more fortnight.")
+        return
+    mp = FN.match_sectors(rot.Sector.tolist(), pool.Sector.dropna().astype(str).unique())
+    rot = rot.assign(App_Sector=rot.Sector.map(mp))
+    rot["Stocks"] = rot.App_Sector.map(lambda a: int((pool.Sector == a).sum()) if a else np.nan)
+    n_fn = len(FN.fortnights(fn_history()))
+    qc = rot.groupby("Quadrant").size().to_dict()
+    chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
+    st.markdown(f'<div class="hint">Latest fortnight ({esc(rot.Latest_Date.iloc[0])}): net flow (x) and its change vs the '
+                f'previous fortnight (y), from your uploaded file · {n_fn} fortnight(s) saved. '
+                'Leading and Improving sectors are where money is coming in.</div>', unsafe_allow_html=True)
+    if n_fn < 2:
+        c_note("Only one fortnight uploaded: sectors are split by the sign of the flow. Upload the next fortnight to see "
+               "Improving and Weakening sectors.")
+    try:
+        _quad_chart(rot, "Latest", "Change", "Net flow, latest fortnight", "Change vs previous fortnight",
+                    "<b>%{text}</b><br>Latest: %{x:+,.0f}<br>Change: %{y:+,.0f}<extra></extra>", "sec_chart_fn")
+    except Exception as ex:
+        c_warn(f"Chart unavailable: {ex}")
+    show = ["Sector", "Quadrant", "Latest", "Previous", "Change", "Last_4", "Stocks"]
+    sv = rot.reset_index(drop=True)
+    cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
+           "Quadrant": st.column_config.TextColumn("Quadrant"),
+           "Latest": st.column_config.NumberColumn("Latest fortnight"),
+           "Previous": st.column_config.NumberColumn("Previous"),
+           "Change": st.column_config.NumberColumn("Change"),
+           "Last_4": st.column_config.NumberColumn("Last 4 fortnights"),
+           "Stocks": st.column_config.NumberColumn("Stocks here", format="%d")}
+    sty = None
+    try:
+        fm = {c: "{:+,.1f}" for c in ("Latest", "Previous", "Change", "Last_4")}
+        sty = U.style_table(sv[show], fm, ["Latest", "Previous", "Change", "Last_4"], signal_col="_", zone_col="_")
+    except Exception:
+        for c, lab in (("Latest", "Latest fortnight"), ("Previous", "Previous"), ("Change", "Change"),
+                       ("Last_4", "Last 4 fortnights")):
+            cfg[c] = st.column_config.NumberColumn(lab, format="%+.1f")
+    ev = st.dataframe(sty if sty is not None else sv[show], hide_index=True, width="stretch",
+                      height=U.table_height(len(sv), max_px=520),
+                      on_select="rerun", selection_mode="single-cell", key="sec_tbl_fn", column_config=cfg)
+    st.caption("Values are in the unit of your file (usually ₹ Cr). Tap a row to list that sector's stocks.")
+    bad = [s_ for s_, a in mp.items() if a is None]
+    if bad:
+        c_note("Not matched to any sector used by this app (so they cannot filter stocks): " + ", ".join(bad))
+    _row = U.clicked_row(ev)
+    if _row is not None and 0 <= _row < len(sv):
+        a = sv.iloc[_row].App_Sector
+        if not isinstance(a, str) or not a:
+            c_note(f"'{sv.iloc[_row].Sector}' is not matched to a sector in this app's stock list.")
+        else:
+            sd = pool[pool.Sector == a].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
+            st.markdown(f'<div class="sec">{esc(a)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
+            stock_table(sd, "sec", "buy", max_height=420)
+
+
+def _fortnight_import(up, hist_):
+    """Read the uploaded file, let the user confirm the guessed columns / date, then save into the history."""
+    try:
+        sheets = FN.read_raw_sheets(up)
+    except Exception as ex:
+        c_bad(f"Could not read this file ({ex}). An old .xls file: open it in Excel and save as .xlsx.")
+        return
+    if not sheets:
+        c_warn("The file looks empty.")
+        return
+    names = list(sheets)
+    sheet = st.selectbox("Sheet", names, key="fn_sheet") if len(names) > 1 else names[0]
+    tbl, above = FN.table_from_raw(sheets[sheet])
+    if tbl.empty:
+        c_warn("No table found in this sheet. Try another sheet.")
+        return
+    if FN.is_history_csv(tbl):
+        st.markdown(f"This is a saved history file ({len(tbl)} rows).")
+        if st.button("Restore this history", key="fn_restore"):
+            new = tbl[FN.HISTORY_COLS].copy()
+            new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
+            new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
+            FN.save_history(E.DATA_DIR, FN.merge_history(hist_, new.dropna(subset=["Fortnight", "Value"])))
+            st.rerun()
+        return
+    g = FN.guess_columns(tbl)
+    cols = list(tbl.columns)
+    sector_col = st.selectbox("Sector column", cols, index=cols.index(g["sector"]) if g["sector"] in cols else 0, key="fn_sec")
+    wide, value_col, fortnight = g["wide"], None, None
+    if wide:
+        st.markdown("Found one column per fortnight: " + ", ".join(pd.Timestamp(d).strftime("%d %b %Y") for d in wide.values()))
+    else:
+        nums = FN.numeric_columns(tbl) or cols
+        value_col = st.selectbox("Value column (net buy / sell)", nums,
+                                 index=nums.index(g["value"]) if g["value"] in nums else 0, key="fn_val")
+        guess = FN.guess_fortnight(above, sheet, getattr(up, "name", ""))
+        fortnight = st.date_input("Fortnight ending", value=(guess or pd.Timestamp(asof)).date(), key="fn_date")
+    kind_lbl = st.radio("The numbers are", ["Net buy / sell in that fortnight",
+                                            "Total holding value (flow = change from the previous fortnight)"],
+                        index=0 if g["kind"] == "flow" else 1, key="fn_kind")
+    kind = "flow" if str(kind_lbl).startswith("Net") else "holding"
+    long = FN.build_long(tbl, sector_col, value_col, pd.Timestamp(fortnight) if fortnight else None, wide or None, kind)
+    if long.empty:
+        c_warn("No numbers found with these column choices. Pick another sector / value column.")
+        return
+    st.markdown(f"**Preview** - {long.Sector.nunique()} sectors, {long.Fortnight.nunique()} fortnight(s)")
+    show_df(long.head(30), hide_index=True, width="stretch", height=U.table_height(min(len(long), 30), max_px=360))
+    if st.button("Save to history", key="fn_save"):
+        FN.save_history(E.DATA_DIR, FN.merge_history(hist_, long))
+        st.session_state["fn_msg"] = (f"Saved {len(long)} sector rows for {', '.join(sorted(long.Fortnight.unique()))}. "
+                                      "Sector rotation now uses your Excel data.")
+        st.session_state["rot_src"] = SRC_EXCEL
+        st.rerun()
+
+
+def _fortnight_panel():
+    """Upload box + saved-fortnight manager (remove / download)."""
+    hist_ = fn_history()
+    fns = FN.fortnights(hist_)
+    _msg = st.session_state.pop("fn_msg", None)
+    if _msg:
+        c_ok(_msg)
+    with st.expander("Upload NSE fortnightly sector data (Excel / CSV)", expanded=not fns):
+        st.caption("Upload the file every fortnight. Each upload is added to the history and the sector rotation above is "
+                   "rebuilt from all saved fortnights. The app guesses the sector and value columns and the date; "
+                   "check them before saving.")
+        up = st.file_uploader("Fortnightly file", type=["xlsx", "xlsm", "xls", "csv"], key="fn_file")
+        if up is not None:
+            _fortnight_import(up, hist_)
+        if fns:
+            st.markdown("**Saved fortnights:** " + ", ".join(fns))
+            drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")
+            c1, c2 = st.columns(2)
+            if c1.button("Remove selected", key="fn_remove") and drop:
+                FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
+                st.rerun()
+            c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
+                               "fortnightly_flows.csv", "text/csv", key="fn_dl")
+            st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "
+                       "then, to restore it, upload that CSV here or commit it to the repo as data/fortnightly_flows.csv.")
+
+
+def page_sectors(slot):
+    has_fn = len(fn_history()) > 0
+    with slot:
+        src = st.segmented_control("Rotation source", [SRC_EXCEL, SRC_DELIV], default=rotation_source(),
+                                   key="rot_src", label_visibility="collapsed") or rotation_source()
+    if src == SRC_EXCEL and has_fn:
+        _sectors_excel()
+    elif src == SRC_EXCEL:
+        c_note("No fortnightly data saved yet. Upload the first Excel file below.")
+    else:
+        _sectors_delivery()
+    _fortnight_panel()
 
 
 # --------------------------------------------------------------------------- Stock
@@ -1053,7 +1311,7 @@ def page_market(slot):
                "Neutral to mildly bullish - be selective." if pct50 >= 50 else
                "Cautious - fewer than half of stocks are above their 50 DMA; keep position size small." if pct50 >= 30 else
                "Weak breadth - fewer than 30% of stocks are above their 50 DMA.")
-        (st.success if pct50 >= 70 else st.info if pct50 >= 50 else st.warning if pct50 >= 30 else st.error)(msg)
+        (c_ok if pct50 >= 70 else c_note if pct50 >= 50 else c_warn if pct50 >= 30 else c_bad)(msg)
         if nifty_snap:
             chips([("Nifty 1W", _fmt(nifty_snap.get("ret_1w"), "{:+.2f}%"), "", ""),
                    ("Nifty 1M", _fmt(nifty_snap.get("ret_1m"), "{:+.2f}%"), "", ""),
@@ -1065,9 +1323,9 @@ def page_market(slot):
 
     elif view == "Deals":
         if DEALS_STALE:
-            st.warning(f"Today's bulk/block deals are not published yet. Showing last available: {DEALS_DATE}.")
+            c_warn(f"Today's bulk/block deals are not published yet. Showing last available: {DEALS_DATE}.")
         if deals is None or deals.empty:
-            st.info("Bulk/block deals could not be loaded. Try after 6-7 PM IST.")
+            c_note("Bulk/block deals could not be loaded. Try after 6-7 PM IST.")
         else:
             is_buy = deals.Buy_Sell.astype(str).str.upper().str.startswith("B")
             chips([("Bulk deals", f"{int((deals.Deal_Type == 'Bulk').sum())}", "", ""),
@@ -1105,23 +1363,23 @@ def _track_record():
     except Exception:
         cur_days = 0
     if cur_days < MIN_LOG_DAYS:
-        st.warning(f"Track record is still building: {cur_days} of {MIN_LOG_DAYS} sessions logged with the current "
+        c_warn(f"Track record is still building: {cur_days} of {MIN_LOG_DAYS} sessions logged with the current "
                    f"engine ({E.SCORE_VERSION}). Treat the numbers below as a preview, not evidence.")
     od = get_outcome_table(d_s, True, hist, nifty_df)
     note = f"Signals from the current engine ({E.SCORE_VERSION})."
     if od is None or od.empty:
-        st.info("No signals from the current engine have a replay yet.")
+        c_note("No signals from the current engine have a replay yet.")
         if not st.checkbox("Also show older-engine signals (different rules, not comparable)", value=False, key="old_ver"):
             return
         od = get_outcome_table(d_s, False, hist, nifty_df)
         note = "Older-engine signals: generated under different rules, so they say little about today's screens."
     if od is None or od.empty:
-        st.info("No logged signals to replay yet.")
+        c_note("No logged signals to replay yet.")
         return
     sm = E.outcome_summary(od)
     st.markdown(f'<div class="hint">{esc(note)}</div>', unsafe_allow_html=True)
     if not sm.get("sample_ok"):
-        st.warning(f"Only {sm['closed']} closed trades so far - win rate and expectancy are not reliable below 30.")
+        c_warn(f"Only {sm['closed']} closed trades so far - win rate and expectancy are not reliable below 30.")
     chips([
         ("Win rate (closed)", f"{sm.get('win_rate_closed', 0):.1f}%", f"{sm['t1']} T1 · {sm['sl']} SL · {sm['time']} time-exit", ""),
         ("Expectancy per trade", f"{sm.get('expectancy_pct', 0):+.2f}%", f"{sm.get('expectancy_r', float('nan')):+.2f}R after costs", ""),
