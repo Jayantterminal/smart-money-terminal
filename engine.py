@@ -22,6 +22,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+import nse_holidays as _holidays
+
 IST = timezone(timedelta(hours=5, minutes=30))
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(_BASE_DIR, ".nse_cache")
@@ -262,30 +264,118 @@ def fetch_history(days=65):
     return hist, info
 
 
+UNIVERSE_CSV = os.path.join(DATA_DIR, "universe.csv")        # Symbol, Company, Industry (cache of NSE index lists)
+_UNIVERSE_URLS = [
+    "ind_nifty500list.csv",
+    "ind_niftytotalmarketlist.csv",
+    "ind_niftymicrocap250_list.csv",
+    "ind_niftysmallcap250list.csv",
+]
+_UNIVERSE_HOSTS = ["https://nsearchives.nseindia.com/content/indices/", "https://archives.nseindia.com/content/indices/"]
+_UNI_MEMO = {}
+
+
+def load_universe():
+    """Cached symbol -> company / industry table (written by fetch_universe_info). Empty frame if none."""
+    try:
+        if os.path.exists(UNIVERSE_CSV):
+            df = pd.read_csv(UNIVERSE_CSV)
+            if {"Symbol", "Company", "Industry"}.issubset(df.columns):
+                return df
+    except Exception:
+        pass
+    return pd.DataFrame(columns=["Symbol", "Company", "Industry"])
+
+
+def _parse_universe_csv(text):
+    df = pd.read_csv(StringIO(text))
+    df.columns = [str(c).strip() for c in df.columns]
+    low = {c.lower(): c for c in df.columns}
+    sym_c = low.get("symbol")
+    ind_c = low.get("industry") or low.get("sector") or low.get("basic industry")
+    name_c = low.get("company name") or low.get("company")
+    if not sym_c:
+        return pd.DataFrame(columns=["Symbol", "Company", "Industry"])
+    out = pd.DataFrame({
+        "Symbol": df[sym_c].astype(str).str.strip().str.upper(),
+        "Company": df[name_c].astype(str).str.strip() if name_c else "",
+        "Industry": df[ind_c].astype(str).str.strip() if ind_c else "",
+    })
+    return out[out.Symbol.str.len() > 0]
+
+
+def fetch_universe_info(force=False):
+    """Symbol / Company / Industry from several NSE index constituent lists (Nifty 500 + Total Market + Microcap/Smallcap
+    250), merged, so far fewer stocks are left as 'Unknown'. Each list that fails is skipped. The merged result is
+    cached to data/universe.csv; if every download fails, that cache is used (so a blocked server never turns
+    every sector into 'Unknown')."""
+    if not force and "df" in _UNI_MEMO:
+        return _UNI_MEMO["df"]
+    frames = []
+    for fn in _UNIVERSE_URLS:
+        for host in _UNIVERSE_HOSTS:
+            try:
+                r = requests.get(host + fn, headers=HEADERS, timeout=15)
+                if r.status_code != 200 or len(r.text) < 100:
+                    continue
+                part = _parse_universe_csv(r.text)
+                if not part.empty:
+                    frames.append(part)
+                    break
+            except Exception:
+                continue
+    cached = load_universe()
+    if frames:
+        new = pd.concat(frames, ignore_index=True)
+        new = new[new.Industry.astype(str).str.len() > 0].drop_duplicates("Symbol", keep="first")
+        # fresh data wins; symbols that dropped out of every list keep their cached row
+        merged = pd.concat([new, cached[~cached.Symbol.isin(new.Symbol)]], ignore_index=True)
+        if len(new) >= 200:
+            try:
+                os.makedirs(DATA_DIR, exist_ok=True)
+                merged.to_csv(UNIVERSE_CSV, index=False)
+            except Exception:
+                pass
+        df = merged
+    else:
+        df = cached
+    _UNI_MEMO["df"] = df
+    return df
+
+
 def fetch_sector_map():
-    urls = [
-        "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
-        "https://archives.nseindia.com/content/indices/ind_nifty500list.csv",
-    ]
-    for url in urls:
-        try:
-            r = requests.get(url, headers=HEADERS, timeout=15)
-            if r.status_code != 200 or len(r.text) < 100:
-                continue
-            df = pd.read_csv(StringIO(r.text))
-            if df.empty:
-                continue
-            df.columns = [str(c).strip() for c in df.columns]
-            sym_c = next((c for c in df.columns if c.lower() == "symbol"), None)
-            ind_c = next((c for c in df.columns if c.lower() in ("industry", "sector",
-                                                                  "basic industry")), None)
-            if not sym_c or not ind_c:
-                continue
-            return dict(zip(df[sym_c].astype(str).str.strip().str.upper(),
-                            df[ind_c].astype(str).str.strip()))
-        except Exception:
-            continue
-    return dict(SECTOR_OF)
+    """symbol -> industry. Built-in list for the biggest names is only the last fallback."""
+    out = dict(SECTOR_OF)
+    try:
+        df = fetch_universe_info()
+        if not df.empty:
+            out.update(dict(zip(df.Symbol, df.Industry)))
+    except Exception:
+        pass
+    return out
+
+
+def fetch_company_map():
+    """symbol -> company name (empty dict if no list could be loaded)."""
+    try:
+        df = fetch_universe_info()
+        if not df.empty:
+            return {s: n for s, n in zip(df.Symbol, df.Company) if isinstance(n, str) and n and n != "nan"}
+    except Exception:
+        pass
+    return {}
+
+
+def add_company(scr, company_map=None):
+    """Adds a 'Company' column (falls back to the symbol). Safe on an empty frame."""
+    if scr is None or scr.empty:
+        return scr
+    attrs = dict(getattr(scr, "attrs", {}))
+    cm = fetch_company_map() if company_map is None else company_map
+    out = scr.copy()
+    out["Company"] = out.Symbol.map(lambda s_: cm.get(str(s_).upper(), "")).replace("", np.nan).fillna(out.Symbol)
+    out.attrs = attrs
+    return out
 
 
 def _split_ratio(g):
@@ -411,6 +501,57 @@ def _tier(x, steps):
         if x >= th:
             return pts
     return 0
+
+
+
+_GATE_LABEL = {
+    "history": "short history", "no_delivery": "delivery data missing", "last_day_data": "today's data incomplete",
+    "turnover": "low turnover", "deliv_value": "low delivered value", "penny": "price under Rs 20",
+    "trades": "few trades", "low_volume_today": "low volume today", "circuit": "circuit-locked",
+    "breakdown": "breakdown", "falling_knife": "price falling", "below_50dma": "below 50 DMA",
+    "lagging_market": "lagging the market", "no_price_confirmation": "no price confirmation",
+    "excluded": "on exclusion list",
+}
+
+
+def _tier_notes(scr, thr, regime, cap_n):
+    """One short line per stock saying WHY it has its tier. The score alone can mislead: a 90 can still be plain
+    'Accumulation' (a Strong check failed) and a 72 can be 'Neutral' (a hard gate failed)."""
+    out = []
+    for r in scr.itertuples():
+        sig = r.Signal
+        try:
+            if sig == "Strong Accumulation":
+                out.append("Passed every Strong check")
+            elif sig == "Accumulation":
+                if r.Score >= STRONG_MIN_SCORE:
+                    why = []
+                    if r.Net_Flow_1M < 30: why.append(f"net flow {r.Net_Flow_1M:.0f}% (needs 30%+)")
+                    if r.Buy_Weeks < 3: why.append(f"{int(r.Buy_Weeks)}/4 buy weeks (needs 3+)")
+                    if r.Deliv_Val_X_Adj < 1.5: why.append(f"delivery {r.Deliv_Val_X_Adj:.2f}x (needs 1.5x+)")
+                    if r.Stage == "Extended (already ran)": why.append("price already extended")
+                    if regime == "Bearish": why.append("bearish market")
+                    out.append("Not Strong: " + "; ".join(why) if why else "Not Strong")
+                else:
+                    out.append(f"Score {int(r.Score)} (Strong needs {STRONG_MIN_SCORE}+)")
+            elif sig in ("Neutral", "Low volume (ignore)", "Distribution", "Insufficient data"):
+                why = []
+                gates = [g.split(":")[0] for g in str(r.Gate_Fail).split(",") if g]
+                why += [_GATE_LABEL.get(g, g) for g in gates]
+                if r.Score >= thr:
+                    if r.Net_Flow_1M < 12 and not gates: why.append(f"net flow {r.Net_Flow_1M:.0f}% (needs 12%+)")
+                    if r.Deliv_Val_X_Adj < 1.25 and not gates: why.append(f"delivery {r.Deliv_Val_X_Adj:.2f}x (needs 1.25x+)")
+                    if not why: why.append(f"cut by the daily signal cap ({cap_n})")
+                    out.append(f"Score {int(r.Score)} but " + "; ".join(why))
+                elif sig == "Distribution":
+                    out.append(f"Net selling {r.Net_Flow_1M:.0f}%")
+                else:
+                    out.append("; ".join(why) if why else f"Score {int(r.Score)} (needs {thr}+)")
+            else:
+                out.append("")
+        except Exception:
+            out.append("")
+    return out
 
 
 def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
@@ -633,11 +774,11 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         if pf:
             plan_status = "No trade plan: " + ", ".join(pf)
         elif entry_status == "In zone":
-            plan_status = "Price entry zone ke andar hai."
+            plan_status = "Price is inside the entry zone."
         elif entry_status == "Above zone (wait)":
-            plan_status = "Price zone se upar - pullback ka wait."
+            plan_status = "Price is above the zone - wait for a pullback."
         else:
-            plan_status = "Price zone se neeche - structure dobara check karo."
+            plan_status = "Price is below the zone - re-check the structure."
 
         # ---- fresh-trigger logic (reference = robust baseline, price direction required) ----
         dq_ref = avg_dq_3m if np.isfinite(avg_dq_3m) and avg_dq_3m > 0 else (
@@ -848,9 +989,10 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         ["Strong Accumulation", "Accumulation", "Insufficient data", "Neutral", "Distribution"],
         default="Low volume (ignore)")
     scr["Signal"] = sig
+    scr["Tier_Note"] = _tier_notes(scr, thr, regime, cap_n)
     scr["Score_Version"] = SCORE_VERSION
     try:
-        scr["Valid_Until"] = f"{pd.bdate_range(last_date, periods=SIGNAL_VALID_SESSIONS + 1)[-1]:%Y-%m-%d}"
+        scr["Valid_Until"] = _holidays.valid_until(last_date, SIGNAL_VALID_SESSIONS)
     except Exception:
         scr["Valid_Until"] = ""
     scr["Time_Stop_Days"] = TIME_STOP_SESSIONS

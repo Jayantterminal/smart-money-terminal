@@ -1,16 +1,55 @@
-# smart-money-terminal (v15)
+# smart-money-terminal (v18)
 
-Clean, preset-screen UI. No sidebar, no filter forms.
+End-of-day NSE accumulation screener: delivery-based signals, trade plans, sector rotation, signal replay.
+Analysis tool only, not investment advice.
 
-- **Screens** - tap a card (Actionable Today, Strong Accumulation, Fresh Delivery Spike, ...) to get a ready list.
-  Categories: Buy ready / Momentum (10D) / Avoid-wait.
+## What the app has
+- **Screens** - tap a card (Actionable Today, Strong Accumulation, Fresh Delivery Spike, ...). Categories: Buy ready /
+  Momentum (10D) / Avoid-wait. Tables show company, price vs entry zone, stop, risk %, R:R, signal age, fresh/re-entry
+  flags and a one-line "why this tier".
 - **Sectors** - rotation map + table; tap a sector to list its stocks.
-- **Stock** - trade plan, why it is flagged, chart; full delivery data is one expander away.
+- **Stock** - trade plan, position-size calculator, why it is flagged, chart, TradingView / Screener.in links.
 - **Market** - Breadth, Deals, Track record (signal replay).
-- **Tools** - Position size, Compare, Telegram alerts.
 
-Only `daily_job.py` writes `data/signals_log.csv`. The app is read-only.
+Search, navigation and the page's own controls sit in one bar at the top.
 
-**Important:** `data/signals_log.csv` shipped with v13 contains only `v11` rows (~370 signals/day). The v12+ engine caps
-signals at 10-25/day. Run the GitHub Action once (workflow_dispatch) so new rows are written with the current engine;
-until then the Track record page falls back to older-version signals and says so.
+## How data flows
+```
+daily_job.py (GitHub Action, evening)  ->  data/signals_log.csv, data/last_run.json, data/snapshot/*
+app.py                                 ->  only READS those files (loads in about a second)
+```
+If `data/snapshot/` is missing the app falls back to a slow live NSE download and says so in "Data notes".
+Set `SMT_LIVE=1` to force the live path.
+
+## Setup
+1. `pip install -r requirements.txt` (Streamlit is pinned; see the note in the file before upgrading).
+2. Run once: `python daily_job.py --no-telegram`, then `streamlit run app.py`.
+3. Deploy: copy `deploy/daily.yml.example` to `.github/workflows/daily.yml`. It must commit the whole `data/` folder.
+4. Optional secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` (alerts), `APP_PASSWORD` or, better,
+   `APP_PASSWORD_HASH` (create with `python make_password_hash.py`). Five wrong passwords lock the gate for 30 s,
+   doubling on each further miss.
+
+## Scheduling
+GitHub starts scheduled jobs late, sometimes by over an hour. The example workflow has two cron entries and the job
+sends the Telegram alert only once per day. If the app shows "daily job ran after midnight", move the cron earlier.
+
+## Theme
+Tables are drawn on a canvas and take colours only from the Streamlit theme. `.streamlit/config.toml` sets the same
+light palette for the light and dark themes, and the table cells also carry explicit white backgrounds, so tables stay
+readable even if a browser remembers "Dark". The config file must sit next to `app.py` as `.streamlit/config.toml`.
+
+## NSE holidays
+"Valid until" skips weekends and the holidays in `nse_holidays.py`. 2026 is complete. When NSE publishes the next
+year's list, add the dates to `data/holidays.csv` (one column named `date`, format YYYY-MM-DD). The app warns when a
+year looks incomplete.
+
+## Tests
+`python -m pytest tests -q` - synthetic data only, no network. They cover the engine plan rules, tier explanations,
+holidays, snapshot save/load, the full daily job, helpers (formatting, position size, password, lockout), and run
+`app.py` page by page against a fake Streamlit (this catches Python errors, not visual problems).
+
+## Known limits
+- Score thresholds (65 / 80), the 12% stop limit, 1.5 / 2.5 / 4R targets and the 10D Activity Score are **not back-tested**.
+- `data/signals_log.csv` may still hold old v11 rows. The Track record page treats the current engine's signals
+  separately and says so until 15+ sessions exist.
+- Only `daily_job.py` writes the signal log; the app is read-only.

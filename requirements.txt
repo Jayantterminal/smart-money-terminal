@@ -1,4 +1,7 @@
-streamlit>=1.50,<2
+# Streamlit is pinned on purpose: the CSS in app.py targets its internal widget structure, which changes
+# between releases. To upgrade, change the number, run the app, check the tables/widgets, then commit.
+streamlit==1.68.0
+jinja2>=3.1,<4
 pandas>=2.2,<3
 numpy>=1.26,<3
 plotly>=5.22,<7

@@ -271,7 +271,7 @@ def send_telegram_chunks(token, chat_id, text, start=0):
     """Send text in chunks, resuming from chunk index `start`.
     Returns (ok, reason, chunks_sent_so_far) so a retry never re-sends delivered chunks."""
     if not token or not chat_id:
-        return False, "Token ya Chat ID missing.", start
+        return False, "Telegram token or chat ID is missing.", start
     chunks = _split_for_telegram(text)
     sent = start
     try:
@@ -279,12 +279,16 @@ def send_telegram_chunks(token, chat_id, text, start=0):
             if i < start:
                 continue
             r = None
-            for attempt in range(2):
-                r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                                  data={"chat_id": str(chat_id), "text": chunk,
-                                        "parse_mode": "HTML", "disable_web_page_preview": True},
-                                  timeout=15)
-                if r.status_code == 429 and attempt == 0:
+            payload = {"chat_id": str(chat_id), "text": chunk, "parse_mode": "HTML",
+                       "disable_web_page_preview": True}
+            for attempt in range(3):
+                r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data=payload, timeout=15)
+                if r.status_code == 400 and "parse entities" in r.text and "parse_mode" in payload:
+                    # a chunk boundary or odd symbol broke the HTML: resend that chunk as plain text, never lose it
+                    payload = {"chat_id": str(chat_id), "text": html.unescape(re.sub(r"<[^>]+>", "", chunk)),
+                               "disable_web_page_preview": True}
+                    continue
+                if r.status_code == 429 and attempt < 2:
                     try:
                         wait = int(r.json().get("parameters", {}).get("retry_after", 2))
                     except Exception:
@@ -333,7 +337,7 @@ def format_telegram_alert(scr, deals, breadth, asof_date, top_n=10, nifty=None, 
                 lines.append(f"• <b>{e(r.Symbol)}</b> ₹{r.Price:,.2f}  Score {int(r.Score)}  "
                              f"Entry ₹{r.Entry:,.2f}  SL ₹{r.SL:,.2f}  T1 ₹{r.T1:,.2f}{tag}{wide}")
         if len(waiting):
-            lines += ["", "<b>Signal hai, entry ka wait:</b> " + ", ".join(e(s) for s in waiting.Symbol.head(8))]
+            lines += ["", "<b>Signal active, waiting for entry:</b> " + ", ".join(e(s) for s in waiting.Symbol.head(8))]
         fr = scr[scr.Fresh == "Spike today"].head(5)
         if not fr.empty:
             lines += ["", "<b>🔥 Spike today:</b> " + ", ".join(e(s) for s in fr.Symbol)]

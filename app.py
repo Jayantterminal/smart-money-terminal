@@ -1,14 +1,15 @@
 """
-app.py - Smart Money Terminal (v15: clean preset-screen UI)
+app.py - Smart Money Terminal (v18)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
   * one fixed, readable table per list (9-10 columns); everything else lives in the stock detail
   * the full data of a stock is one expander away, never mixed into the first view
   * read-only app: only daily_job.py writes the signal log
+  * v18: the app READS the daily job's snapshot (data/snapshot/*) instead of downloading NSE data itself;
+         it falls back to a live NSE download only if no usable snapshot exists
 """
 import html
-import hmac
 import os
 
 import numpy as np
@@ -20,31 +21,62 @@ from plotly.subplots import make_subplots
 import engine as E
 import alt_data as A
 import market as M
+import nse_holidays as H
+import snapshot as S
+import ui_utils as U
 
 st.set_page_config(page_title="Smart Money Terminal", page_icon="📈", layout="wide",
                    initial_sidebar_state="collapsed")
 
 
 # --------------------------------------------------------------------------- password gate
-def _password_gate():
-    pw = os.environ.get("APP_PASSWORD", "")
-    if not pw:
+@st.cache_resource
+def _login_guard():
+    return U.LoginGuard()          # one per server process: a new browser tab does not reset the counter
+
+
+def _secret(name):
+    v = os.environ.get(name, "")
+    if not v:
         try:
-            pw = str(st.secrets.get("APP_PASSWORD", ""))
+            v = str(st.secrets.get(name, ""))
         except Exception:
-            pw = ""
-    if not pw or st.session_state.get("_auth_ok"):
+            v = ""
+    return v
+
+
+def _password_gate():
+    """APP_PASSWORD_HASH (pbkdf2, see make_password_hash.py) is preferred over a plain APP_PASSWORD.
+    Five wrong tries in a row lock the gate for 30 s, doubling each further miss (max 15 min)."""
+    plain, hashed = _secret("APP_PASSWORD"), _secret("APP_PASSWORD_HASH")
+    if not (plain or hashed) or st.session_state.get("_auth_ok"):
         return
+    guard = _login_guard()
+    wait = guard.seconds_locked()
+    if wait:
+        st.error(f"Too many wrong attempts. Try again in {wait} s.")
+        st.stop()
     entered = st.text_input("Password", type="password")
-    if entered and hmac.compare_digest(entered.encode(), pw.encode()):
-        st.session_state["_auth_ok"] = True
-        st.rerun()
-    elif entered:
-        st.error("Wrong password.")
+    if entered:
+        if U.verify_password(entered, plain, hashed):
+            guard.ok()
+            st.session_state["_auth_ok"] = True
+            st.rerun()
+        else:
+            lock = guard.fail()
+            st.error("Wrong password." + (f" Locked for {lock} s." if lock else ""))
     st.stop()
 
 
 _password_gate()
+
+# Streamlit's dark theme turns every table black (tables are drawn on a canvas and ignore our CSS).
+try:
+    if st.context.theme.type == "dark":
+        st.warning("Dark theme detected. This app is designed for the light theme: open the top-right menu "
+                   "(three dots) -> Settings -> Theme -> Light. (Tables look black otherwise.)")
+except Exception:
+    pass
 
 # --------------------------------------------------------------------------- style
 st.markdown("""
@@ -75,13 +107,13 @@ st.markdown("""
 .pill{padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#000;font-size:.75rem;font-weight:600}
 .pill.g{border-color:#86efac;background:#f0fdf4}.pill.y{border-color:var(--org-m);background:var(--org-l)}
 .pill.r{border-color:#fca5a5;background:#fef2f2}
-[class*="st-key-card_"]{border:1px solid var(--line);border-radius:18px;padding:18px 22px;
+[class*="st-key-card_"]{border:1px solid var(--line);border-radius:16px;padding:14px 16px;
  background:#ffffff;box-shadow:0 1px 4px rgba(249,115,22,.10);margin-bottom:8px;transition:all .15s}
 [class*="st-key-card_"]:hover{border-color:var(--org);background:var(--org-l)}
 [class*="st-key-card_"] button{width:100%;border-radius:12px;border:1px solid var(--org);background:var(--org-m);color:#000;font-weight:600}
 [class*="st-key-card_"] button:hover{background:var(--org);color:#000;border-color:var(--org)}
-.ct{font-size:1.1rem;font-weight:700;color:#000;margin-bottom:6px}
-.cd{color:var(--mut);font-size:.93rem;line-height:1.4;margin-bottom:12px}
+.ct{font-size:1.02rem;font-weight:700;color:#000;margin-bottom:4px}
+.cd{color:var(--mut);font-size:.86rem;line-height:1.35;margin-bottom:10px;min-height:3.4em}
 .cn{color:#000;font-size:.88rem;font-weight:600}
 .stButton>button,.stDownloadButton>button{background:var(--org-m);color:#000;border:1px solid var(--org);border-radius:10px;font-weight:600}
 .stButton>button:hover,.stDownloadButton>button:hover{background:var(--org);color:#000;border-color:var(--org)}
@@ -154,6 +186,13 @@ def chips(items):
 
 
 # --------------------------------------------------------------------------- data
+MOM_MIN_PRICE = 100.0            # the 10D momentum screens only look at stocks priced >= this ...
+MOM_MIN_TURNOVER_CR = 10.0       # ... and with 10-day average turnover >= this (Rs Cr / day)
+EMPTY_LOAD = dict(hist=pd.DataFrame(), scr=pd.DataFrame(), info={}, fetched="-", deals=pd.DataFrame(), fiidii=None,
+                  insider=pd.DataFrame(), breadth={}, nifty_snap={}, outcomes=pd.DataFrame(), stats={},
+                  bh10=pd.DataFrame(), nifty=pd.DataFrame(columns=["Date", "Close"]), source="none", meta={})
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def nifty_daily():
     try:
@@ -163,53 +202,90 @@ def nifty_daily():
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_outcome_table(asof_s, current_only, _hist):
-    nf = nifty_daily()
-    return E.outcome_dashboard(_hist, nifty=nf if nf is not None and not nf.empty else None,
-                               current_only=current_only)
+def get_outcome_table(asof_s, current_only, _hist, _nifty):
+    nf = _nifty if _nifty is not None and not _nifty.empty else None
+    return E.outcome_dashboard(_hist, nifty=nf, current_only=current_only)
 
 
-@st.cache_data(ttl=1800, show_spinner="Loading NSE data (first load takes ~15 sec)...")
-def load():
+@st.cache_data(show_spinner="Loading daily snapshot...")
+def load_from_snapshot(snap_mtime, log_mtime):
+    """Fast path: read the files written by daily_job.py. The two arguments only exist to change the cache key
+    (names must NOT start with an underscore, or Streamlit would leave them out of the key)."""
+    snap = S.load_snapshot(E.DATA_DIR)
+    if snap is None:
+        return None
+    meta, scr, hist = snap["meta"], snap["scr"], snap["hist"]
+    try:
+        outcomes = E.signal_outcomes(hist)
+    except Exception:
+        outcomes = pd.DataFrame()
+    return dict(hist=hist, scr=scr, info=dict(meta.get("info", {})), fetched=str(meta.get("run_at_ist", "-")),
+                deals=snap["deals"], fiidii=meta.get("fiidii"), insider=snap["insider"],
+                breadth=dict(meta.get("breadth") or {}), nifty_snap=dict(meta.get("nifty_snap") or {}),
+                outcomes=outcomes, stats=dict(meta.get("stats", {})), bh10=snap["bh10"], nifty=snap["nifty"],
+                source="snapshot", meta=meta)
+
+
+@st.cache_data(ttl=1800, show_spinner="No daily snapshot found - loading live NSE data (about 15 sec)...")
+def load_live():
+    """Slow fallback (the old behaviour): download 65 days from NSE and compute here."""
     hist, info = E.fetch_history(65)
-    empty = (hist, pd.DataFrame(), info, E.now_ist(), pd.DataFrame(), None, pd.DataFrame(), {}, {},
-             pd.DataFrame(), {}, pd.DataFrame())
+    out = dict(EMPTY_LOAD, hist=hist, info=info, fetched=f"{E.now_ist():%Y-%m-%d %H:%M}", source="live")
     if hist.empty:
-        return empty
+        return out
     asof = pd.Timestamp(hist.Date.max())
     nifty_df = nifty_daily()
-    nifty_snap = M.snapshot(nifty_df[nifty_df["Date"] <= asof] if not nifty_df.empty else nifty_df)
+    out["nifty"] = nifty_df
+    out["nifty_snap"] = M.snapshot(nifty_df[nifty_df["Date"] <= asof] if not nifty_df.empty else nifty_df)
     sector_map = E.fetch_sector_map()
     scr = E.compute_screener(hist, (), MIN_TURNOVER_CR, sector_map)
-    bh10 = E.compute_10d_bhavcopy(hist, sector_map)
-    deals = pd.DataFrame(); insider = pd.DataFrame(); fiidii = None; breadth = {}
-    outcomes = pd.DataFrame(); stats = {}
-    if not scr.empty:
-        try: deals = A.fetch_bulk_block_deals()
-        except Exception: deals = pd.DataFrame()
-        try: scr = A.enrich_screener(scr, hist, deals, nifty_df)
-        except Exception: pass
-        ls = E.load_long_stats()
-        try: scr = E.merge_long_stats(scr, ls)
-        except Exception: pass
-        stats = dict(scr.attrs.get("stats", {}))
-        try: fiidii = A.fetch_fiidii()
-        except Exception: fiidii = None
-        try: insider = A.fetch_insider_trades(days_back=7)
-        except Exception: insider = pd.DataFrame()
-        try: breadth = E.market_breadth(hist, scr, nifty_df, ls)
-        except Exception: breadth = {}
-        try:
-            outcomes = E.signal_outcomes(hist)
-            scr = E.reentry_stats(scr, asof, outcomes)      # read-only: only daily_job.py writes the log
-        except Exception:
-            scr["Reentry"] = "First time"
-            scr["Appearances_120D"] = 1
-            scr["Days_Since_First"] = 0
-    return hist, scr, info, E.now_ist(), deals, fiidii, insider, breadth, nifty_snap, outcomes, stats, bh10
+    out["bh10"] = E.compute_10d_bhavcopy(hist, sector_map)
+    if scr.empty:
+        return out
+    try: out["deals"] = A.fetch_bulk_block_deals()
+    except Exception: pass
+    try: scr = A.enrich_screener(scr, hist, out["deals"], nifty_df)
+    except Exception: pass
+    ls = E.load_long_stats()
+    try: scr = E.merge_long_stats(scr, ls)
+    except Exception: pass
+    out["stats"] = dict(scr.attrs.get("stats", {}))
+    try: out["fiidii"] = A.fetch_fiidii()
+    except Exception: pass
+    try: out["insider"] = A.fetch_insider_trades(days_back=7)
+    except Exception: pass
+    try: out["breadth"] = E.market_breadth(hist, scr, nifty_df, ls)
+    except Exception: pass
+    try:
+        out["outcomes"] = E.signal_outcomes(hist)
+        scr = E.reentry_stats(scr, asof, out["outcomes"])       # read-only: only daily_job.py writes the log
+    except Exception:
+        scr["Reentry"] = "First time"
+        scr["Appearances_120D"] = 1
+        scr["Days_Since_First"] = 0
+    out["scr"] = E.add_company(scr)
+    return out
 
 
-hist, scr, info, fetched, deals, fiidii, insider, breadth, nifty_snap, outcomes, stats, bh10 = load()
+def _log_mtime():
+    try:
+        return os.path.getmtime(E.SIGNALS_CSV)
+    except OSError:
+        return 0.0
+
+
+def load():
+    if os.environ.get("SMT_LIVE") != "1":
+        d = load_from_snapshot(S.meta_mtime(E.DATA_DIR), _log_mtime())
+        if d is not None:
+            return d
+    return load_live()
+
+
+D = load()
+hist, scr, info, fetched = D["hist"], D["scr"], D["info"], D["fetched"]
+deals, fiidii, insider, breadth = D["deals"], D["fiidii"], D["insider"], D["breadth"]
+nifty_snap, outcomes, stats, bh10, nifty_df, META = D["nifty_snap"], D["outcomes"], D["stats"], D["bh10"], D["nifty"], D["meta"]
 if hist.empty or scr.empty:
     st.error("NSE data could not be loaded. NSE may be blocking this server "
              f"(errors: {info.get('errors', '-')}). Try again in a few minutes.")
@@ -222,13 +298,14 @@ if "Ret_3M" not in scr.columns:
     st.error("engine.py is an older version. Upload the matching files.")
     st.stop()
 
-asof = hist.Date.max()
+asof = pd.Timestamp(hist.Date.max())
 ALL_SYMS = sorted(scr.Symbol.tolist())
 pool = scr                                  # one universe: all liquid NSE stocks (>= 5 Cr/day)
 DEALS_STALE = bool(stats.get("deals_stale", False))
 DEALS_DATE = stats.get("deals_date")
 ACC = ["Strong Accumulation", "Accumulation"]
 FRESH = list(E.FRESH_SET)
+COMPANY = dict(zip(scr.Symbol, scr["Company"])) if "Company" in scr.columns else {}
 
 
 def _priority(r):
@@ -245,22 +322,41 @@ def _priority(r):
 
 scr["Priority"] = scr.apply(_priority, axis=1)
 
-# --------------------------------------------------------------------------- header
+# --------------------------------------------------------------------------- header + one compact bar
 try:
     _age = (pd.Timestamp(E.now_ist()).tz_localize(None).normalize() - pd.Timestamp(asof).normalize()).days
 except Exception:
     _age = 0
 _healthy = info.get("errors", 0) <= 2 and float(info.get("delivery_cov", 0) or 0) >= 85 and _age <= 4
 
-h1, h2 = st.columns([6, 1])
+h1, h2 = st.columns([8, 1], vertical_alignment="center")
 with h1:
+    _src = "daily job" if D["source"] == "snapshot" else "live NSE download"
     st.markdown(f'<div class="topbar"><div class="brand">Smart<b>Money</b></div>'
-                f'<div class="meta">Data as of {asof:%d %b %Y} (end of day) · fetched {fetched:%d %b, %I:%M %p} IST</div></div>',
+                f'<div class="meta">Data as of {asof:%d %b %Y} (end of day) · {_src}: {esc(fetched)} IST</div></div>',
                 unsafe_allow_html=True)
 with h2:
-    if st.button("Refresh", use_container_width=True):
+    if st.button("Reload", use_container_width=True, help="Re-read the latest daily snapshot"):
         st.cache_data.clear()
         st.rerun()
+
+
+def _search_cb():
+    v = st.session_state.get("search_box")
+    if v:
+        st.session_state["_pending"] = v
+        st.session_state["search_box"] = None
+
+
+# search | navigation | page-specific controls (category pills / "All screens" / market view) - one line
+bar_search, bar_nav, bar_extra = st.columns([2, 3, 5], vertical_alignment="center")
+with bar_search:
+    st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="search_box",
+                 on_change=_search_cb, label_visibility="collapsed",
+                 format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
+with bar_nav:
+    nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market"], default="Screens",
+                               key="nav", label_visibility="collapsed") or "Screens"
 
 regime = stats.get("regime", "-")       # the regime the signals were actually built with
 chip_items = [("Market regime", regime, "Used by the signal engine",
@@ -278,6 +374,25 @@ chip_items.append(("Data", "Healthy" if _healthy else "Check",
 chips(chip_items)
 
 _notes = []
+if D["source"] == "live":
+    _notes.append("No daily snapshot found, so this page downloaded NSE data itself (slow, and NSE may block "
+                  "cloud servers). Run daily_job.py / the GitHub Action once and commit data/snapshot/.")
+else:
+    _sage = S.snapshot_age_days(META)
+    if _sage is not None and _sage > 4:
+        _notes.append(f"Snapshot is {_sage} days old - the daily job may be failing. Check the GitHub Action.")
+    try:
+        _ran = pd.Timestamp(str(META.get("run_at_ist"))).normalize()
+        if _ran > pd.Timestamp(asof).normalize() and \
+                pd.Timestamp(str(META.get("run_at_ist"))).hour < 6:
+            _notes.append("The daily job ran after midnight IST, so the Telegram alert arrives the next morning. "
+                          "Move the cron earlier (see README: Scheduling).")
+    except Exception:
+        pass
+if META.get("holiday_warning") or D["source"] == "live":
+    _hw = META.get("holiday_warning") or H.coverage_warning(asof)
+    if _hw:
+        _notes.append(_hw)
 if info.get("errors"):
     _notes.append(f"{info['errors']} day(s) of NSE data failed to download - refresh to retry.")
 if info.get("days", 0) < 40:
@@ -289,6 +404,9 @@ try:
         _notes.append(f"{int(scr.Deliv_Per_1M.gt(100).sum())} stocks show delivery above 100% - source looks suspicious.")
     if "Has_Split_Adjust" in scr.columns and 0 < int(scr.Has_Split_Adjust.sum()) < 200:
         _notes.append(f"{int(scr.Has_Split_Adjust.sum())} stocks had a recent split/bonus (auto-adjusted).")
+    _unk = int((scr.Sector.astype(str) == "Unknown").sum())
+    if _unk:
+        _notes.append(f"{_unk} stocks have no sector (not in the NSE index lists); they are left out of sector rotation.")
 except Exception:
     pass
 _n_excl = int(stats.get("excluded_non_eq", 0)) if isinstance(stats, dict) else 0
@@ -302,32 +420,74 @@ if _notes:
             st.markdown(f"- {n_}")
 
 # --------------------------------------------------------------------------- stock table + detail plumbing
-ESTAT = {"In zone": "In zone", "Above zone (wait)": "Above zone", "Below zone": "Below zone"}
-BUY_COLS = ["Symbol", "Price", "Chg_Pct", "Score", "Signal", "Entry_Zone", "Entry_Status", "SL", "T1", "Sector"]
-BUY_CFG = {
-    "Symbol": st.column_config.TextColumn("Symbol", pinned=True),
-    "Price": st.column_config.NumberColumn("Price", format="₹%.2f"),
-    "Chg_Pct": st.column_config.NumberColumn("Chg %", format="%+.2f%%"),
-    "Score": st.column_config.ProgressColumn("Score", min_value=0, max_value=100, format="%d"),
-    "Signal": st.column_config.TextColumn("Signal"),
-    "Entry_Zone": st.column_config.TextColumn("Entry zone"),
-    "Entry_Status": st.column_config.TextColumn("Price vs zone"),
-    "SL": st.column_config.NumberColumn("Stop loss", format="₹%.2f"),
-    "T1": st.column_config.NumberColumn("Target 1", format="₹%.2f"),
-    "Sector": st.column_config.TextColumn("Sector"),
+# key -> (label, kind, python format shown via the Styler, C-style format used if the Styler is unavailable)
+COLS = {
+    "Symbol": ("Symbol", "text", None, None),
+    "Company": ("Company", "text", None, None),
+    "Price": ("Price", "num", "₹{:,.2f}", "₹%.2f"),
+    "Chg_Pct": ("Chg %", "num", "{:+.2f}%", "%+.2f%%"),
+    "Score": ("Score", "progress100", None, None),
+    "Signal": ("Signal", "text", None, None),
+    "Age": ("Age", "text", None, None),
+    "Entry_Zone": ("Entry zone", "text", None, None),
+    "Entry_Status": ("Price vs zone", "text", None, None),
+    "SL": ("Stop loss", "num", "₹{:,.2f}", "₹%.2f"),
+    "Risk_Pct": ("Risk %", "num", "{:.1f}%", "%.1f%%"),
+    "T1": ("Target 1", "num", "₹{:,.2f}", "₹%.2f"),
+    "RR_Net": ("R:R", "num", "{:.2f}", "%.2f"),
+    "Fresh": ("Fresh", "text", None, None),
+    "Reentry": ("Re-entry", "text", None, None),
+    "Tier_Note": ("Why this tier", "text", None, None),
+    "Sector": ("Sector", "text", None, None),
+    "Ret_1D": ("1D %", "num", "{:+.2f}%", "%+.2f%%"),
+    "Ret_5D": ("5D %", "num", "{:+.2f}%", "%+.2f%%"),
+    "Ret_10D": ("10D %", "num", "{:+.2f}%", "%+.2f%%"),
+    "Vol_vs_Avg": ("Volume vs avg", "num", "{:.2f}x", "%.2fx"),
+    "Delivery_Pct": ("Delivery %", "num", "{:.1f}%", "%.1f%%"),
+    "Activity_Score": ("Activity", "progress100", None, None),
+    "Flow_1M": ("Net flow 1M", "num", "{:+.1f}%", "%+.1f%%"),
+    "Flow_Chg": ("Change", "num", "{:+.1f} pts", "%+.1f pts"),
+    "Ret_1M": ("1M return", "num", "{:+.1f}%", "%+.1f%%"),
 }
-MOM_COLS = ["Symbol", "Price", "Ret_1D", "Ret_5D", "Ret_10D", "Vol_vs_Avg", "Delivery_Pct", "Activity_Score", "Sector"]
-MOM_CFG = {
-    "Symbol": st.column_config.TextColumn("Symbol", pinned=True),
-    "Price": st.column_config.NumberColumn("Price", format="₹%.2f"),
-    "Ret_1D": st.column_config.NumberColumn("1D %", format="%+.2f%%"),
-    "Ret_5D": st.column_config.NumberColumn("5D %", format="%+.2f%%"),
-    "Ret_10D": st.column_config.NumberColumn("10D %", format="%+.2f%%"),
-    "Vol_vs_Avg": st.column_config.NumberColumn("Volume vs avg", format="%.2fx"),
-    "Delivery_Pct": st.column_config.NumberColumn("Delivery %", format="%.1f%%"),
-    "Activity_Score": st.column_config.ProgressColumn("Activity", min_value=0, max_value=100, format="%.0f"),
-    "Sector": st.column_config.TextColumn("Sector"),
-}
+BUY_COLS = ["Symbol", "Company", "Price", "Chg_Pct", "Score", "Signal", "Age", "Entry_Zone", "Entry_Status",
+            "SL", "Risk_Pct", "T1", "RR_Net", "Fresh", "Reentry", "Tier_Note", "Sector"]
+MOM_COLS = ["Symbol", "Company", "Price", "Ret_1D", "Ret_5D", "Ret_10D", "Vol_vs_Avg", "Delivery_Pct",
+            "Activity_Score", "Sector"]
+SIGN_COLS = ["Chg_Pct", "Ret_1D", "Ret_5D", "Ret_10D", "Flow_1M", "Flow_Chg", "Ret_1M"]
+
+
+def col_config(keys, use_c_format):
+    cfg = {}
+    for k in keys:
+        label, kind, _pyf, cf = COLS[k]
+        if kind == "num":
+            cfg[k] = st.column_config.NumberColumn(label, format=cf if use_c_format else None)
+        elif kind == "progress100":
+            cfg[k] = st.column_config.ProgressColumn(label, min_value=0, max_value=100, format="%d")
+        else:
+            cfg[k] = st.column_config.TextColumn(label, pinned=(k == "Symbol"),
+                                                 width="medium" if k in ("Company", "Tier_Note", "Sector") else None)
+    return cfg
+
+
+def try_style(view, keys):
+    """Styler = white cells (readable on any theme), green/red change columns, comma-formatted prices.
+    Returns None if pandas' Styler is unavailable (the plain table is used then)."""
+    try:
+        fm = {k: COLS[k][2] for k in keys if k in COLS and COLS[k][2]}
+        return U.style_table(view[keys], fm, [k for k in SIGN_COLS if k in keys])
+    except Exception:
+        return None
+
+
+def show_df(df, **kw):
+    """Any plain table (deals, history, ...): same readable white styling when possible."""
+    df = df.reset_index(drop=True)
+    try:
+        obj = U.style_table(df)
+    except Exception:
+        obj = df
+    return st.dataframe(obj, **kw)
 
 
 def _pick(key, syms):
@@ -345,16 +505,17 @@ def _pick(key, syms):
         st.session_state["_nonce"] = st.session_state.get("_nonce", 0) + 1
 
 
-def stock_table(d, name, cols, cfg, height=520):
-    view = d.copy()
-    if "Entry_Status" in view.columns:
-        view["Entry_Status"] = view.Entry_Status.map(ESTAT).fillna(view.Entry_Status)
-    cols = [c for c in cols if c in view.columns]
+def stock_table(d, name, kind="buy", max_height=640):
+    view = U.prepare_view(d).reset_index(drop=True)
+    keys = [c for c in (BUY_COLS if kind == "buy" else MOM_COLS) if c in view.columns]
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
     syms = tuple(view.Symbol)
-    st.dataframe(view[cols], hide_index=True, width="stretch", height=height, column_config=cfg,
+    sty = try_style(view, keys)
+    st.dataframe(sty if sty is not None else view[keys], hide_index=True, width="stretch",
+                 height=U.table_height(len(view), max_px=max_height),
+                 column_config=col_config(keys, sty is None),
                  on_select=lambda k=key, s=syms: _pick(k, s), selection_mode="single-row", key=key)
-    st.caption("Tap a row to open the stock.")
+    st.caption("Tap a row to open the stock. Click a column header to sort.")
 
 
 def _fmt(v, f, dash="-"):
@@ -362,6 +523,43 @@ def _fmt(v, f, dash="-"):
         return f.format(v) if pd.notna(v) else dash
     except Exception:
         return dash
+
+
+ESTAT = U.ESTAT
+
+PLAN_FAIL_TXT = {
+    "breakdown": "price has broken below its range", "wide_range": "30-day range is wider than 40%",
+    "risk_too_wide": f"stop would be more than {E.PLAN_MAX_RISK_PCT:.0f}% away",
+    "resistance_near": "resistance is too close to the first target",
+    "rr_low": f"reward:risk after costs is below {E.PLAN_MIN_RR_NET}",
+}
+
+
+def _position_calc(k, entry, sl, rr_net):
+    c1, c2, c3 = st.columns(3)
+    cap = c1.number_input("Capital (₹)", min_value=10000.0, value=float(st.session_state.get("pos_cap", 500000.0)),
+                          step=50000.0, key=f"{k}_pos_cap")
+    risk = c2.number_input("Risk per trade (%)", min_value=0.1, max_value=5.0,
+                           value=float(st.session_state.get("pos_risk", 1.0)), step=0.25, key=f"{k}_pos_risk")
+    mx = c3.number_input("Max position (% of capital)", min_value=5.0, max_value=100.0,
+                         value=float(st.session_state.get("pos_max", 20.0)), step=5.0, key=f"{k}_pos_max")
+    st.session_state["pos_cap"], st.session_state["pos_risk"], st.session_state["pos_max"] = cap, risk, mx
+    ps = U.position_size(cap, risk, entry, sl, mx)
+    if not ps["ok"]:
+        st.warning(ps["error"])
+        return
+    chips([("Quantity", f"{ps['qty']:,} shares", f"at entry ₹{entry:,.2f}", ""),
+           ("Position value", f"₹{ps['value']:,.0f}", f"{ps['position_pct']:.1f}% of capital", ""),
+           ("Loss if stop hits", f"₹{ps['risk_amt']:,.0f}", f"{ps['risk_pct_actual']:.2f}% of capital (stop ₹{sl:,.2f})", "r")])
+    if ps["capped"]:
+        st.caption(f"Capped by the {mx:.0f}% max position, so the real risk is below the {risk:.2f}% you asked for.")
+    if ps["error"]:
+        st.warning(ps["error"])
+    try:
+        if rr_net is not None and float(rr_net) < 1.5:
+            st.warning(f"Net reward:risk is only {float(rr_net):.2f} - thin for the risk taken.")
+    except (TypeError, ValueError):
+        pass
 
 
 def render_detail(sym, k):
@@ -377,9 +575,17 @@ def render_detail(sym, k):
 
     sig = str(G("Signal", "-"))
     scls = "g" if sig in ACC else "r" if sig == "Distribution" else "y"
-    st.markdown(f'<div class="dh"><span class="dsym">{esc(sym)}</span><span class="dsec">{esc(G("Sector", ""))}</span>'
+    _co = str(G("Company", ""))
+    st.markdown(f'<div class="dh"><span class="dsym">{esc(sym)}</span>'
+                f'<span class="dsec">{esc(_co) if _co and _co != sym else ""}</span>'
+                f'<span class="dsec">{esc(G("Sector", ""))}</span>'
                 f'<span class="pill {scls}">{esc(sig)}</span><span class="pill">{esc(G("Priority", ""))}</span></div>',
                 unsafe_allow_html=True)
+    lk1, lk2, _lk3 = st.columns([1, 1, 4])
+    with lk1:
+        st.link_button("TradingView chart", U.tradingview_url(sym), use_container_width=True)
+    with lk2:
+        st.link_button("Screener.in", U.screener_url(sym), use_container_width=True)
     if G("Is_New_Listing", False):
         st.warning(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
     if G("Has_Split_Adjust", False):
@@ -398,6 +604,10 @@ def render_detail(sym, k):
          "g" if G("Entry_Status") == "In zone" else "y"),
     ])
 
+    _tn = str(G("Tier_Note", ""))
+    if _tn:
+        st.caption(f"Why this tier: {_tn}")
+
     st.markdown('<div class="sec">Trade plan</div>', unsafe_allow_html=True)
     if bool(G("Plan_Valid", False)):
         e_ = float(r.Entry)
@@ -408,10 +618,13 @@ def render_detail(sym, k):
             ("Target 2", f"₹{r.T2:,.2f}", f"+{(r.T2 / e_ - 1) * 100:.1f}%", "g"),
             ("Target 3", f"₹{r.T3:,.2f}", f"+{(r.T3 / e_ - 1) * 100:.1f}%", "g"),
         ])
-        st.caption(f"Net reward:risk to T1 after costs: {_fmt(G('RR_Net'), '{:.2f}')}  ·  "
+        st.caption(f"{G('Plan_Status', '')}  Net reward:risk to T1 after costs: {_fmt(G('RR_Net'), '{:.2f}')}  ·  "
                    f"idea valid until {G('Valid_Until', '-')}  ·  time-stop after {int(G('Time_Stop_Days', 15))} sessions.")
+        with st.expander("Position size"):
+            _position_calc(k, float(r.Entry), float(r.SL), G("RR_Net"))
     else:
-        st.info(f"No valid trade plan: {G('Plan_Fail', 'plan rules not met')}")
+        _fails = [PLAN_FAIL_TXT.get(x, x) for x in str(G("Plan_Fail", "")).split(",") if x]
+        st.info("No valid trade plan: " + ("; ".join(_fails) if _fails else "plan rules not met"))
 
     st.markdown('<div class="sec">Why it is flagged</div>', unsafe_allow_html=True)
     why = [f"Delivered quantity over the last month is <b>{r.Deliv_Qty_X:.2f}x</b> the previous two-month average; "
@@ -484,7 +697,7 @@ def render_detail(sym, k):
             tbl["Date"] = pd.to_datetime(tbl["Date"]).dt.strftime("%a, %d %b %Y")
             tbl = tbl.iloc[::-1].head(n_).reset_index(drop=True)
             st.markdown(f"**Last {n_} sessions**")
-            st.dataframe(tbl[["Date", "Close", "Chg_%", "Deliv_Qty", "DoD_Qty_%", "Deliv_%", "DoD_Deliv_%"]],
+            show_df(tbl[["Date", "Close", "Chg_%", "Deliv_Qty", "DoD_Qty_%", "Deliv_%", "DoD_Deliv_%"]],
                          hide_index=True, width="stretch", height=420,
                          column_config={"Close": st.column_config.NumberColumn(format="₹%.2f"),
                                         "Chg_%": st.column_config.NumberColumn("Chg %", format="%+.2f%%"),
@@ -507,7 +720,7 @@ def render_detail(sym, k):
         rh = E.reentry_history(sym, limit=30, outcomes=outcomes)
         if not rh.empty:
             st.markdown("**Earlier signals on this stock**")
-            st.dataframe(rh, hide_index=True, width="stretch",
+            show_df(rh, hide_index=True, width="stretch",
                          column_config={"Price": st.column_config.NumberColumn(format="₹%.2f"),
                                         "Entry": st.column_config.NumberColumn(format="₹%.2f"),
                                         "SL": st.column_config.NumberColumn(format="₹%.2f"),
@@ -515,14 +728,14 @@ def render_detail(sym, k):
         dsub = deals[deals.Symbol == sym] if deals is not None and not deals.empty and not DEALS_STALE else pd.DataFrame()
         if not dsub.empty:
             st.markdown("**Bulk / block deals today**")
-            st.dataframe(A.deals_table(dsub, limit=50), hide_index=True, width="stretch",
+            show_df(A.deals_table(dsub, limit=50), hide_index=True, width="stretch",
                          column_config={"Value_Cr": st.column_config.NumberColumn("Value", format="₹%.2f Cr"),
                                         "Qty": st.column_config.NumberColumn(format="%d"),
                                         "Price": st.column_config.NumberColumn(format="₹%.2f")})
         isub = insider[insider.Symbol == sym] if insider is not None and not insider.empty else pd.DataFrame()
         if not isub.empty:
             st.markdown("**Insider / promoter trades (7 days)**")
-            st.dataframe(isub, hide_index=True, width="stretch",
+            show_df(isub, hide_index=True, width="stretch",
                          column_config={"Value_Cr": st.column_config.NumberColumn(format="₹%.2f Cr"),
                                         "Qty": st.column_config.NumberColumn(format="%d")})
 
@@ -532,26 +745,12 @@ def detail_dialog(sym):
     render_detail(sym, "dlg")
 
 
-# --------------------------------------------------------------------------- navigation
-def _search_cb():
-    v = st.session_state.get("search_box")
-    if v:
-        st.session_state["_pending"] = v
-        st.session_state["search_box"] = None
-
-
-st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search any stock (e.g. TCS)", key="search_box",
-             on_change=_search_cb, label_visibility="collapsed")
-nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market"], default="Screens",
-                           key="nav", label_visibility="collapsed") or "Screens"
-
-
 # --------------------------------------------------------------------------- Screens
 def _flag(df, col):
     return df[col].fillna(False).astype(bool) if col in df.columns else pd.Series(False, index=df.index)
 
 
-def page_screens():
+def page_screens(slot):
     good_sectors = set()
     try:
         sr = E.sector_rotation(pool)
@@ -564,7 +763,9 @@ def page_screens():
         return p.Bulk_Flag.astype(str).str.contains("Buy", na=False) if "Bulk_Flag" in p.columns \
             else pd.Series(False, index=p.index)
 
-    mq = bh10[(bh10.Price >= 100) & (bh10.Turnover_10D_Cr >= 10)] if not bh10.empty else bh10
+    mq = bh10[(bh10.Price >= MOM_MIN_PRICE) & (bh10.Turnover_10D_Cr >= MOM_MIN_TURNOVER_CR)] if not bh10.empty else bh10
+    if not bh10.empty and "Company" not in mq.columns:
+        mq = mq.assign(Company=mq.Symbol.map(lambda s_: COMPANY.get(s_, s_)))
     # category -> (key, title, description, filter, sort column, source)
     CATS = {
         "Buy ready": [
@@ -590,7 +791,8 @@ def page_screens():
              lambda p: p[(p.Delivery_Pct >= 40) & (p.Delivery_Trend > 0)], "Delivery_Pct", "mom"),
             ("climbers", "Steady Climbers", "Up 5%+ in 10 days with at least 6 up sessions.",
              lambda p: p[(p.Ret_10D >= 5) & (p.Positive_Days >= 6)], "Ret_10D", "mom"),
-            ("activity", "Top Activity Score", "Highest combined delivery, volume and trend score.",
+            ("activity", "Top Activity Score", "Activity 60+: a simple blend of delivery %, volume, 10D return and "
+             "consistency. A heuristic, not back-tested.",
              lambda p: p[p.Activity_Score >= 60], "Activity_Score", "mom"),
         ],
         "Avoid / wait": [
@@ -602,6 +804,7 @@ def page_screens():
     }
     SRC = {"scr": pool, "mom": mq}
     LOOKUP = {k: (t, d, fn, srt, src) for items in CATS.values() for (k, t, d, fn, srt, src) in items}
+    MOM_NOTE = f"Momentum screens cover stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+."
 
     if "screen" not in st.session_state:
         st.session_state.screen = None
@@ -617,38 +820,40 @@ def page_screens():
 
     screen = st.session_state.screen
     if screen is None or screen not in LOOKUP:
-        cat = st.pills("Category", list(CATS), default="Buy ready", key="cat", label_visibility="collapsed") or "Buy ready"
-        st.caption(f"{len(pool):,} liquid stocks scanned · data as of {asof:%d %b %Y}")
+        with slot:
+            cat = st.pills("Category", list(CATS), default="Buy ready", key="cat", label_visibility="collapsed") or "Buy ready"
+        st.caption(f"{len(pool):,} liquid stocks scanned · data as of {asof:%d %b %Y}"
+                   + (f" · {MOM_NOTE}" if cat == "Momentum (10D)" else ""))
         items = CATS[cat]
-        for i in range(0, len(items), 2):
-            cols = st.columns(2)
-            for col, (k, title, desc, fn, _srt, src) in zip(cols, items[i:i + 2]):
+        PER_ROW = 4
+        for i in range(0, len(items), PER_ROW):
+            cols = st.columns(PER_ROW)
+            for col, (k, title, desc, fn, _srt, src) in zip(cols, items[i:i + PER_ROW]):
+                n_ = _count(fn, src)
                 with col:
                     with st.container(key=f"card_{k}"):
                         st.markdown(f'<div class="ct">{esc(title)}</div><div class="cd">{esc(desc)}</div>'
-                                    f'<div class="cn">{_count(fn, src)} {"stock" if _count(fn, src) == 1 else "stocks"}</div>', unsafe_allow_html=True)
+                                    f'<div class="cn">{n_} {"stock" if n_ == 1 else "stocks"}</div>', unsafe_allow_html=True)
                         st.button("View stocks →", key=f"open_{k}", on_click=_open, args=(k,), use_container_width=True)
         return
 
     title, desc, fn, srt, src = LOOKUP[screen]
-    st.button("← All screens", key="back", on_click=_open, args=(None,))
+    with slot:
+        st.button("← All screens", key="back", on_click=_open, args=(None,))
     d = fn(SRC[src])
     if srt in d.columns:
         d = d.sort_values(srt, ascending=False)
-    st.markdown(f'<div class="sec">{esc(title)}</div><div class="hint">{esc(desc)} · {len(d)} stocks · {asof:%d %b %Y}</div>',
-                unsafe_allow_html=True)
+    st.markdown(f'<div class="sec">{esc(title)}</div><div class="hint">{esc(desc)} · {len(d)} stocks · {asof:%d %b %Y}'
+                f'{(" · " + esc(MOM_NOTE)) if src == "mom" else ""}</div>', unsafe_allow_html=True)
     if d.empty:
         st.info("No stock matches today. Strict screens are often empty - that is normal.")
         return
-    if src == "scr":
-        stock_table(d, "scr_" + screen, BUY_COLS, BUY_CFG)
-    else:
-        stock_table(d, "mom_" + screen, MOM_COLS, MOM_CFG)
+    stock_table(d, ("scr_" if src == "scr" else "mom_") + screen, "buy" if src == "scr" else "mom")
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 
 # --------------------------------------------------------------------------- Sectors
-def page_sectors():
+def page_sectors(slot):
     try:
         sec = E.sector_rotation(pool)
     except Exception as ex:
@@ -692,23 +897,32 @@ def page_sectors():
     sv = sec.sort_values("Flow_Chg", ascending=False).reset_index(drop=True)
     cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
            "Quadrant": st.column_config.TextColumn("Quadrant"),
-           "Flow_1M": st.column_config.NumberColumn("Net flow 1M", format="%+.1f%%"),
-           "Flow_Chg": st.column_config.NumberColumn("Change", format="%+.1f pts"),
+           "Flow_1M": st.column_config.NumberColumn("Net flow 1M"),
+           "Flow_Chg": st.column_config.NumberColumn("Change"),
            "Acc_Pct": st.column_config.ProgressColumn("Accumulating", min_value=0, max_value=100, format="%d%%"),
            "Stocks": st.column_config.NumberColumn("Stocks", format="%d"),
-           "Ret_1M": st.column_config.NumberColumn("1M return", format="%+.1f%%")}
-    ev = st.dataframe(sv[show], hide_index=True, width="stretch", height=min(520, 40 + 35 * len(sv)),
+           "Ret_1M": st.column_config.NumberColumn("1M return")}
+    sty = None
+    try:
+        fm = {"Flow_1M": "{:+.1f}%", "Flow_Chg": "{:+.1f} pts", "Ret_1M": "{:+.1f}%"}
+        sty = U.style_table(sv[show], fm, ["Flow_1M", "Flow_Chg", "Ret_1M"], signal_col="_", zone_col="_")
+    except Exception:
+        cfg["Flow_1M"] = st.column_config.NumberColumn("Net flow 1M", format="%+.1f%%")
+        cfg["Flow_Chg"] = st.column_config.NumberColumn("Change", format="%+.1f pts")
+        cfg["Ret_1M"] = st.column_config.NumberColumn("1M return", format="%+.1f%%")
+    ev = st.dataframe(sty if sty is not None else sv[show], hide_index=True, width="stretch",
+                      height=U.table_height(len(sv), max_px=520),
                       on_select="rerun", selection_mode="single-row", key="sec_tbl", column_config=cfg)
     st.caption("Tap a sector to list its stocks.")
     if ev.selection.rows:
         chosen = sv.iloc[ev.selection.rows[0]].Sector
         sd = pool[pool.Sector == chosen].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
         st.markdown(f'<div class="sec">{esc(chosen)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
-        stock_table(sd, "sec", BUY_COLS, BUY_CFG, height=420)
+        stock_table(sd, "sec", "buy", max_height=420)
 
 
 # --------------------------------------------------------------------------- Stock
-def page_stock():
+def page_stock(slot):
     default = 0
     try:
         top = pool[pool.Signal.isin(ACC)].sort_values("Score", ascending=False).Symbol
@@ -716,14 +930,17 @@ def page_stock():
             default = ALL_SYMS.index(top.iloc[0])
     except Exception:
         pass
-    sym = st.selectbox("Stock", ALL_SYMS, index=default, label_visibility="collapsed", key="stock_pick")
+    with slot:
+        sym = st.selectbox("Stock", ALL_SYMS, index=default, label_visibility="collapsed", key="stock_pick",
+                           format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
     render_detail(sym, "tab")
 
 
 # --------------------------------------------------------------------------- Market
-def page_market():
-    view = st.segmented_control("Market view", ["Breadth", "Deals", "Track record"], default="Breadth",
-                                key="mkt", label_visibility="collapsed") or "Breadth"
+def page_market(slot):
+    with slot:
+        view = st.segmented_control("Market view", ["Breadth", "Deals", "Track record"], default="Breadth",
+                                    key="mkt", label_visibility="collapsed") or "Breadth"
     if view == "Breadth":
         if not breadth:
             st.error("Breadth could not be computed. Refresh and try again.")
@@ -735,9 +952,9 @@ def page_market():
              f"{breadth.get('above_20dma', 0)} of {breadth.get('total_20', 0)}", "g" if breadth.get("breadth_pct_20", 0) > 50 else "r"),
             ("Above 50 DMA", f"{breadth.get('breadth_pct_50', 0):.0f}%",
              f"{breadth.get('above_50dma', 0)} of {breadth.get('total_50', 0)}", "g" if breadth.get("breadth_pct_50", 0) > 50 else "r"),
-            ("Above 200 DMA", "N/A" if p200 is None else f"{p200:.0f}%",
-             "needs 200 sessions" if p200 is None else f"{breadth.get('above_200dma', 0)} of {breadth.get('total_200', 0)}",
-             "" if p200 is None else "g" if p200 > 50 else "r"),
+            ("Above 200 DMA", "N/A" if p200 is None or pd.isna(p200) else f"{p200:.0f}%",
+             "needs 200 sessions" if p200 is None or pd.isna(p200) else f"{breadth.get('above_200dma', 0)} of {breadth.get('total_200', 0)}",
+             "" if p200 is None or pd.isna(p200) else "g" if p200 > 50 else "r"),
             ("Advances / declines", f"{breadth.get('advances', 0)} / {breadth.get('declines', 0)}", "today", ""),
         ])
         pct50 = breadth.get("breadth_pct_50", 0) or 0
@@ -770,46 +987,85 @@ def page_market():
                     "Qty": st.column_config.NumberColumn(format="%d"),
                     "Price": st.column_config.NumberColumn(format="₹%.2f")}
             st.markdown('<div class="sec">Largest buys</div>', unsafe_allow_html=True)
-            st.dataframe(A.deals_table(deals[is_buy], limit=15), hide_index=True, width="stretch", column_config=dcfg)
+            show_df(A.deals_table(deals[is_buy], limit=15), hide_index=True, width="stretch", column_config=dcfg)
             st.markdown('<div class="sec">Largest sells</div>', unsafe_allow_html=True)
-            st.dataframe(A.deals_table(deals[~is_buy], limit=15), hide_index=True, width="stretch", column_config=dcfg)
+            show_df(A.deals_table(deals[~is_buy], limit=15), hide_index=True, width="stretch", column_config=dcfg)
         if insider is not None and not insider.empty:
             with st.expander("Insider / promoter trades (7 days)"):
-                st.dataframe(insider.head(100), hide_index=True, width="stretch",
-                             column_config={"Value_Cr": st.column_config.NumberColumn(format="₹%.2f Cr"),
-                                            "Qty": st.column_config.NumberColumn(format="%d")})
+                show_df(insider.head(100), hide_index=True, width="stretch",
+                        column_config={"Value_Cr": st.column_config.NumberColumn(format="₹%.2f Cr"),
+                                       "Qty": st.column_config.NumberColumn(format="%d")})
 
     else:
-        d_s = str(pd.Timestamp(asof).date())
-        od = get_outcome_table(d_s, True, hist)
-        note = f"Signals from the current engine ({E.SCORE_VERSION})."
-        if od is None or od.empty:
-            od = get_outcome_table(d_s, False, hist)
-            note = ("No signals from the current engine version are logged yet, so this shows older-version signals. "
-                    "They were generated under different rules and are not comparable with today's screens.")
-        if od is None or od.empty:
-            st.info("No logged signals to replay yet.")
+        _track_record()
+
+
+MIN_LOG_DAYS = 15       # sessions of current-engine signals needed before the replay means anything
+
+
+def _track_record():
+    d_s = str(pd.Timestamp(asof).date())
+    lg = E.load_signal_log()
+    cur_days = 0
+    try:
+        if not lg.empty and "ver" in lg.columns:
+            cur_days = int(lg[lg["ver"].astype(str) == E.SCORE_VERSION]["run_date"].nunique())
+    except Exception:
+        cur_days = 0
+    if cur_days < MIN_LOG_DAYS:
+        st.warning(f"Track record is still building: {cur_days} of {MIN_LOG_DAYS} sessions logged with the current "
+                   f"engine ({E.SCORE_VERSION}). Treat the numbers below as a preview, not evidence.")
+    od = get_outcome_table(d_s, True, hist, nifty_df)
+    note = f"Signals from the current engine ({E.SCORE_VERSION})."
+    if od is None or od.empty:
+        st.info("No signals from the current engine have a replay yet.")
+        if not st.checkbox("Also show older-engine signals (different rules, not comparable)", value=False, key="old_ver"):
             return
-        sm = E.outcome_summary(od)
-        st.markdown(f'<div class="hint">{esc(note)}</div>', unsafe_allow_html=True)
-        if not sm.get("sample_ok"):
-            st.warning(f"Only {sm['closed']} closed trades so far - win rate and expectancy are not reliable below 30.")
-        chips([
-            ("Win rate (closed)", f"{sm.get('win_rate_closed', 0):.1f}%", f"{sm['t1']} T1 · {sm['sl']} SL · {sm['time']} time-exit", ""),
-            ("Expectancy per trade", f"{sm.get('expectancy_pct', 0):+.2f}%", f"{sm.get('expectancy_r', float('nan')):+.2f}R after costs", ""),
-            ("Average win / loss", f"{sm.get('avg_win', 0):+.1f}% / -{sm.get('avg_loss', 0):.1f}%",
-             f"profit factor {sm.get('profit_factor', float('nan')):.2f}", ""),
-            ("Open positions", f"{sm['open']}", f"mark-to-market {sm.get('open_mtm_avg', 0):+.2f}%", ""),
-            ("Alpha vs Nifty", f"{sm.get('avg_alpha', float('nan')):+.2f}%", "per closed trade", ""),
-        ])
-        st.caption(f"{sm['signals']} signal ideas on {sm['symbols']} stocks · entry triggered {sm['triggered']} · "
-                   f"no entry {sm['no_entry']} (fill rate {sm['fill_rate']}%) · waiting {sm['pending']}. "
-                   "Replay needs the entry to trigger, fills gaps at the open, checks the stop first, and deducts costs. "
-                   "Past results are not a guarantee.")
+        od = get_outcome_table(d_s, False, hist, nifty_df)
+        note = "Older-engine signals: generated under different rules, so they say little about today's screens."
+    if od is None or od.empty:
+        st.info("No logged signals to replay yet.")
+        return
+    sm = E.outcome_summary(od)
+    st.markdown(f'<div class="hint">{esc(note)}</div>', unsafe_allow_html=True)
+    if not sm.get("sample_ok"):
+        st.warning(f"Only {sm['closed']} closed trades so far - win rate and expectancy are not reliable below 30.")
+    chips([
+        ("Win rate (closed)", f"{sm.get('win_rate_closed', 0):.1f}%", f"{sm['t1']} T1 · {sm['sl']} SL · {sm['time']} time-exit", ""),
+        ("Expectancy per trade", f"{sm.get('expectancy_pct', 0):+.2f}%", f"{sm.get('expectancy_r', float('nan')):+.2f}R after costs", ""),
+        ("Average win / loss", f"{sm.get('avg_win', 0):+.1f}% / -{sm.get('avg_loss', 0):.1f}%",
+         f"profit factor {sm.get('profit_factor', float('nan')):.2f}", ""),
+        ("Open positions", f"{sm['open']}", f"mark-to-market {sm.get('open_mtm_avg', 0):+.2f}%", ""),
+        ("Alpha vs Nifty", f"{sm.get('avg_alpha', float('nan')):+.2f}%", "per closed trade", ""),
+    ])
+    st.caption(f"{sm['signals']} signal ideas on {sm['symbols']} stocks · entry triggered {sm['triggered']} · "
+               f"no entry {sm['no_entry']} (fill rate {sm['fill_rate']}%) · waiting {sm['pending']}. "
+               "Replay needs the entry to trigger, fills gaps at the open, checks the stop first, and deducts costs. "
+               "Past results are not a guarantee.")
 
 
-{"Screens": page_screens, "Sectors": page_sectors, "Stock": page_stock,
- "Market": page_market}[nav]()
+# --------------------------------------------------------------------------- run
+if nav == "Screens":
+    page_screens(bar_extra)
+elif nav == "Sectors":
+    page_sectors(bar_extra)
+elif nav == "Stock":
+    page_stock(bar_extra)
+else:
+    page_market(bar_extra)
+
+with st.expander("Method and limits"):
+    st.markdown(f"""
+- **Signal**: Accumulation needs score {E.ACC_MIN_SCORE}+ (Strong {E.STRONG_MIN_SCORE}+), net buy flow 12%+, delivery 1.25x+ and every
+  quality gate. At most {E.MAX_SIGNALS_MIN}-{E.MAX_SIGNALS_MAX} signals a day; in a bearish market the bar rises by {E.BEAR_EXTRA} and Strong is off.
+- **Trade plan**: stop = the wider of the structure break and 2 ATR (never tighter than {E.PLAN_MIN_RISK_PCT}%), no plan if risk is above
+  {E.PLAN_MAX_RISK_PCT:.0f}%. Targets 1.5R / 2.5R / 4R. Net R:R includes {E.PLAN_COST_PCT}% costs and {E.PLAN_SL_SLIP_PCT}% stop slippage and must be {E.PLAN_MIN_RR_NET}+.
+- **Momentum (10D)** screens only list stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+.
+  The Activity Score is a simple blend of delivery %, volume, 10D return and consistency.
+- **Not validated**: these thresholds and the Activity Score were chosen by judgement and have **not been back-tested**.
+  The Track record page is the first real test; it needs {MIN_LOG_DAYS}+ sessions of current-engine signals and 30+ closed trades to mean anything.
+- **Valid until** skips weekends and the NSE holidays in `nse_holidays.py` / `data/holidays.csv`.
+""")
 
 st.caption("Source: NSE bhavcopy, bulk/block deals, FII/DII, Yahoo Nifty (end of day). Analysis tool only, not investment advice.")
 

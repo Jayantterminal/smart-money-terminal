@@ -1,5 +1,8 @@
 """
 daily_job.py - headless daily run (GitHub Actions / cron / manual)
+
+v18: the job now also writes a ready-made snapshot (data/snapshot/*, see snapshot.py). The app reads that
+     instead of downloading and recomputing 65 days of NSE data on every cold start.
 v11 fixes:
   - re-entry stats computed BEFORE logging today's signals (and engine ignores same-day rows anyway)
   - Nifty snapshot cut at bhavcopy as-of date
@@ -20,6 +23,8 @@ import pandas as pd
 import alt_data as A
 import engine as E
 import market as M
+import nse_holidays as H
+import snapshot as S
 
 DATA = E.DATA_DIR
 MIN_TURNOVER_CR = 5.0  # illiquid stocks filter
@@ -74,8 +79,8 @@ def _run() -> int:
 
     hist, info = fetch_with_wait(args.max_wait_min)
     if hist.empty:
-        print("NSE data nahi mila:", info)
-        notify_failure(f"NSE data nahi mila: {info}")
+        print("No NSE data found:", info)
+        notify_failure(f"No NSE data found: {info}")
         return 1
     asof = pd.Timestamp(hist.Date.max())
     asof_s = f"{asof:%Y-%m-%d}"
@@ -102,10 +107,11 @@ def _run() -> int:
     if not nifty_snap:
         print("Warning: Nifty data unavailable, using fallback")
 
-    scr = E.compute_screener(hist, (), MIN_TURNOVER_CR, E.fetch_sector_map())
+    sector_map = E.fetch_sector_map()
+    scr = E.compute_screener(hist, (), MIN_TURNOVER_CR, sector_map)
     if scr.empty:
         print("Screener empty")
-        notify_failure("Screener empty - data check karo")
+        notify_failure("Screener is empty - check the data source")
         return 1
     print(f"Screener: {len(scr)} stocks after min turnover ₹{MIN_TURNOVER_CR} Cr filter")
     sstats = dict(scr.attrs.get("stats", {}))
@@ -132,6 +138,7 @@ def _run() -> int:
     n_logged = E.log_signals(scr, asof)            # then: log today's accumulation signals
 
     breadth = E.market_breadth(hist, scr, nifty_df, ls)
+    scr = E.add_company(scr)
 
     n_acc = int(scr.Signal.isin(E.ACC_SIGNALS).sum())
     n_fresh = int(scr.Fresh.isin(E.FRESH_SET).sum())
@@ -151,7 +158,40 @@ def _run() -> int:
         "last_day_delivery_cov": sstats.get("last_day_delivery_cov"),
         "new_signals": int(scr["New_Signal"].sum()) if "New_Signal" in scr.columns else None,
         "telegram": "skipped",
+        "holiday_warning": H.coverage_warning(asof),
+        "snapshot": "not written",
     }
+
+    # ---- snapshot for the app (everything the app shows, computed once, here) ----
+    try:
+        stats_now = dict(scr.attrs.get("stats", {}))
+        bh10 = E.compute_10d_bhavcopy(hist, sector_map)
+        try:
+            fiidii = A.fetch_fiidii()
+        except Exception:
+            fiidii = None
+        try:
+            insider = A.fetch_insider_trades(days_back=7)
+        except Exception:
+            insider = pd.DataFrame()
+        keep = set(scr.Symbol)
+        lg = E.load_signal_log()
+        if not lg.empty and "symbol" in lg.columns:
+            keep |= set(lg.symbol.astype(str))
+        hist_out = hist[hist.Symbol.isin(keep)].copy()
+        hist_out["Date"] = pd.to_datetime(hist_out["Date"]).dt.strftime("%Y-%m-%d")
+        nifty_out = nifty_df.copy() if nifty_df is not None else pd.DataFrame(columns=["Date", "Close"])
+        if not nifty_out.empty:
+            nifty_out["Date"] = pd.to_datetime(nifty_out["Date"]).dt.strftime("%Y-%m-%d")
+        meta = {"asof": asof_s, "run_at_ist": status["run_at_ist"], "info": info, "stats": stats_now,
+                "breadth": breadth, "nifty_snap": nifty_snap, "fiidii": fiidii,
+                "score_version": E.SCORE_VERSION, "min_turnover_cr": MIN_TURNOVER_CR,
+                "holiday_warning": status["holiday_warning"]}
+        S.save_snapshot(DATA, scr, hist_out, bh10, deals, insider, nifty_out, meta)
+        status["snapshot"] = "written"
+    except Exception as ex:
+        status["snapshot"] = "failed: " + A.redact(repr(ex), "")
+        print("Snapshot failed:", status["snapshot"])
 
     token, chat = A.telegram_creds_from_env()
     last_alert_fp = os.path.join(DATA, "last_alert.txt")

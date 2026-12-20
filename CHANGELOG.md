@@ -1,3 +1,31 @@
+## v18 - speed, trust, readability
+**Data**
+- The app reads a snapshot written by `daily_job.py` (`data/snapshot/*`, see `snapshot.py`) instead of downloading and
+  recomputing 65 days of NSE data on every cold start. Half-written or mismatched snapshots are rejected; the old live
+  path remains as a fallback. The job also still works if writing the snapshot fails.
+- Track record: current-engine signals are shown separately; a banner counts the sessions logged (15 needed). Older
+  engine signals only on request.
+- "Valid until" skips NSE holidays (`nse_holidays.py`, optional `data/holidays.csv`); warns when a year is incomplete.
+- Sector and company names come from Nifty 500 + Total Market + Microcap/Smallcap 250 lists and are cached in
+  `data/universe.csv`, so a blocked server no longer turns every sector into "Unknown".
+- Telegram: if Telegram rejects the HTML, that chunk is resent as plain text. (HTML mode itself stays; text is escaped.)
+**UI**
+- Tables: company name, signal age, risk %, R:R, fresh, re-entry, "why this tier" (e.g. "Not Strong: 2/4 buy weeks"),
+  comma-formatted prices, green/red change and signal colours, row-fit height, explicit white cells (readable in any theme).
+- `config.toml` sets the light palette for both the light and dark themes. A warning shows if the dark theme is still active.
+- Search, navigation, category pills and "All screens" share one compact bar. Four cards per row.
+- Stock detail: TradingView and Screener.in links, trade-plan status line, position-size calculator (restored),
+  plain-English reasons when no plan exists.
+- 10D screens state their filters (price >= 100, turnover >= 10 Cr); a "Method and limits" box lists every threshold
+  and says plainly that they are not back-tested.
+**Maintenance**
+- Streamlit pinned to 1.68.0 (+ jinja2). Tests added (`tests/`, 55 cases). README rewritten.
+- Remaining Hinglish text in engine plan messages and Telegram changed to English.
+- Password: optional PBKDF2 hash (`APP_PASSWORD_HASH`), constant-time compare, escalating lockout.
+**Not changed / limits**
+- The row-selection checkbox column cannot be hidden in Streamlit's native table; removing it would also remove tap-to-open.
+- Telegram timing depends on the GitHub cron; see README "Scheduling".
+
 ## v17 - theme fix
 - Works on latest Streamlit widgets (search, tabs, pills), header no longer covers the title. Light theme needs .streamlit/config.toml.
 
