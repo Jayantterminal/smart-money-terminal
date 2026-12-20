@@ -1,5 +1,5 @@
 """
-app.py - Smart Money Terminal (v20)
+app.py - Smart Money Terminal (v21)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
@@ -8,6 +8,7 @@ Design rules
   * read-only app: only daily_job.py writes the signal log
   * v18: the app READS the daily job's snapshot (data/snapshot/*) instead of downloading NSE data itself;
          it falls back to a live NSE download only if no usable snapshot exists
+  * v21: data integrity validation and snapshot checksums.
   * v20: readable callouts (own HTML boxes instead of Streamlit's alert widgets), larger / darker chart text,
          direct Tickertape link, 1M return + market cap in the momentum tables, sector rotation from an uploaded
          NSE fortnightly Excel (fortnightly.py)

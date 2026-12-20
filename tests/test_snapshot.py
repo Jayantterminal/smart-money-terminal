@@ -74,3 +74,12 @@ def test_snapshot_is_small(hist, tmp_data, tmp_path):
     _save(tmp_path, hist, _scr(hist))
     total = sum(os.path.getsize(os.path.join(S.snapshot_dir(str(tmp_path)), f)) for f in os.listdir(S.snapshot_dir(str(tmp_path))))
     assert total < 3_000_000
+
+
+def test_snapshot_checksum_rejects_modified_file(hist, tmp_data, tmp_path):
+    scr = _scr(hist)
+    _save(tmp_path, hist, scr)
+    p = os.path.join(S.snapshot_dir(str(tmp_path)), "nifty.csv.gz")
+    with open(p, "ab") as f:
+        f.write(b"tamper")
+    assert S.load_snapshot(str(tmp_path)) is None

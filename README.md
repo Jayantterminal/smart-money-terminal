@@ -1,4 +1,4 @@
-# smart-money-terminal (v19)
+# smart-money-terminal (v21 — data-integrity hardening)
 
 End-of-day NSE accumulation screener: delivery-based signals, trade plans, sector rotation, signal replay.
 Analysis tool only, not investment advice.
@@ -49,8 +49,14 @@ year looks incomplete.
 holidays, snapshot save/load, the full daily job, helpers (formatting, position size, password, lockout), and run
 `app.py` page by page against a fake Streamlit (this catches Python errors, not visual problems).
 
+## Data-integrity safeguards (v21)
+- Bhavcopy rows are rejected when the session date does not match the requested NSE date, core OHLC/quantity fields are missing, OHLC bounds are invalid, delivery quantity exceeds traded quantity, or reported delivery percentage materially disagrees with the quantity-derived percentage.
+- Duplicate symbol/session rows deterministically prefer EQ over BE.
+- Snapshot CSVs are SHA-256 checked against `meta.json`; missing or changed files invalidate the entire snapshot.
+- Signal version is v13 so prior-version signal history is not silently mixed with the hardened logic.
+
 ## Known limits
-- Score thresholds (65 / 80), the 12% stop limit, 1.5 / 2.5 / 4R targets and the 10D Activity Score are **not back-tested**.
+- Score thresholds (65 / 80), the 12% stop limit, 1.5 / 2.5 / 4R targets and the 10D Activity Score are **not back-tested**. NSE delivery data cannot identify the buyer as FII/DII or prove institutional accumulation.
 - `data/signals_log.csv` may still hold old v11 rows. The Track record page treats the current engine's signals
   separately and says so until 15+ sessions exist.
 - Only `daily_job.py` writes the signal log; the app is read-only.

@@ -164,3 +164,12 @@
 
 ## Part 1 - security / ops
 - Bot token redaction, no --force in workflow, concurrency group, commit only on success, .gitignore, pinned bounds, APP_PASSWORD gate, masked chat id
+
+
+## v21 — data-integrity hardening
+- Reject mismatched bhavcopy dates and invalid/missing core trading fields.
+- Validate OHLC bounds, quantity relationships, delivery percentage range and quantity-derived delivery percentage.
+- Resolve same-session symbol duplicates with EQ priority.
+- Add SHA-256 snapshot integrity checks; tampered/mixed snapshots are rejected.
+- Bump signal version to v13 to isolate new signal history.
+- Fix deprecated pandas downcasting path in company-name fallback.

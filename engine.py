@@ -1,5 +1,5 @@
 """
-engine.py - Smart Money Terminal data engine (v12 signal logic)
+engine.py - Smart Money Terminal data engine (v13 signal logic)
 Fixes over v10:
   - Split/bonus adjustment direction was INVERTED (prices x2 instead of /2) -> fixed
   - Split detection no longer depends on delivery-qty (more robust)
@@ -222,17 +222,34 @@ def fetch_history(days=65):
         df = df[df["SERIES"].astype(str).str.strip().isin(["EQ", "BE"])].copy()
         df["Symbol"] = df["SYMBOL"].astype(str).str.strip()
         df["SERIES"] = df["SERIES"].astype(str).str.strip()
-        df["Date"] = pd.to_datetime(df[date_col].astype(str).str.strip(), errors="coerce")
+        df["Date"] = pd.to_datetime(df[date_col].astype(str).str.strip(), errors="coerce", dayfirst=True)
+        # A valid response for the requested URL must actually describe that session.
+        requested_day = pd.Timestamp(d).normalize()
+        date_mismatch = df["Date"].notna() & df["Date"].dt.normalize().ne(requested_day)
+        if date_mismatch.any():
+            errs += 1
+            continue
         for c in ["PREV_CLOSE", "OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE",
                   "TTL_TRD_QNTY", "DELIV_QTY", "DELIV_PER"] + opt_cols:
             df[c] = pd.to_numeric(df[c], errors="coerce")
         before = len(df)
-        df = df.dropna(subset=["Date", "CLOSE_PRICE", "Symbol"])
+        # Required trading fields cannot be silently retained as NaN: that can contaminate
+        # rolling baselines and produce apparently valid but unsupported scores.
+        df = df.dropna(subset=["Date", "OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE",
+                               "TTL_TRD_QNTY", "DELIV_QTY", "Symbol"])
         dropped += max(0, before - len(df))
-        bad = ((df.HIGH_PRICE < df.LOW_PRICE) | (df.CLOSE_PRICE <= 0)
+        bad = ((df.OPEN_PRICE <= 0) | (df.HIGH_PRICE <= 0) | (df.LOW_PRICE <= 0)
+               | (df.HIGH_PRICE < df.LOW_PRICE) | (df.CLOSE_PRICE <= 0)
+               | (df.OPEN_PRICE > df.HIGH_PRICE * 1.005) | (df.OPEN_PRICE < df.LOW_PRICE * 0.995)
                | (df.CLOSE_PRICE > df.HIGH_PRICE * 1.005) | (df.CLOSE_PRICE < df.LOW_PRICE * 0.995)
                | (df.TTL_TRD_QNTY < 0) | (df.DELIV_QTY < 0)
-               | (df.DELIV_QTY > df.TTL_TRD_QNTY * 1.001) | (df.DELIV_PER > 100.5))
+               | (df.DELIV_QTY > df.TTL_TRD_QNTY * 1.001)
+               | (df.DELIV_PER < 0) | (df.DELIV_PER > 100.5)
+               | ((df.TTL_TRD_QNTY == 0) & (df.DELIV_QTY > 0)))
+        # NSE delivery percentage is rounded; allow 1.1 percentage points for rounding/source quirks.
+        has_delivery = df.TTL_TRD_QNTY.gt(0) & df.DELIV_PER.notna()
+        calc_dp = (df.DELIV_QTY / df.TTL_TRD_QNTY.replace(0, np.nan)) * 100
+        bad |= has_delivery & ((df.DELIV_PER - calc_dp).abs() > 1.1)
         invalid += int(bad.sum())
         df = df[~bad]
         if df.empty:
@@ -248,7 +265,12 @@ def fetch_history(days=65):
                                 "delivery_cov": 0.0, "dropped": dropped, "invalid": invalid}
 
     hist = pd.concat(frames, ignore_index=True)
-    hist = (hist.drop_duplicates(subset=["Date", "Symbol"])
+    # Prefer EQ over BE when the same symbol/session appears in both series; never let
+    # input ordering decide which row becomes the canonical history record.
+    hist["_series_rank"] = hist["SERIES"].map({"EQ": 0, "BE": 1}).fillna(9)
+    hist = (hist.sort_values(["Date", "Symbol", "_series_rank"])
+                .drop_duplicates(subset=["Date", "Symbol"], keep="first")
+                .drop(columns=["_series_rank"])
                 .sort_values(["Date", "Symbol"]).reset_index(drop=True))
     hist = hist[~hist.Symbol.str.contains(_FUND_RE, case=False, regex=True, na=False)]
     mask = hist.DELIV_PER.isna() & hist.TTL_TRD_QNTY.gt(0)
@@ -373,7 +395,9 @@ def add_company(scr, company_map=None):
     attrs = dict(getattr(scr, "attrs", {}))
     cm = fetch_company_map() if company_map is None else company_map
     out = scr.copy()
-    out["Company"] = out.Symbol.map(lambda s_: cm.get(str(s_).upper(), "")).replace("", np.nan).fillna(out.Symbol)
+    company_names = out.Symbol.map(lambda s_: cm.get(str(s_).upper(), ""))
+    company_names = company_names.mask(company_names.eq(""), pd.NA)
+    out["Company"] = company_names.fillna(out.Symbol)
     out.attrs = attrs
     return out
 
@@ -420,10 +444,10 @@ def _adjust_splits(g):
     return g, True
 
 
-# ============ SIGNAL CONFIG (v12) ============ #
+# ============ SIGNAL CONFIG (v13) ============ #
 # Every threshold that decides "is this a signal" lives here, in one place.
 # NOTE: these are reasoned defaults, NOT backtest-calibrated (no price history for that is bundled).
-SCORE_VERSION = "v12"
+SCORE_VERSION = "v13"
 ACC_MIN_SCORE = 65            # Accumulation needs >= this (old: 50, with ~30 free points)
 STRONG_MIN_SCORE = 80
 BEAR_EXTRA = 10               # in a bearish market the bar goes up by this much, Strong is switched off

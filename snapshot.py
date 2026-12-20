@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import hashlib
 from datetime import datetime
 
 import numpy as np
@@ -60,12 +61,16 @@ def save_snapshot(data_dir: str, scr, hist, bh10, deals, insider, nifty, meta: d
     os.makedirs(d, exist_ok=True)
     frames = {"scr": scr, "hist": hist, "bh10": bh10, "deals": deals, "insider": insider, "nifty": nifty}
     rows = {}
+    checksums = {}
     for key, df in frames.items():
         df = pd.DataFrame() if df is None else df
         _write_csv(df, os.path.join(d, FILES[key]))
         rows[key] = int(len(df))
+        with open(os.path.join(d, FILES[key]), "rb") as f:
+            checksums[key] = hashlib.sha256(f.read()).hexdigest()
     m = dict(meta)
-    m.update({"schema": SCHEMA, "rows": rows, "written_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+    m.update({"schema": SCHEMA, "rows": rows, "sha256": checksums,
+              "written_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
     tmp = os.path.join(d, "meta.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(m, f, indent=1, default=_json_default)
@@ -102,9 +107,15 @@ def load_snapshot(data_dir: str):
             return None
         out = {"meta": meta}
         for key, fn in FILES.items():
-            df = _read(os.path.join(d, fn))
+            file_path = os.path.join(d, fn)
+            with open(file_path, "rb") as f:
+                actual_hash = hashlib.sha256(f.read()).hexdigest()
+            expected_hash = meta.get("sha256", {}).get(key)
+            if not expected_hash or actual_hash != expected_hash:
+                return None                      # missing checksum / modified or mixed snapshot
+            df = _read(file_path)
             if len(df) != int(meta.get("rows", {}).get(key, -1)):
-                return None                      # file and meta disagree -> half-written or mixed upload
+                return None
             out[key] = df
         scr = out["scr"]
         if scr.empty or "Symbol" not in scr.columns:
