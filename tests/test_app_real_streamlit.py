@@ -88,6 +88,7 @@ def test_nsdl_upload_then_save_works_in_real_streamlit(snap_env, monkeypatch):
     at = _run(monkeypatch, nav="Sectors")
     assert not at.exception, [e.value for e in at.exception]
     assert "Recognised the NSDL" in _texts(at)
+    at.button(key="fn_save").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert FN.fortnights(FN.load_history(snap_env)) == ["2026-10-15", "2026-10-31"]
     assert "from your uploaded file" in _texts(at)                 # the page switched to the Excel view by itself
@@ -118,6 +119,7 @@ def test_multi_file_upload_saves_all_fortnights(snap_env, monkeypatch):
     at = _run(monkeypatch, nav="Sectors")
     assert not at.exception, [e.value for e in at.exception]
     assert "2 of 2 files read" in _texts(at)
+    at.button(key="fn_save").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert len(FN.fortnights(FN.load_history(snap_env))) >= 4
 
