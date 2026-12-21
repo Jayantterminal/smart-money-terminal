@@ -59,10 +59,12 @@ def valid_until(last_date, sessions: int, holidays: set | None = None) -> str:
 def coverage_warning(on=None, holidays: set | None = None) -> str:
     """Empty string if the calendar knows at least one holiday for that year, else a short warning."""
     hol = load_holidays() if holidays is None else {pd.Timestamp(h).normalize() for h in holidays}
-    year = pd.Timestamp(on or date.today()).year
-    # a year with a single entry (2027: Republic Day only) is treated as incomplete
-    n = sum(1 for h in hol if h.year == year)
-    if n >= 8:
-        return ""
-    return (f"NSE holiday list for {year} is incomplete ({n} dates). Valid-until dates may be off by a day; "
-            f"add the dates to data/holidays.csv.")
+    d0 = pd.Timestamp(on or date.today())
+    # valid-until dates look ~30 days ahead, so late December already needs next year's list
+    for year in sorted({d0.year, (d0 + pd.Timedelta(days=30)).year}):
+        # a year with a single entry (2027: Republic Day only) is treated as incomplete
+        n = sum(1 for h in hol if h.year == year)
+        if n < 8:
+            return (f"NSE holiday list for {year} is incomplete ({n} dates). Valid-until dates may be off by a day; "
+                    f"add the dates to data/holidays.csv.")
+    return ""

@@ -134,6 +134,9 @@ def _run() -> int:
         print("Enrich failed:", ex)
     stale_deals = bool(scr.attrs.get("stats", {}).get("deals_stale", False))
 
+    filled = E.backfill_signal_log(hist, sector_map, MIN_TURNOVER_CR)     # sessions an earlier run missed
+    if filled:
+        print("Backfilled the signal log for:", ", ".join(filled))
     outcomes = E.signal_outcomes(hist)
     scr = E.reentry_stats(scr, asof, outcomes)     # first: uses PREVIOUS days' log only
     n_logged = E.log_signals(scr, asof)            # then: log today's accumulation signals
@@ -160,6 +163,8 @@ def _run() -> int:
         "new_signals": int(scr["New_Signal"].sum()) if "New_Signal" in scr.columns else None,
         "telegram": "skipped",
         "holiday_warning": H.coverage_warning(asof),
+        "log_backfilled": filled,
+        "log_gaps_left": E.log_gaps(hist.Date.unique()),
         "snapshot": "not written",
     }
 

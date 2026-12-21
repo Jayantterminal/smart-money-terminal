@@ -65,3 +65,21 @@ category, default Equity, and press **Save to history**); any other simple table
 column / fortnight date first. Do this every fortnight; the rotation (and the "Leading Sectors" screen) is
 rebuilt from all saved fortnights. The history lives in `data/fortnightly_flows.csv`: download it from the same box now and
 then (or commit it to the repo) because a hosted server's disk is not permanent. Uploading that CSV restores it.
+
+## Project layout (v26)
+
+```
+app.py                 Streamlit app (pages: Screens, Sectors, Stock, Market)
+ui_theme.py            the one stylesheet            version.py   version + disclaimer
+engine.py              scoring, trade plan, signal log (incl. gap detection / backfill)
+daily_job.py           daily fetch -> snapshot + signal log + Telegram (run by GitHub Actions)
+fortnightly.py         NSDL fortnightly FPI Excel -> sector rotation
+extdata.py alt_data.py market.py nse_holidays.py snapshot.py ui_utils.py
+.streamlit/config.toml theme (light, font 17, table header colours)
+.github/workflows/     bhavcopy.yml (daily job)   tests.yml (tests on every push)
+data/                  signals_log.csv, fortnightly_flows.csv, holidays.csv, universe.csv (auto), snapshot/ (auto)
+tests/                 pytest suite  ·  docs/  old audit notes  ·  DEPLOY_CHECK.md  upload checklist
+```
+
+Run the tests: `pip install -r requirements-dev.txt && python -m pytest -q`.
+`requirements-lock.txt` lists the exact versions this release was tested with.

@@ -104,3 +104,27 @@ def test_pending_source_switch_is_applied_before_the_widget(snap_env, monkeypatc
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert "from your uploaded file" in _texts(at)
+
+
+@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="sample NSDL file not present")
+def test_multi_file_upload_saves_all_fortnights(snap_env, monkeypatch):
+    import streamlit as st
+    pytest.importorskip("openpyxl")
+    files = []
+    for n in ("fpi_2026-09-15.xlsx", "fpi_2026-10-31.xlsx"):
+        b = io.BytesIO(open(os.path.join(os.path.dirname(__file__), "data", n), "rb").read())
+        b.name = n
+        files.append(b)
+    monkeypatch.setattr(st, "file_uploader", lambda *a, **k: list(files))
+    at = _run(monkeypatch, nav="Sectors")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "2 of 2 files read" in _texts(at)
+    at.button(key="fn_save").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert len(FN.fortnights(FN.load_history(snap_env))) >= 4
+
+
+def test_pullback_screen_card_exists(snap_env, monkeypatch):
+    at = _run(monkeypatch)
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Pullback Setups" in _texts(at)

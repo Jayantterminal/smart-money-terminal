@@ -194,3 +194,16 @@
 - Tables: header colour set in `.streamlit/config.toml` (was black with faint text); small tables (e.g. "Last 14 sessions") now fit their content instead of spreading across the screen.
 - Priority chip (Watch / extended, High priority, ...) is colour-coded and has a hover explanation.
 - New screen "Pullback Setups" (Buy ready): accumulation, down over 1 week, up over 1 month, price not above entry zone.
+
+## v24
+- app.py applies the light theme in code as a backup when `.streamlit/config.toml` is wrong or missing.
+- DEPLOY_CHECK.md: the GitHub web upload had flattened the folders (config / workflow / tests / data at repo root).
+
+## v25
+- Holiday warning now looks 30 days ahead (shows from late Dec that the 2027 list is incomplete). `data/holidays.csv` template added (header `date`).
+
+## v26
+- Signal log: `log_gaps()` finds sessions the daily job missed; `backfill_signal_log()` rebuilds up to 5 of them per run (reported in `last_run.json`: `log_backfilled`, `log_gaps_left`).
+- CSS moved to `ui_theme.py`; `version.py` holds the version and the disclaimer; footer shows both.
+- CI: `.github/workflows/tests.yml` runs the tests on every push. `requirements-dev.txt`, `requirements-lock.txt` added.
+- Old audit notes moved to `docs/`.

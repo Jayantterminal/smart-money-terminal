@@ -107,3 +107,8 @@ def test_clicked_row_reads_cell_or_row_from_dict_or_object():
     assert U.clicked_row(None) is None
     obj = types.SimpleNamespace(selection=types.SimpleNamespace(rows=[], cells=[[5, "Symbol"]]))
     assert U.clicked_row(obj) == 5
+
+
+def test_version_and_disclaimer_present():
+    import version
+    assert version.__version__ and "not investment advice" in version.DISCLAIMER.lower()

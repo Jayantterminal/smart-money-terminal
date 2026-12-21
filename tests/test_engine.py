@@ -161,3 +161,17 @@ def test_10d_table_adjusts_for_a_split_inside_the_window():
     h.loc[ex, "PREV_CLOSE"] = prev_actual / 2
     out = E.compute_10d_bhavcopy(h).set_index("Symbol")
     assert abs(out.loc[sym, "Ret_1M"]) < 35 and abs(out.loc[sym, "Ret_10D"]) < 30   # not about -50%
+
+
+def test_log_gaps_and_backfill(tmp_data, monkeypatch):
+    import pandas as pd
+    from conftest import make_hist
+    hist = make_hist(n_days=80)
+    dates = sorted(pd.to_datetime(hist.Date.unique()))
+    d_first, d_missing, d_last = dates[-6], dates[-4], dates[-2]
+    rows = [{"run_date": str(d.date()), "symbol": "X", "signal": "Accumulation"} for d in (d_first, d_last)]
+    pd.DataFrame(rows).to_csv(E.SIGNALS_CSV, index=False)
+    assert E.log_gaps(hist.Date.unique()) == [str(dates[-5].date()), str(d_missing.date()), str(dates[-3].date()), str(dates[-1].date())]
+    filled = E.backfill_signal_log(hist, {}, 5.0, max_days=5)
+    assert set(filled) <= {str(dates[-5].date()), str(d_missing.date()), str(dates[-3].date()), str(dates[-1].date())} and filled
+    assert set(filled).isdisjoint(set(E.log_gaps(hist.Date.unique())))

@@ -1330,6 +1330,41 @@ LOG_COLS = ["run_date", "symbol", "signal", "score", "price", "entry", "sl", "t1
             "signal_age", "plan_valid", "actionable", "sector"]
 
 
+def log_gaps(session_dates, lookback: int = 30, log_path: str | None = None) -> list:
+    """Trading sessions (from the loaded bhavcopy history) in the last `lookback` that have no run in the signal log.
+    Only looks after the first logged day, so a young log is not reported as 'missing'."""
+    try:
+        path = log_path or SIGNALS_CSV
+        if not os.path.exists(path):
+            return []
+        logged = set(pd.read_csv(path, usecols=["run_date"])["run_date"].astype(str))
+        if not logged:
+            return []
+        first = min(logged)
+        days = [str(pd.Timestamp(d).date()) for d in sorted(set(pd.to_datetime(list(session_dates))))][-lookback:]
+        return [d for d in days if d > first and d not in logged]
+    except Exception:
+        return []
+
+
+def backfill_signal_log(hist, sector_map, min_turnover_cr, max_days: int = 5) -> list:
+    """A day the daily job missed is rebuilt from the history as it was on that day (no deals / re-entry context)
+    and logged. Returns the dates filled. Never raises."""
+    filled = []
+    try:
+        gaps = log_gaps(hist.Date.unique())[-max_days:]
+        for d in gaps:
+            h = hist[pd.to_datetime(hist.Date) <= pd.Timestamp(d)]
+            if h.Date.nunique() < 40:
+                continue
+            scr_d = compute_screener(h.reset_index(drop=True), (), min_turnover_cr, sector_map)
+            if scr_d is not None and not scr_d.empty and log_signals(scr_d, pd.Timestamp(d)):
+                filled.append(d)
+    except Exception:
+        pass
+    return filled
+
+
 def log_signals(scr, asof):
     """Log ONLY accumulation signals, with the context needed to analyse later which filter works.
     Only the daily job should call this (the app must stay read-only: Streamlit Cloud disk is ephemeral)."""
