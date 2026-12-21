@@ -187,3 +187,10 @@
 - `.streamlit/config.toml`: light theme + `baseFontSize = 17` restored (repo had the old dark file; the light one sat in a root `config.toml` that Streamlit ignores). Root file removed.
 - `data/fortnightly_flows.csv`: full history from all 5 NSDL files (7 fortnights, flow + AUC) instead of 4 fortnights.
 - Removed committed `__pycache__`.
+
+## v23
+- Fortnightly upload accepts several files at once (NSDL reports / history CSV), one preview, one Save.
+- Stock window: the TradingView / Screener / Tickertape buttons were black-on-black; now light orange with black text.
+- Tables: header colour set in `.streamlit/config.toml` (was black with faint text); small tables (e.g. "Last 14 sessions") now fit their content instead of spreading across the screen.
+- Priority chip (Watch / extended, High priority, ...) is colour-coded and has a hover explanation.
+- New screen "Pullback Setups" (Buy ready): accumulation, down over 1 week, up over 1 month, price not above entry zone.

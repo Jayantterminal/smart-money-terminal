@@ -1,6 +1,13 @@
+# Light palette. The app also forgets a saved Dark/Light browser choice once per session (see app.py), because a
+# saved choice overrides this file and the canvas tables then follow it.
 [theme]
 base = "light"
 primaryColor = "#f97316"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#fff1e0"
 textColor = "#000000"
+baseFontSize = 17          # larger text everywhere, including the canvas tables (readable from a distance)
+# the canvas tables draw their header from these (otherwise a black header with faint text)
+dataframeHeaderBackgroundColor = "#fed7aa"
+dataframeHeaderTextColor = "#000000"
+dataframeBorderColor = "#fdba74"

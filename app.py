@@ -189,6 +189,10 @@ li[role="option"]:hover,li[role="option"][aria-selected="true"]{background:var(-
 [data-testid="stBaseButton-segmented_control"]:hover,[data-testid="stBaseButton-pills"]:hover{background:var(--org-l)!important}
 [data-testid^="stBaseButton"] p,[data-testid^="stBaseButton"] span{color:#000!important}
 [data-testid="stButtonGroup"]{background:transparent!important}
+[data-testid="stLinkButton"] a,[data-testid="stBaseButton-secondary"],[data-testid="stBaseButton-secondaryFormSubmit"]{
+ background:var(--org-m)!important;color:#000!important;border:1px solid var(--org)!important;border-radius:10px!important;font-weight:600}
+[data-testid="stLinkButton"] a:hover,[data-testid="stBaseButton-secondary"]:hover{background:var(--org)!important;color:#000!important}
+[data-testid="stLinkButton"] a *{color:#000!important}
 [data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 [data-testid="stDialog"] div[role="dialog"],[data-testid="stModal"] div[role="dialog"],[role="dialog"],[role="dialog"]>div,
 [data-testid="stDialog"]>div{background:#ffffff!important;color:#000!important}
@@ -397,6 +401,10 @@ def _priority(r):
 
 
 scr["Priority"] = scr.apply(_priority, axis=1)
+PRIO_HELP = {"Watch / extended": "Signal is fine but price already ran (or the 30-day range is very wide): wait for a pullback.",
+             "High priority": "Strong Accumulation and buying is continuing.",
+             "Research": "Accumulation signal - study it before acting.",
+             "Avoid": "Net selling by delivery.", "Watch": "No clear signal yet."}
 
 # --------------------------------------------------------------------------- header + one compact bar
 try:
@@ -564,6 +572,8 @@ def show_df(df, **kw):
         obj = U.style_table(df)
     except Exception:
         obj = df
+    if kw.get("width") == "stretch" and df.shape[1] <= 8:      # few columns: do not spread them across the whole screen
+        kw["width"] = "content"
     return st.dataframe(obj, **kw)
 
 
@@ -702,10 +712,11 @@ def render_detail(sym, k):
     sig = str(G("Signal", "-"))
     scls = "g" if sig in ACC else "r" if sig == "Distribution" else "y"
     _co = str(G("Company", ""))
+    pcls = {"High priority": "g", "Research": "g", "Avoid": "r"}.get(str(G("Priority", "")), "y")
     st.markdown(f'<div class="dh"><span class="dsym">{esc(sym)}</span>'
                 f'<span class="dsec">{esc(_co) if _co and _co != sym else ""}</span>'
                 f'<span class="dsec">{esc(G("Sector", ""))}</span>'
-                f'<span class="pill {scls}">{esc(sig)}</span><span class="pill">{esc(G("Priority", ""))}</span></div>',
+                f'<span class="pill {scls}">{esc(sig)}</span><span class="pill {pcls}" title="{esc(PRIO_HELP.get(str(G('Priority', '')), ''))}">{esc(G("Priority", ""))}</span></div>',
                 unsafe_allow_html=True)
     with st.spinner("Loading Screener.in / TradingView / Tickertape..."):
         ext = external_data(sym)
@@ -831,7 +842,7 @@ def render_detail(sym, k):
             tbl = tbl.iloc[::-1].head(n_).reset_index(drop=True)
             st.markdown(f"**Last {n_} sessions**")
             show_df(tbl[["Date", "Close", "Chg_%", "Deliv_Qty", "DoD_Qty_%", "Deliv_%", "DoD_Deliv_%"]],
-                         hide_index=True, width="stretch", height=420,
+                         hide_index=True, width="content", height=420,
                          column_config={"Close": st.column_config.NumberColumn(format="₹%.2f"),
                                         "Chg_%": st.column_config.NumberColumn("Chg %", format="%+.2f%%"),
                                         "Deliv_Qty": st.column_config.NumberColumn("Deliv qty", format="%d"),
@@ -932,6 +943,10 @@ def page_screens(slot):
              lambda p: p[p.Signal.isin(ACC) & p.Sector.isin(good_sectors)], "Score", "scr"),
             ("reentry", "Re-entry Setups", "Signalled before, went quiet, and delivery buying has returned.",
              lambda p: p[p.Signal.isin(ACC) & p.Reentry.astype(str).str.contains("Second|SL hit", na=False)], "Score", "scr"),
+            ("pullback", "Pullback Setups", "Accumulation signal, down over the last week but still up over the month "
+             "(a dip inside an uptrend), price not above the entry zone.",
+             lambda p: p[p.Signal.isin(ACC) & (p.Ret_1W < 0) & (p.Ret_1M >= 0) & (p.Entry_Status != "Above zone (wait)")],
+             "Score", "scr"),
             ("bulk", "Bulk / Block Buyers", "Accumulation stocks with a bulk or block BUY today.",
              lambda p: p[p.Signal.isin(ACC) & bulk_buy(p)], "Score", "scr"),
             ("allacc", "All Accumulation", "Every Accumulation and Strong Accumulation signal.",
@@ -1277,6 +1292,46 @@ def _fortnight_import(up, hist_):
     _fortnight_save_ui(long, hist_)
 
 
+def _fortnight_batch(ups, hist_):
+    """Several files at once: every NSDL report (Equity) and saved-history CSV is combined into one preview + one Save."""
+    parts, skipped = [], []
+    for u in ups:
+        try:
+            sheets = FN.read_raw_sheets(u)
+        except Exception as ex:
+            skipped.append(f"{getattr(u, 'name', 'file')} (cannot read: {ex})")
+            continue
+        got = False
+        for _n, raw in sheets.items():
+            parsed = FN.parse_nsdl(raw)
+            if parsed:
+                cat = "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0]
+                lg = FN.nsdl_long(parsed, cat)
+                if not lg.empty:
+                    parts.append(lg)
+                    got = True
+                    break
+            tbl, _above = FN.table_from_raw(raw)
+            if not tbl.empty and FN.is_history_csv(tbl):
+                new = tbl[FN.HISTORY_COLS].copy()
+                new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
+                new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
+                parts.append(new.dropna(subset=["Fortnight", "Value"]))
+                got = True
+                break
+        if not got:
+            skipped.append(f"{getattr(u, 'name', 'file')} (not an NSDL sector report - upload it alone to pick columns)")
+    if skipped:
+        c_warn("Skipped: " + "; ".join(skipped))
+    if not parts:
+        return
+    long = parts[0]
+    for q in parts[1:]:
+        long = FN.merge_history(long, q)
+    c_note(f"{len(parts)} of {len(ups)} files read (NSDL Equity, ₹ Cr). Same fortnight in two files is replaced, not added twice.")
+    _fortnight_save_ui(long, hist_)
+
+
 def _fortnight_panel():
     """Upload box + saved-fortnight manager (remove / download)."""
     hist_ = fn_history()
@@ -1288,9 +1343,13 @@ def _fortnight_panel():
         st.caption("Upload the file every fortnight. Each upload is added to the history and the sector rotation above is "
                    "rebuilt from all saved fortnights. The app guesses the sector and value columns and the date; "
                    "check them before saving.")
-        up = st.file_uploader("Fortnightly file", type=["xlsx", "xlsm", "xls", "csv"], key="fn_file")
-        if up is not None:
-            _fortnight_import(up, hist_)
+        up = st.file_uploader("Fortnightly file(s) - you can select several at once", type=["xlsx", "xlsm", "xls", "csv"],
+                              key="fn_file", accept_multiple_files=True)
+        ups = [u for u in (up if isinstance(up, (list, tuple)) else [up]) if u is not None]
+        if len(ups) == 1:
+            _fortnight_import(ups[0], hist_)
+        elif len(ups) > 1:
+            _fortnight_batch(ups, hist_)
         if fns:
             st.markdown("**Saved fortnights:** " + ", ".join(fns))
             drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")

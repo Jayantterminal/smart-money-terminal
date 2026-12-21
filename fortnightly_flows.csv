@@ -1,0 +1,317 @@
+Fortnight,Sector,Value,Kind
+2026-07-15,Automobile and Auto Components,499910.0,auc
+2026-07-15,Automobile and Auto Components,-6936.0,flow
+2026-07-15,Capital Goods,501465.0,auc
+2026-07-15,Capital Goods,-2657.0,flow
+2026-07-15,Chemicals,123869.0,auc
+2026-07-15,Chemicals,-114.0,flow
+2026-07-15,Construction,120222.0,auc
+2026-07-15,Construction,403.0,flow
+2026-07-15,Construction Materials,105293.0,auc
+2026-07-15,Construction Materials,1574.0,flow
+2026-07-15,Consumer Durables,186974.0,auc
+2026-07-15,Consumer Durables,2384.0,flow
+2026-07-15,Consumer Services,269852.0,auc
+2026-07-15,Consumer Services,7361.0,flow
+2026-07-15,Diversified,4292.0,auc
+2026-07-15,Diversified,29.0,flow
+2026-07-15,Fast Moving Consumer Goods,301287.0,auc
+2026-07-15,Fast Moving Consumer Goods,-1106.0,flow
+2026-07-15,Financial Services,2138512.0,auc
+2026-07-15,Financial Services,1975.0,flow
+2026-07-15,Forest Materials,1110.0,auc
+2026-07-15,Forest Materials,-11.0,flow
+2026-07-15,Healthcare,523080.0,auc
+2026-07-15,Healthcare,4101.0,flow
+2026-07-15,Information Technology,363843.0,auc
+2026-07-15,Information Technology,60.0,flow
+2026-07-15,"Media, Entertainment & Publication",9986.0,auc
+2026-07-15,"Media, Entertainment & Publication",-289.0,flow
+2026-07-15,Metals & Mining,292440.0,auc
+2026-07-15,Metals & Mining,5993.0,flow
+2026-07-15,"Oil, Gas & Consumable Fuels",466849.0,auc
+2026-07-15,"Oil, Gas & Consumable Fuels",258.0,flow
+2026-07-15,Others,1412.0,flow
+2026-07-15,Power,273542.0,auc
+2026-07-15,Power,-1267.0,flow
+2026-07-15,Realty,125698.0,auc
+2026-07-15,Realty,2072.0,flow
+2026-07-15,Services,191870.0,auc
+2026-07-15,Services,2405.0,flow
+2026-07-15,Sovereign,0.0,flow
+2026-07-15,Telecommunication,368675.0,auc
+2026-07-15,Telecommunication,-2454.0,flow
+2026-07-15,Textiles,21940.0,auc
+2026-07-15,Textiles,248.0,flow
+2026-07-15,Utilities,3078.0,auc
+2026-07-15,Utilities,119.0,flow
+2026-07-31,Automobile and Auto Components,539613.0,auc
+2026-07-31,Automobile and Auto Components,2372.0,flow
+2026-07-31,Capital Goods,489016.0,auc
+2026-07-31,Capital Goods,-3618.0,flow
+2026-07-31,Chemicals,125285.0,auc
+2026-07-31,Chemicals,532.0,flow
+2026-07-31,Construction,121821.0,auc
+2026-07-31,Construction,-1602.0,flow
+2026-07-31,Construction Materials,106083.0,auc
+2026-07-31,Construction Materials,871.0,flow
+2026-07-31,Consumer Durables,198469.0,auc
+2026-07-31,Consumer Durables,4958.0,flow
+2026-07-31,Consumer Services,275806.0,auc
+2026-07-31,Consumer Services,2840.0,flow
+2026-07-31,Diversified,4142.0,auc
+2026-07-31,Diversified,-1.0,flow
+2026-07-31,Fast Moving Consumer Goods,305362.0,auc
+2026-07-31,Fast Moving Consumer Goods,478.0,flow
+2026-07-31,Financial Services,2112990.0,auc
+2026-07-31,Financial Services,-2669.0,flow
+2026-07-31,Forest Materials,1213.0,auc
+2026-07-31,Forest Materials,40.0,flow
+2026-07-31,Healthcare,533085.0,auc
+2026-07-31,Healthcare,3654.0,flow
+2026-07-31,Information Technology,393202.0,auc
+2026-07-31,Information Technology,3298.0,flow
+2026-07-31,"Media, Entertainment & Publication",10723.0,auc
+2026-07-31,"Media, Entertainment & Publication",24.0,flow
+2026-07-31,Metals & Mining,294057.0,auc
+2026-07-31,Metals & Mining,-1056.0,flow
+2026-07-31,"Oil, Gas & Consumable Fuels",468589.0,auc
+2026-07-31,"Oil, Gas & Consumable Fuels",-513.0,flow
+2026-07-31,Others,138.0,flow
+2026-07-31,Power,267665.0,auc
+2026-07-31,Power,-1596.0,flow
+2026-07-31,Realty,124142.0,auc
+2026-07-31,Realty,-279.0,flow
+2026-07-31,Services,186062.0,auc
+2026-07-31,Services,-1.0,flow
+2026-07-31,Sovereign,0.0,flow
+2026-07-31,Telecommunication,371839.0,auc
+2026-07-31,Telecommunication,-3271.0,flow
+2026-07-31,Textiles,21584.0,auc
+2026-07-31,Textiles,206.0,flow
+2026-07-31,Utilities,2749.0,auc
+2026-07-31,Utilities,-163.0,flow
+2026-08-31,Automobile and Auto Components,548262.0,auc
+2026-08-31,Automobile and Auto Components,-1299.0,flow
+2026-08-31,Capital Goods,516275.0,auc
+2026-08-31,Capital Goods,2162.0,flow
+2026-08-31,Chemicals,125849.0,auc
+2026-08-31,Chemicals,543.0,flow
+2026-08-31,Construction,123924.0,auc
+2026-08-31,Construction,442.0,flow
+2026-08-31,Construction Materials,105177.0,auc
+2026-08-31,Construction Materials,-250.0,flow
+2026-08-31,Consumer Durables,201693.0,auc
+2026-08-31,Consumer Durables,2431.0,flow
+2026-08-31,Consumer Services,295704.0,auc
+2026-08-31,Consumer Services,5019.0,flow
+2026-08-31,Diversified,3786.0,auc
+2026-08-31,Diversified,-4.0,flow
+2026-08-31,Fast Moving Consumer Goods,290318.0,auc
+2026-08-31,Fast Moving Consumer Goods,-1727.0,flow
+2026-08-31,Financial Services,2121270.0,auc
+2026-08-31,Financial Services,3959.0,flow
+2026-08-31,Forest Materials,1199.0,auc
+2026-08-31,Forest Materials,-7.0,flow
+2026-08-31,Healthcare,544974.0,auc
+2026-08-31,Healthcare,3021.0,flow
+2026-08-31,Information Technology,400641.0,auc
+2026-08-31,Information Technology,1573.0,flow
+2026-08-31,"Media, Entertainment & Publication",10482.0,auc
+2026-08-31,"Media, Entertainment & Publication",72.0,flow
+2026-08-31,Metals & Mining,299716.0,auc
+2026-08-31,Metals & Mining,1087.0,flow
+2026-08-31,"Oil, Gas & Consumable Fuels",457491.0,auc
+2026-08-31,"Oil, Gas & Consumable Fuels",-2251.0,flow
+2026-08-31,Power,246853.0,auc
+2026-08-31,Power,-389.0,flow
+2026-08-31,Realty,123116.0,auc
+2026-08-31,Realty,420.0,flow
+2026-08-31,Services,184661.0,auc
+2026-08-31,Services,1193.0,flow
+2026-08-31,Telecommunication,347396.0,auc
+2026-08-31,Telecommunication,-1661.0,flow
+2026-08-31,Textiles,21229.0,auc
+2026-08-31,Textiles,-294.0,flow
+2026-08-31,Utilities,2689.0,auc
+2026-08-31,Utilities,-38.0,flow
+2026-09-15,Automobile and Auto Components,507517.0,auc
+2026-09-15,Automobile and Auto Components,-2670.0,flow
+2026-09-15,Capital Goods,483278.0,auc
+2026-09-15,Capital Goods,-108.0,flow
+2026-09-15,Chemicals,121150.0,auc
+2026-09-15,Chemicals,228.0,flow
+2026-09-15,Construction,119337.0,auc
+2026-09-15,Construction,930.0,flow
+2026-09-15,Construction Materials,98776.0,auc
+2026-09-15,Construction Materials,-358.0,flow
+2026-09-15,Consumer Durables,189638.0,auc
+2026-09-15,Consumer Durables,-397.0,flow
+2026-09-15,Consumer Services,288175.0,auc
+2026-09-15,Consumer Services,422.0,flow
+2026-09-15,Diversified,3626.0,auc
+2026-09-15,Diversified,-23.0,flow
+2026-09-15,Fast Moving Consumer Goods,277635.0,auc
+2026-09-15,Fast Moving Consumer Goods,-2029.0,flow
+2026-09-15,Financial Services,2027312.0,auc
+2026-09-15,Financial Services,-6204.0,flow
+2026-09-15,Forest Materials,1253.0,auc
+2026-09-15,Forest Materials,7.0,flow
+2026-09-15,Healthcare,535596.0,auc
+2026-09-15,Healthcare,2114.0,flow
+2026-09-15,Information Technology,380567.0,auc
+2026-09-15,Information Technology,-960.0,flow
+2026-09-15,"Media, Entertainment & Publication",10037.0,auc
+2026-09-15,"Media, Entertainment & Publication",-93.0,flow
+2026-09-15,Metals & Mining,286221.0,auc
+2026-09-15,Metals & Mining,-681.0,flow
+2026-09-15,"Oil, Gas & Consumable Fuels",442750.0,auc
+2026-09-15,"Oil, Gas & Consumable Fuels",-2385.0,flow
+2026-09-15,Power,245840.0,auc
+2026-09-15,Power,-1653.0,flow
+2026-09-15,Realty,110612.0,auc
+2026-09-15,Realty,-762.0,flow
+2026-09-15,Services,183241.0,auc
+2026-09-15,Services,905.0,flow
+2026-09-15,Telecommunication,346297.0,auc
+2026-09-15,Telecommunication,-991.0,flow
+2026-09-15,Textiles,20220.0,auc
+2026-09-15,Textiles,10.0,flow
+2026-09-15,Utilities,3056.0,auc
+2026-09-15,Utilities,194.0,flow
+2026-09-30,Automobile and Auto Components,498295.0,auc
+2026-09-30,Automobile and Auto Components,-3542.0,flow
+2026-09-30,Capital Goods,487700.0,auc
+2026-09-30,Capital Goods,-1353.0,flow
+2026-09-30,Chemicals,119522.0,auc
+2026-09-30,Chemicals,-133.0,flow
+2026-09-30,Construction,117172.0,auc
+2026-09-30,Construction,381.0,flow
+2026-09-30,Construction Materials,98084.0,auc
+2026-09-30,Construction Materials,-847.0,flow
+2026-09-30,Consumer Durables,182061.0,auc
+2026-09-30,Consumer Durables,-1508.0,flow
+2026-09-30,Consumer Services,289584.0,auc
+2026-09-30,Consumer Services,1911.0,flow
+2026-09-30,Diversified,3608.0,auc
+2026-09-30,Diversified,115.0,flow
+2026-09-30,Fast Moving Consumer Goods,274596.0,auc
+2026-09-30,Fast Moving Consumer Goods,-972.0,flow
+2026-09-30,Financial Services,2001020.0,auc
+2026-09-30,Financial Services,-6943.0,flow
+2026-09-30,Forest Materials,1244.0,auc
+2026-09-30,Forest Materials,6.0,flow
+2026-09-30,Healthcare,527606.0,auc
+2026-09-30,Healthcare,3.0,flow
+2026-09-30,Information Technology,358900.0,auc
+2026-09-30,Information Technology,-38.0,flow
+2026-09-30,"Media, Entertainment & Publication",10616.0,auc
+2026-09-30,"Media, Entertainment & Publication",31.0,flow
+2026-09-30,Metals & Mining,283742.0,auc
+2026-09-30,Metals & Mining,-2322.0,flow
+2026-09-30,"Oil, Gas & Consumable Fuels",428324.0,auc
+2026-09-30,"Oil, Gas & Consumable Fuels",-4469.0,flow
+2026-09-30,Others,-1091.0,flow
+2026-09-30,Power,242762.0,auc
+2026-09-30,Power,-570.0,flow
+2026-09-30,Realty,115603.0,auc
+2026-09-30,Realty,19.0,flow
+2026-09-30,Services,191662.0,auc
+2026-09-30,Services,1397.0,flow
+2026-09-30,Sovereign,0.0,flow
+2026-09-30,Telecommunication,331549.0,auc
+2026-09-30,Telecommunication,-2423.0,flow
+2026-09-30,Textiles,21611.0,auc
+2026-09-30,Textiles,636.0,flow
+2026-09-30,Utilities,2971.0,auc
+2026-09-30,Utilities,-33.0,flow
+2026-10-15,Automobile and Auto Components,477593.0,auc
+2026-10-15,Automobile and Auto Components,-6533.0,flow
+2026-10-15,Capital Goods,476822.0,auc
+2026-10-15,Capital Goods,-3886.0,flow
+2026-10-15,Chemicals,119343.0,auc
+2026-10-15,Chemicals,41.0,flow
+2026-10-15,Construction,112879.0,auc
+2026-10-15,Construction,-1224.0,flow
+2026-10-15,Construction Materials,94263.0,auc
+2026-10-15,Construction Materials,-564.0,flow
+2026-10-15,Consumer Durables,179333.0,auc
+2026-10-15,Consumer Durables,-586.0,flow
+2026-10-15,Consumer Services,287273.0,auc
+2026-10-15,Consumer Services,-1931.0,flow
+2026-10-15,Diversified,3626.0,auc
+2026-10-15,Diversified,43.0,flow
+2026-10-15,Fast Moving Consumer Goods,268394.0,auc
+2026-10-15,Fast Moving Consumer Goods,-8172.0,flow
+2026-10-15,Financial Services,2035663.0,auc
+2026-10-15,Financial Services,-8634.0,flow
+2026-10-15,Forest Materials,1176.0,auc
+2026-10-15,Forest Materials,-50.0,flow
+2026-10-15,Healthcare,504679.0,auc
+2026-10-15,Healthcare,-5497.0,flow
+2026-10-15,Information Technology,398397.0,auc
+2026-10-15,Information Technology,2599.0,flow
+2026-10-15,"Media, Entertainment & Publication",11084.0,auc
+2026-10-15,"Media, Entertainment & Publication",252.0,flow
+2026-10-15,Metals & Mining,263323.0,auc
+2026-10-15,Metals & Mining,-3693.0,flow
+2026-10-15,"Oil, Gas & Consumable Fuels",429974.0,auc
+2026-10-15,"Oil, Gas & Consumable Fuels",-3680.0,flow
+2026-10-15,Others,-372.0,flow
+2026-10-15,Power,235832.0,auc
+2026-10-15,Power,-1732.0,flow
+2026-10-15,Realty,111753.0,auc
+2026-10-15,Realty,-578.0,flow
+2026-10-15,Services,186896.0,auc
+2026-10-15,Services,262.0,flow
+2026-10-15,Sovereign,0.0,flow
+2026-10-15,Telecommunication,343057.0,auc
+2026-10-15,Telecommunication,-3928.0,flow
+2026-10-15,Textiles,21265.0,auc
+2026-10-15,Textiles,-59.0,flow
+2026-10-15,Utilities,2725.0,auc
+2026-10-15,Utilities,-34.0,flow
+2026-10-31,Automobile and Auto Components,474488.0,auc
+2026-10-31,Automobile and Auto Components,-1098.0,flow
+2026-10-31,Capital Goods,449447.0,auc
+2026-10-31,Capital Goods,-825.0,flow
+2026-10-31,Chemicals,112251.0,auc
+2026-10-31,Chemicals,-862.0,flow
+2026-10-31,Construction,116201.0,auc
+2026-10-31,Construction,-516.0,flow
+2026-10-31,Construction Materials,94752.0,auc
+2026-10-31,Construction Materials,-196.0,flow
+2026-10-31,Consumer Durables,172174.0,auc
+2026-10-31,Consumer Durables,-402.0,flow
+2026-10-31,Consumer Services,289957.0,auc
+2026-10-31,Consumer Services,-662.0,flow
+2026-10-31,Diversified,3257.0,auc
+2026-10-31,Diversified,-16.0,flow
+2026-10-31,Fast Moving Consumer Goods,255495.0,auc
+2026-10-31,Fast Moving Consumer Goods,-1559.0,flow
+2026-10-31,Financial Services,1962000.0,auc
+2026-10-31,Financial Services,-883.0,flow
+2026-10-31,Forest Materials,1064.0,auc
+2026-10-31,Forest Materials,-58.0,flow
+2026-10-31,Healthcare,528015.0,auc
+2026-10-31,Healthcare,-57.0,flow
+2026-10-31,Information Technology,429892.0,auc
+2026-10-31,Information Technology,10915.0,flow
+2026-10-31,"Media, Entertainment & Publication",11409.0,auc
+2026-10-31,"Media, Entertainment & Publication",140.0,flow
+2026-10-31,Metals & Mining,256759.0,auc
+2026-10-31,Metals & Mining,-904.0,flow
+2026-10-31,"Oil, Gas & Consumable Fuels",410364.0,auc
+2026-10-31,"Oil, Gas & Consumable Fuels",-970.0,flow
+2026-10-31,Power,236637.0,auc
+2026-10-31,Power,-765.0,flow
+2026-10-31,Realty,109566.0,auc
+2026-10-31,Realty,-438.0,flow
+2026-10-31,Services,186538.0,auc
+2026-10-31,Services,658.0,flow
+2026-10-31,Telecommunication,372809.0,auc
+2026-10-31,Telecommunication,11065.0,flow
+2026-10-31,Textiles,20480.0,auc
+2026-10-31,Textiles,-21.0,flow
+2026-10-31,Utilities,2529.0,auc
+2026-10-31,Utilities,-27.0,flow
