@@ -224,9 +224,3 @@
 - Sector coverage: stocks missing from NSE's index lists get a (coarse) TradingView sector, stored in data/sector_extra.csv by the daily job; NSE's own industry always wins.
 - FPI data older than 25 days now shows a warning; sectors under 0.5% of total AUC are tagged "Small" (their % of AUC is noisy).
 - "Data notes" only on the Market page; no empty rows under short tables.
-
-## v29 - FPI numbers you can verify
-- Upload preview now says exactly what is read: instrument (Equity), currency (IN INR Cr., USD half ignored), the Excel column of every block (e.g. Net Investment Dec 01-15 = column AY) and checks the sector rows against the file's own Grand Total row.
-- History stores `Source` for each number (file | block | currency | category | Excel cell, e.g. AY5) and `SavedAt`. `data/fortnightly_flows.csv` was rebuilt from the five files with sources.
-- Tap a sector (rotation table or Continuous FPI buying): above its stocks you now get month-by-month and fortnight-by-fortnight FPI money (₹ Cr, % of AUC, AUC, buying run and running total, Excel cell).
-- "Remove fortnight" is gone. A saved upload can be undone for 7 days ("Undo a recent upload"); older data is permanent.
