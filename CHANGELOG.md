@@ -207,3 +207,10 @@
 - CSS moved to `ui_theme.py`; `version.py` holds the version and the disclaimer; footer shows both.
 - CI: `.github/workflows/tests.yml` runs the tests on every push. `requirements-dev.txt`, `requirements-lock.txt` added.
 - Old audit notes moved to `docs/`.
+
+## v27 - big-money footprints
+- `footprint.py`: per stock, six fast signals (net delivered value on up days minus down days, volume 5D vs 20D, delivery above normal, bulk/block net buy 30D, insider net buy, 3+ buying weeks); the number of agreeing signals is the confidence. No quarterly data on purpose.
+- Screens: new "Big money" category - Institutional Footprint, Bulk/Block Buying (30D), Quiet Accumulation (money in, price not run).
+- Sectors: "Continuous FPI buying" (sectors with net-buy fortnights in a row; a missing report breaks a run) and a drill-down inside a sector: each stock's share of the sector's net delivery money, top-3 concentration, verdict (concentrated / broad / few names). Works for both rotation sources.
+- Stock window: "Big-money footprint" chips.
+- Daily job keeps its own deal history in `data/deals_log.csv` (NSE only publishes the latest day); it fills up from the first run of this version.

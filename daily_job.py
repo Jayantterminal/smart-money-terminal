@@ -23,6 +23,7 @@ import pandas as pd
 import alt_data as A
 import engine as E
 import extdata as X
+import footprint as FP
 import market as M
 import nse_holidays as H
 import snapshot as S
@@ -127,6 +128,11 @@ def _run() -> int:
     except Exception as ex:
         print("Deals fetch failed:", ex)
         deals = pd.DataFrame()
+    try:
+        n_dl = FP.update_deals_log(os.path.join(DATA, FP.DEALS_LOG), deals)        # build our own 30-day deal history
+        print(f"Deal log: {n_dl} rows")
+    except Exception as ex:
+        print("Deal log failed:", A.redact(repr(ex), ""))
     try:
         scr = A.enrich_screener(scr, hist, deals, nifty_df)
         scr = E.merge_long_stats(scr, ls)

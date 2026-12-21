@@ -128,3 +128,30 @@ def test_pullback_screen_card_exists(snap_env, monkeypatch):
     at = _run(monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
     assert "Pullback Setups" in _texts(at)
+
+
+def test_big_money_screens_and_stock_footprint(snap_env, monkeypatch):
+    at = _run(monkeypatch, cat="Big money")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Institutional Footprint" in _texts(at)
+    for scr_key in ("footprint", "dealbuy", "quiet"):
+        a2 = _run(monkeypatch, screen=scr_key)
+        assert not a2.exception, (scr_key, [e.value for e in a2.exception])
+    a3 = _run(monkeypatch, _pending="ACC00")
+    assert not a3.exception, [e.value for e in a3.exception]
+    assert "Big-money footprint" in _texts(a3)
+
+
+def test_continuous_buying_and_sector_drilldown(snap_env, monkeypatch):
+    f = os.path.join(snap_env, "snapshot", "screener.csv.gz")
+    snap = pd.read_csv(f)
+    snap.loc[snap.index[:8], "Sector"] = "Metals and Mining"                 # a sector the NSDL name can match
+    snap.to_csv(f, index=False, compression="gzip")
+    rows = [{"Fortnight": d, "Sector": "Metals & Mining", "Value": 100.0, "Kind": "flow"}
+            for d in ("2026-09-30", "2026-10-15", "2026-10-31", "2026-11-15", "2026-11-30", "2026-12-15")]
+    FN.save_history(snap_env, pd.DataFrame(rows))
+    at = _run(monkeypatch, nav="Sectors")
+    assert not at.exception, [e.value for e in at.exception]
+    txt = _texts(at)
+    assert "Continuous FPI buying" in txt and "3+ months of continuous FPI buying" in txt
+    assert "where the money went" in txt

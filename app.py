@@ -1,5 +1,5 @@
 """
-app.py - Smart Money Terminal (v26)
+app.py - Smart Money Terminal (v27)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
@@ -27,6 +27,7 @@ from plotly.subplots import make_subplots
 import engine as E
 import alt_data as A
 import extdata as X
+import footprint as FP
 import fortnightly as FN
 import market as M
 import nse_holidays as H
@@ -442,12 +443,26 @@ COLS = {
     "Flow_1M": ("Net flow 1M", "num", "{:+.1f}%", "%+.1f%%"),
     "Flow_Chg": ("Change", "num", "{:+.1f} pts", "%+.1f pts"),
     "Ret_1M": ("1M %", "num", "{:+.2f}%", "%+.2f%%"),
+    "Footprint": ("Footprint", "text", None, None),
+    "Signals": ("Signals", "num", "{:d}", "%d"),
+    "Net_Deliv_Cr": ("Net delivery 1M", "num", "₹{:+,.1f} Cr", "₹%+.1f Cr"),
+    "Vol_X": ("Volume 5D vs 20D", "num", "{:.2f}x", "%.2fx"),
+    "Deal_Net_Cr": ("Bulk/block net 30D", "num", "₹{:+,.1f} Cr", "₹%+.1f Cr"),
+    "Top_Buyer": ("Biggest buyer", "text", None, None),
+    "Insider_Net_Cr": ("Insider net", "num", "₹{:+,.2f} Cr", "₹%+.2f Cr"),
+    "Why": ("Signals seen", "text", None, None),
+    "Share_%": ("Share of sector money", "num", "{:.1f}%", "%.1f%%"),
+    "Cum_%": ("Cumulative", "num", "{:.1f}%", "%.1f%%"),
 }
 BUY_COLS = ["Symbol", "Company", "Price", "Chg_Pct", "Score", "Signal", "Age", "Entry_Zone", "Entry_Status",
             "SL", "Risk_Pct", "T1", "RR_Net", "Fresh", "Reentry", "Tier_Note", "Sector"]
 MOM_COLS = ["Symbol", "Company", "Price", "MCap_Cr", "Ret_1D", "Ret_5D", "Ret_10D", "Ret_1M", "Vol_vs_Avg",
             "Delivery_Pct", "Activity_Score", "Sector"]
-SIGN_COLS = ["Chg_Pct", "Ret_1D", "Ret_5D", "Ret_10D", "Flow_1M", "Flow_Chg", "Ret_1M"]
+FP_COLS = ["Symbol", "Company", "Price", "Footprint", "Signals", "Net_Deliv_Cr", "Vol_X", "Deal_Net_Cr", "Top_Buyer",
+           "Insider_Net_Cr", "Ret_1M", "Why", "Sector"]
+FPS_COLS = ["Symbol", "Company", "Share_%", "Cum_%", "Net_Deliv_Cr", "Footprint", "Signals", "Vol_X", "Deal_Net_Cr",
+            "Top_Buyer", "Ret_1M", "Why"]
+SIGN_COLS = ["Net_Deliv_Cr", "Deal_Net_Cr", "Insider_Net_Cr", "Chg_Pct", "Ret_1D", "Ret_5D", "Ret_10D", "Flow_1M", "Flow_Chg", "Ret_1M"]
 
 
 def col_config(keys, use_c_format):
@@ -496,7 +511,7 @@ def _pick(key, syms):
 
 def stock_table(d, name, kind="buy", max_height=640):
     view = U.prepare_view(d).reset_index(drop=True)
-    keys = [c for c in (BUY_COLS if kind == "buy" else MOM_COLS) if c in view.columns]
+    keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS}[kind] if c in view.columns]
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
     syms = tuple(view.Symbol)
     sty = try_style(view, keys)
@@ -643,6 +658,20 @@ def render_detail(sym, k):
         c_warn("Split/bonus detected - prices and quantities are auto-adjusted. Verify ratios.")
     if G("Wide_Range", False):
         c_warn(f"30-day range is very wide ({G('Range_Pct', 0):.1f}%) - no trade plan is issued for such stocks.")
+
+    try:
+        _fp = footprint_table()
+        _f = _fp[_fp.Symbol == sym]
+        if not _f.empty:
+            f_ = _f.iloc[0]
+            st.markdown('<div class="sec">Big-money footprint</div>', unsafe_allow_html=True)
+            chips([("Footprint", f"{f_.Footprint} ({int(f_.Signals)}/6)", str(f_.Why), "g" if f_.Signals >= 3 else ""),
+                   ("Net delivery 1M", f"₹{f_.Net_Deliv_Cr:+,.1f} Cr" if pd.notna(f_.Net_Deliv_Cr) else "-",
+                    "delivered value, up days minus down days", "g" if (pd.notna(f_.Net_Deliv_Cr) and f_.Net_Deliv_Cr > 0) else "r"),
+                   ("Bulk/block 30D", f"₹{f_.Deal_Net_Cr:+,.1f} Cr", str(f_.Top_Buyer) or "no deals logged", ""),
+                   ("Insider 7D", f"₹{f_.Insider_Net_Cr:+,.2f} Cr", "", "")])
+    except Exception:
+        pass
 
     score = int(G("Score", 0))
     bstat = str(G("Buying_Status", "-"))
@@ -809,6 +838,43 @@ def _market_caps():
     return caps
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _footprint_cached(asof_s, log_mt):
+    log = FP.load_deals_log(os.path.join(E.DATA_DIR, FP.DEALS_LOG))
+    fp = FP.build_footprint(scr, hist, log, insider, asof_s)
+    if not fp.empty:
+        fp["Fp_Rank"] = fp["Signals"] + fp["Net_Deliv_Cr"].rank(pct=True).fillna(0) * 0.99
+    return fp
+
+
+def footprint_table():
+    """Big-money footprints for every screened stock (cached; rebuilt when the deal log or the data date changes)."""
+    try:
+        p = os.path.join(E.DATA_DIR, FP.DEALS_LOG)
+        mt = os.path.getmtime(p) if os.path.exists(p) else 0.0
+        return _footprint_cached(f"{asof:%Y-%m-%d}", mt)
+    except Exception:
+        return pd.DataFrame()
+
+
+def _sector_footprint(title, app_sectors, key):
+    """Inside one sector: which few stocks carry the money (delivery + volume + deals), then every stock by score."""
+    fp = footprint_table()
+    dd = FP.sector_drilldown(fp, app_sectors)
+    sd = pool[pool.Sector.isin(list(app_sectors))].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
+    st.markdown(f'<div class="sec">{esc(title)} · where the money went · {len(sd)} stocks</div>', unsafe_allow_html=True)
+    if dd["n"] == 0:
+        c_note("No footprint data for this sector's stocks yet.")
+    else:
+        (c_ok if str(dd["verdict"]).startswith(("Concentrated", "Only")) else c_note)(dd["verdict"])
+        t = dd["table"]
+        stock_table(t[t["Share_%"] > 0].head(15) if (t["Share_%"] > 0).any() else t.head(10), key + "_fp", "fps", max_height=520)
+        st.caption("Share = the stock's part of the sector's net delivered money last month (delivered value on up days "
+                   "minus down days). Delivery shows that big money was involved, not who it was.")
+    with st.expander(f"All {len(sd)} stocks in {title} by signal score"):
+        stock_table(sd, key + "_all", "buy", max_height=420)
+
+
 def _with_mcap(d):
     """Market cap (Rs Cr) for the momentum tables: the daily job's value when the snapshot has it, else fetched here
     (cached for an hour). If the source is unreachable the column is simply left out."""
@@ -872,6 +938,18 @@ def page_screens(slot):
              "consistency. A heuristic, not back-tested.",
              lambda p: p[p.Activity_Score >= 60], "Activity_Score", "mom"),
         ],
+        "Big money": [
+            ("footprint", "Institutional Footprint", "3 or more independent signs of big-money buying: net delivery buying, "
+             "rising volume, delivery above normal, bulk/block buys, insider buying.",
+             lambda p: p[p.Signals >= 3], "Fp_Rank", "fp"),
+            ("dealbuy", "Bulk / Block Buying (30D)", "Net bulk + block deal buying of ₹1 Cr or more in the last 30 days "
+             "(the deal log builds up from each daily run).",
+             lambda p: p[p.Deal_Net_Cr >= 1.0], "Deal_Net_Cr", "fp"),
+            ("quiet", "Quiet Accumulation", "Money is going in (net delivery buying, 3+ buying weeks) but the price has "
+             "moved less than 8% in a month: before the run, not after.",
+             lambda p: p[(p.Net_Flow_1M >= 12) & (p.Buy_Weeks >= 3) & (p.Net_Deliv_Cr > 0) & (p.Ret_1M < 8)],
+             "Net_Deliv_Cr", "fp"),
+        ],
         "Avoid / wait": [
             ("extended", "Extended - Wait for Pullback", "Accumulation signal, but price is already above the entry zone.",
              lambda p: p[p.Signal.isin(ACC) & (p.Entry_Status == "Above zone (wait)")], "Score", "scr"),
@@ -879,7 +957,11 @@ def page_screens(slot):
              lambda p: p[p.Signal == "Distribution"], "Net_Flow_1M", "scr"),
         ],
     }
-    SRC = {"scr": pool, "mom": mq}
+    FOOT = footprint_table()
+    if not FOOT.empty:
+        FOOT = FOOT.copy()
+        FOOT["Signal"] = FOOT["Signal"] if "Signal" in FOOT.columns else ""
+    SRC = {"scr": pool, "mom": mq, "fp": FOOT}
     LOOKUP = {k: (t, d, fn, srt, src) for items in CATS.values() for (k, t, d, fn, srt, src) in items}
     MOM_NOTE = f"Momentum screens cover stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+."
 
@@ -927,7 +1009,7 @@ def page_screens(slot):
         return
     if src == "mom":
         d = _with_mcap(d)
-    stock_table(d, ("scr_" if src == "scr" else "mom_") + screen, "buy" if src == "scr" else "mom")
+    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp"}[src])
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 
@@ -1047,9 +1129,32 @@ def _sectors_delivery():
     _row = U.clicked_row(ev)
     if _row is not None and 0 <= _row < len(sv):
         chosen = sv.iloc[_row].Sector
-        sd = pool[pool.Sector == chosen].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
-        st.markdown(f'<div class="sec">{esc(chosen)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
-        stock_table(sd, "sec", "buy", max_height=420)
+        _sector_footprint(chosen, [chosen], "sec")
+
+
+def _continuous_block(groups):
+    """Sectors with FPI buying in a row (NSDL fortnights) and a look inside the chosen one."""
+    cb = FP.continuous_buying(fn_history())
+    if cb.empty:
+        return
+    st.markdown('<div class="sec">Continuous FPI buying</div>', unsafe_allow_html=True)
+    top = cb[cb.Streak >= 2]
+    if top.empty:
+        c_note("No sector has two or more fortnights of net buying in a row in the saved history.")
+        return
+    long_ = top[top.Streak >= 6]
+    if long_.empty:
+        c_note(f"No sector has 3 months (6 fortnights) of continuous buying yet. Longest run: {int(top.Streak.max())} "
+               f"fortnights ({top.Streak.max() / 2:.1f} months). A missing fortnight report breaks a run on purpose.")
+    else:
+        c_ok(f"{len(long_)} sector(s) with 3+ months of continuous FPI buying.")
+    v = top.rename(columns={"Streak": "Fortnights in a row", "Total_Cr": "Net buy (₹ Cr)", "Since": "Buying since"})
+    show_df(v[["Sector", "Fortnights in a row", "Months", "Net buy (₹ Cr)", "Buying since"]], hide_index=True,
+            width="content", height=U.table_height(len(v), max_px=300))
+    opts = [u for u in top.Sector if u in groups]
+    if opts:
+        pick = st.selectbox("Look inside a sector", opts, key="cb_pick")
+        _sector_footprint(pick, groups[pick], "cb")
 
 
 def _sectors_excel():
@@ -1064,6 +1169,7 @@ def _sectors_excel():
     n_fn = len(FN.fortnights(fn_history()))
     qc = rot.groupby("Quadrant").size().to_dict()
     chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
+    _continuous_block(groups)
     unit = "as % of the sector's AUC (so big sectors do not win just by size)" if pct else "in the unit of your file"
     st.markdown(f'<div class="hint">Latest fortnight ending {esc(rot.Latest_Date.iloc[0])}: net flow (x) and its change vs the '
                 f'previous fortnight (y), {unit}. {n_fn} fortnight(s) saved. '
@@ -1117,9 +1223,7 @@ def _sectors_excel():
         if u not in groups:
             c_note(f"'{u}' is not matched to a sector in this app's stock list.")
         else:
-            sd = pool[pool.Sector.isin(groups[u])].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
-            st.markdown(f'<div class="sec">{esc(u)} · {len(sd)} stocks</div>', unsafe_allow_html=True)
-            stock_table(sd, "sec", "buy", max_height=420)
+            _sector_footprint(u, groups[u], "sec")
 
 
 def _fortnight_save_ui(long, hist_):
