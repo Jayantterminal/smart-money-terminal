@@ -159,6 +159,7 @@ def test_continuous_buying_and_sector_drilldown(snap_env, monkeypatch):
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert "where the money went" in _texts(at)
+    assert "FPI money (NSDL" in _texts(at) and "Month by month" in _texts(at) and "Fortnight by fortnight" in _texts(at)
 
 
 def test_stock_page_shows_only_search_until_a_stock_is_chosen(snap_env, monkeypatch):
@@ -201,3 +202,18 @@ def test_indices_view_compares_and_cross_checks(snap_env, monkeypatch):
     monkeypatch.setattr(M, "fetch_index_closes", lambda *a, **k: pd.DataFrame())
     at2 = _run(monkeypatch, nav="Market", mkt="Indices")
     assert not at2.exception, [e.value for e in at2.exception]
+
+
+def test_undo_only_for_a_week_after_saving(snap_env, monkeypatch):
+    today = pd.Timestamp.now(tz="Asia/Kolkata").strftime("%Y-%m-%d")
+    rows = [{"Fortnight": "2026-11-30", "Sector": "Sector A", "Value": 5.0, "Kind": "flow", "Source": "", "SavedAt": "2026-01-01"},
+            {"Fortnight": "2026-12-15", "Sector": "Sector A", "Value": 7.0, "Kind": "flow", "Source": "", "SavedAt": today}]
+    FN.save_history(snap_env, pd.DataFrame(rows))
+    at = _run(monkeypatch, nav="Sectors")
+    assert not at.exception, [e.value for e in at.exception]
+    ms = [m for m in at.multiselect if m.key == "fn_drop"]
+    assert ms and ms[0].options == ["2026-12-15"]                  # the old fortnight cannot be removed
+    ms[0].select("2026-12-15")
+    at.run()
+    at.button(key="fn_remove").click().run()
+    assert FN.fortnights(FN.load_history(snap_env)) == ["2026-11-30"]

@@ -1,5 +1,5 @@
 """
-app.py - Smart Money Terminal (v28)
+app.py - Smart Money Terminal (v29)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
@@ -496,7 +496,9 @@ def show_df(df, **kw):
         obj = U.style_table(df)
     except Exception:
         obj = df
-    if kw.get("width") == "stretch" and df.shape[1] <= 8:      # few columns: do not spread them across the whole screen
+    if kw.pop("full", False):
+        pass
+    elif kw.get("width") == "stretch" and df.shape[1] <= 8:      # few columns: do not spread them across the whole screen
         kw["width"] = "content"
     return st.dataframe(obj, **kw)
 
@@ -892,8 +894,44 @@ def footprint_table():
         return pd.DataFrame()
 
 
-def _sector_footprint(title, app_sectors, key):
+def _fpi_detail(u):
+    """All saved FPI numbers of one NSDL sector, month by month and fortnight by fortnight, with the Excel cell of each
+    number so it can be checked against the file."""
+    f, mo = FN.sector_detail(fn_history(), u)
+    if f.empty:
+        return
+    st.markdown(f'<div class="sec">{esc(u)} · FPI money (NSDL, ₹ Cr)</div>', unsafe_allow_html=True)
+    cur = f.iloc[0]
+    run = int(cur.In_a_row)
+    chips([("Buying run now", f"{run} fortnight(s) in a row" if run else "Selling in the latest fortnight",
+            f"₹{cur.Running_Cr:+,.0f} Cr over that run" if run else f"₹{cur.Net_Cr:+,.0f} Cr", "g" if run else "r"),
+           ("Latest fortnight", f"₹{cur.Net_Cr:+,.0f} Cr", f"{cur.Period or cur.Fortnight_end}", "g" if cur.Net_Cr > 0 else "r"),
+           ("All saved", f"₹{f.Net_Cr.sum():+,.0f} Cr", f"{len(f)} fortnights since {f.Fortnight_end.iloc[-1]}",
+            "g" if f.Net_Cr.sum() > 0 else "r")])
+    st.markdown("**Month by month**")
+    show_df(mo.rename(columns={"Net_Cr": "Net (₹ Cr)", "Pct_AUC": "% of AUC", "Complete": "Data"}), hide_index=True,
+            width="stretch", height=U.table_height(len(mo), max_px=300),
+            column_config={"Net (₹ Cr)": st.column_config.NumberColumn(format="%+.0f"),
+                           "% of AUC": st.column_config.NumberColumn(format="%+.2f"),
+                           "Fortnights": st.column_config.NumberColumn(format="%d")})
+    st.markdown("**Fortnight by fortnight** (newest first)")
+    v = f.rename(columns={"Fortnight_end": "Ending", "Net_Cr": "Net (₹ Cr)", "Pct_AUC": "% of AUC", "AUC_Cr": "AUC (₹ Cr)",
+                          "In_a_row": "Buying in a row", "Running_Cr": "Run total (₹ Cr)", "Source": "Where in your Excel"})
+    show_df(v, hide_index=True, width="stretch", full=True, height=U.table_height(len(v), max_px=420),
+            column_config={"Net (₹ Cr)": st.column_config.NumberColumn(format="%+.0f"),
+                           "% of AUC": st.column_config.NumberColumn(format="%+.2f"),
+                           "AUC (₹ Cr)": st.column_config.NumberColumn(format="%.0f"),
+                           "Run total (₹ Cr)": st.column_config.NumberColumn(format="%+.0f"),
+                           "Buying in a row": st.column_config.NumberColumn(format="%d"),
+                           "Where in your Excel": st.column_config.TextColumn(width="large")})
+    st.caption("To check: open the file named in 'Where in your Excel', go to the cell at the end (for example AY5) and compare. "
+               "Rows with no source were saved before this feature; upload that file again to add it.")
+
+
+def _sector_footprint(title, app_sectors, key, fpi_sector=None):
     """Inside one sector: which few stocks carry the money (delivery + volume + deals), then every stock by score."""
+    if fpi_sector:
+        _fpi_detail(fpi_sector)
     fp = footprint_table()
     dd = FP.sector_drilldown(fp, app_sectors)
     sd = pool[pool.Sector.isin(list(app_sectors))].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
@@ -1201,15 +1239,16 @@ def _continuous_block(groups):
                       column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True, width="large"),
                                      "Fortnights": st.column_config.NumberColumn("Fortnights in a row", format="%d"),
                                      "Months": st.column_config.NumberColumn("Months", format="%.1f"),
-                                     "Net buy (₹ Cr)": st.column_config.NumberColumn("Net buy (₹ Cr)", format="%,.0f"),
+                                     "Net buy (₹ Cr)": st.column_config.NumberColumn("Net buy (₹ Cr)", format="%.0f"),
                                      "Stocks here": st.column_config.NumberColumn("Stocks here", format="%d")})
     st.caption("Tap a sector row to see which of its stocks carry the money.")
     r_ = U.clicked_row(ev)
     if r_ is not None and 0 <= r_ < len(v):
         u = v.iloc[r_].Sector
         if u in groups:
-            _sector_footprint(u, groups[u], "cb")
+            _sector_footprint(u, groups[u], "cb", fpi_sector=u)
         else:
+            _fpi_detail(u)
             c_note(f"'{u}' has no matching sector in this app's stock list (NSDL groups it differently), so its stocks cannot be listed.")
 
 
@@ -1285,9 +1324,24 @@ def _sectors_excel():
     if _row is not None and 0 <= _row < len(sv):
         u = sv.iloc[_row].Sector
         if u not in groups:
+            _fpi_detail(u)
             c_note(f"'{u}' is not matched to a sector in this app's stock list.")
         else:
-            _sector_footprint(u, groups[u], "sec")
+            _sector_footprint(u, groups[u], "sec", fpi_sector=u)
+
+
+def _provenance_table(prov, cat):
+    """Shows exactly which Excel columns were read, and checks the sector rows against the file's own Grand Total."""
+    if prov is None or prov.empty:
+        return
+    bad = prov[prov.Check == "DIFFERENT"]
+    st.markdown(f"**What is read from your Excel** (instrument: **{cat}**, currency: **IN INR Cr.**; the USD half is ignored)")
+    show_df(prov, hide_index=True, width="stretch", height=U.table_height(len(prov), max_px=260))
+    if bad.empty:
+        c_ok("Check passed: for every block the sector rows add up to the Grand Total row of your file.")
+    else:
+        c_warn("Check FAILED for: " + "; ".join(f"{r['File']} {r['Block in the file']}" for _, r in bad.iterrows())
+               + ". The numbers may be read from the wrong column - tell me before relying on them.")
 
 
 def _fortnight_save_ui(long, hist_):
@@ -1301,6 +1355,8 @@ def _fortnight_save_ui(long, hist_):
     except Exception:
         show_df(long.head(30), hide_index=True, width="stretch", height=U.table_height(min(len(long), 30), max_px=360))
     if st.button("Save to history", key="fn_save"):
+        if "SavedAt" not in long.columns or not long["SavedAt"].fillna("").astype(str).str.len().gt(0).any():
+            long = long.assign(SavedAt=pd.Timestamp.now(tz="Asia/Kolkata").strftime("%Y-%m-%d"))      # starts the 7-day undo window
         FN.save_history(E.DATA_DIR, FN.merge_history(hist_, long))
         st.session_state["fn_msg"] = (f"Saved {len(long)} rows for fortnight(s) "
                                       f"{', '.join(sorted(flows.Fortnight.unique()))}. Sector rotation now uses your Excel data.")
@@ -1325,10 +1381,11 @@ def _fortnight_import(up, hist_):
         c_note("Recognised the NSDL FPI fortnightly sector-wise report: " + FN.nsdl_describe(parsed))
         cats = list(parsed["cats"])
         cat = st.selectbox("Instrument category", cats, index=cats.index("Equity") if "Equity" in cats else 0, key="fn_cat")
-        long = FN.nsdl_long(parsed, cat)
+        long = FN.nsdl_long(parsed, cat, file_name=getattr(up, "name", ""))
         if long.empty:
             c_warn("No numbers found for this category.")
             return
+        _provenance_table(FN.nsdl_provenance(parsed, cat, getattr(up, "name", "")), cat)
         st.caption("Values are in ₹ Cr. Sovereign and Others are left out (they are not stock sectors). "
                    "Uploading an overlapping file later is safe: the same fortnight is replaced, not added twice.")
         _fortnight_save_ui(long, hist_)
@@ -1340,7 +1397,7 @@ def _fortnight_import(up, hist_):
     if FN.is_history_csv(tbl):
         st.markdown(f"This is a saved history file ({len(tbl)} rows).")
         if st.button("Restore this history", key="fn_restore"):
-            new = tbl[FN.HISTORY_COLS].copy()
+            new = tbl[[c for c in FN.ALL_COLS if c in tbl.columns]].copy()
             new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
             new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
             FN.save_history(E.DATA_DIR, FN.merge_history(hist_, new.dropna(subset=["Fortnight", "Value"])))
@@ -1371,7 +1428,7 @@ def _fortnight_import(up, hist_):
 
 def _fortnight_batch(ups, hist_):
     """Several files at once: every NSDL report (Equity) and saved-history CSV is combined into one preview + one Save."""
-    parts, skipped = [], []
+    parts, skipped, provs = [], [], []
     for u in ups:
         try:
             sheets = FN.read_raw_sheets(u)
@@ -1383,14 +1440,15 @@ def _fortnight_batch(ups, hist_):
             parsed = FN.parse_nsdl(raw)
             if parsed:
                 cat = "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0]
-                lg = FN.nsdl_long(parsed, cat)
+                lg = FN.nsdl_long(parsed, cat, file_name=getattr(u, "name", ""))
                 if not lg.empty:
                     parts.append(lg)
+                    provs.append(FN.nsdl_provenance(parsed, cat, getattr(u, "name", "")))
                     got = True
                     break
             tbl, _above = FN.table_from_raw(raw)
             if not tbl.empty and FN.is_history_csv(tbl):
-                new = tbl[FN.HISTORY_COLS].copy()
+                new = tbl[[c for c in FN.ALL_COLS if c in tbl.columns]].copy()
                 new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
                 new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
                 parts.append(new.dropna(subset=["Fortnight", "Value"]))
@@ -1402,6 +1460,8 @@ def _fortnight_batch(ups, hist_):
         c_warn("Skipped: " + "; ".join(skipped))
     if not parts:
         return
+    if provs:
+        _provenance_table(pd.concat(provs, ignore_index=True), "Equity")
     long = parts[0]
     for q in parts[1:]:
         long = FN.merge_history(long, q)
@@ -1410,7 +1470,7 @@ def _fortnight_batch(ups, hist_):
 
 
 def _fortnight_panel():
-    """Upload box + saved-fortnight manager (remove / download)."""
+    """Upload box + saved-fortnight manager (7-day undo / download)."""
     hist_ = fn_history()
     fns = FN.fortnights(hist_)
     _msg = st.session_state.pop("fn_msg", None)
@@ -1429,11 +1489,18 @@ def _fortnight_panel():
             _fortnight_batch(ups, hist_)
         if fns:
             st.markdown("**Saved fortnights:** " + ", ".join(fns))
-            drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")
+            _today = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None)
+            undo = FN.undoable_fortnights(hist_, _today)
             c1, c2 = st.columns(2)
-            if c1.button("Remove selected", key="fn_remove") and drop:
-                FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
-                st.rerun()
+            if undo:
+                with c1.popover(f"Undo a recent upload ({len(undo)})"):
+                    st.caption(f"Saved in the last {FN.UNDO_DAYS} days, so it can still be undone. Anything older is permanent.")
+                    drop = st.multiselect("Fortnight(s) to undo", undo, key="fn_drop")
+                    if st.button("Undo selected", key="fn_remove") and drop:
+                        FN.save_history(E.DATA_DIR, FN.undo_recent(hist_, drop, _today))
+                        st.rerun()
+            else:
+                c1.caption(f"Saved fortnights are permanent. A new upload can be undone for {FN.UNDO_DAYS} days after saving.")
             c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
                                "fortnightly_flows.csv", "text/csv", key="fn_dl")
             st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "

@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 HISTORY_NAME = "fortnightly_flows.csv"
+EXTRA_COLS = ["Source", "SavedAt"]     # where the number came from (file | block | currency | category | Excel cell), and when it was saved
 HISTORY_COLS = ["Fortnight", "Sector", "Value", "Kind"]       # Kind: "flow" (net buy/sell), "holding" (flow = change) or "auc"
 NON_SECTORS = {"sovereign", "others", "other", "grand total", "total"}   # in the NSDL file but not stock sectors
 QUADRANTS = ["Leading", "Improving", "Weakening", "Lagging"]
@@ -230,6 +231,18 @@ def build_long(tbl: pd.DataFrame, sector_col, value_col=None, fortnight=None, wi
     return out.groupby(["Fortnight", "Sector", "Kind"], as_index=False, sort=True)["Value"].sum()[HISTORY_COLS]
 
 
+ALL_COLS = HISTORY_COLS + EXTRA_COLS
+
+
+def _extras(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    for c in EXTRA_COLS:
+        if c not in out.columns:
+            out[c] = ""
+        out[c] = out[c].fillna("").astype(str)
+    return out[ALL_COLS]
+
+
 def history_path(data_dir: str) -> str:
     return os.path.join(data_dir, HISTORY_NAME)
 
@@ -238,10 +251,10 @@ def load_history(data_dir: str) -> pd.DataFrame:
     try:
         h = pd.read_csv(history_path(data_dir), keep_default_na=False, na_values=[""])
     except (FileNotFoundError, pd.errors.EmptyDataError):
-        return pd.DataFrame(columns=HISTORY_COLS)
+        return pd.DataFrame(columns=ALL_COLS)
     if not set(HISTORY_COLS).issubset(h.columns):
-        return pd.DataFrame(columns=HISTORY_COLS)
-    h = h[HISTORY_COLS].copy()
+        return pd.DataFrame(columns=ALL_COLS)
+    h = _extras(h)
     h["Fortnight"] = pd.to_datetime(h["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
     h["Value"] = pd.to_numeric(h["Value"], errors="coerce")
     return h.dropna(subset=["Fortnight", "Value"]).reset_index(drop=True)
@@ -249,10 +262,10 @@ def load_history(data_dir: str) -> pd.DataFrame:
 
 def merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     """A re-upload of the same fortnight replaces that fortnight's rows (same sector) instead of adding to them."""
-    frames = [f for f in (old, new) if f is not None and not f.empty]
+    frames = [_extras(f) for f in (old, new) if f is not None and not f.empty]
     if not frames:
-        return pd.DataFrame(columns=HISTORY_COLS)
-    both = pd.concat(frames, ignore_index=True)[HISTORY_COLS]
+        return pd.DataFrame(columns=ALL_COLS)
+    both = pd.concat(frames, ignore_index=True)
     both = both.drop_duplicates(["Fortnight", "Sector", "Kind"], keep="last")
     return both.sort_values(["Fortnight", "Sector", "Kind"]).reset_index(drop=True)
 
@@ -260,12 +273,33 @@ def merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
 def save_history(data_dir: str, hist: pd.DataFrame) -> None:
     os.makedirs(data_dir, exist_ok=True)
     tmp = history_path(data_dir) + ".tmp"
-    hist[HISTORY_COLS].to_csv(tmp, index=False)
+    _extras(hist).to_csv(tmp, index=False)
     os.replace(tmp, history_path(data_dir))
 
 
 def drop_fortnights(hist: pd.DataFrame, dates) -> pd.DataFrame:
     return hist[~hist["Fortnight"].isin(list(dates))].reset_index(drop=True)
+
+
+UNDO_DAYS = 7
+
+
+def _recent_mask(hist: pd.DataFrame, today, days: int = UNDO_DAYS) -> pd.Series:
+    sv = pd.to_datetime(hist["SavedAt"], errors="coerce") if "SavedAt" in hist.columns else pd.Series(pd.NaT, index=hist.index)
+    return sv.notna() & (sv >= pd.Timestamp(today).normalize() - pd.Timedelta(days=days))
+
+
+def undoable_fortnights(hist: pd.DataFrame, today, days: int = UNDO_DAYS) -> list:
+    """Fortnights whose rows were saved in the last `days` days. Anything older (or from before this rule) is permanent."""
+    if hist is None or hist.empty:
+        return []
+    return sorted(hist.loc[_recent_mask(hist, today, days), "Fortnight"].unique().tolist())
+
+
+def undo_recent(hist: pd.DataFrame, dates, today, days: int = UNDO_DAYS) -> pd.DataFrame:
+    """Removes only rows of the given fortnights that were saved within the undo window; older rows stay."""
+    kill = hist["Fortnight"].isin(list(dates)) & _recent_mask(hist, today, days)
+    return hist[~kill].reset_index(drop=True)
 
 
 def fortnights(hist: pd.DataFrame) -> list:
@@ -508,7 +542,7 @@ def parse_nsdl(raw: pd.DataFrame):
         rows.append((i, name))
     if not rows or not cats:
         return None
-    return {"raw": raw, "blocks": blocks, "cats": cats, "rows": rows, "layout": "nsdl"}
+    return {"raw": raw, "blocks": blocks, "cats": cats, "rows": rows, "layout": "nsdl", "sector_col": sector_col, "hdr": hdr}
 
 
 def nsdl_describe(parsed: dict) -> str:
@@ -518,11 +552,24 @@ def nsdl_describe(parsed: dict) -> str:
     return f"fortnights ending {f(net)}; AUC on {f(auc)}"
 
 
-def nsdl_long(parsed: dict, category: str = "Equity", skip_non_sectors: bool = True) -> pd.DataFrame:
-    """Long rows (Fortnight, Sector, Value, Kind) for one instrument category: Kind 'flow' for each Net Investment block,
-    'auc' for each AUC block. Sovereign / Others / totals are left out (they are not stock sectors)."""
+def col_letter(j: int) -> str:
+    """0-based column index -> Excel letters (0 -> A, 26 -> AA, 50 -> AY)."""
+    j, out = int(j), ""
+    while True:
+        j, r = divmod(j, 26)
+        out = chr(65 + r) + out
+        if j == 0:
+            return out
+        j -= 1
+
+
+def nsdl_long(parsed: dict, category: str = "Equity", skip_non_sectors: bool = True, file_name: str = "") -> pd.DataFrame:
+    """Long rows (Fortnight, Sector, Value, Kind, Source) for one instrument category: Kind 'flow' for each Net Investment
+    block, 'auc' for each AUC block. Sovereign / Others / totals are left out (they are not stock sectors). Source says
+    exactly where each number sits in the Excel: file | block title | IN INR Cr. | category | cell (e.g. AY5)."""
+    cols = HISTORY_COLS + ["Source"]
     if not parsed or category not in parsed["cats"]:
-        return pd.DataFrame(columns=HISTORY_COLS)
+        return pd.DataFrame(columns=cols)
     off, raw, out = parsed["cats"][category], parsed["raw"], []
     for b in parsed["blocks"]:
         for i, name in parsed["rows"]:
@@ -531,7 +578,84 @@ def nsdl_long(parsed: dict, category: str = "Equity", skip_non_sectors: bool = T
             v = _num(raw.iat[i, b["col"] + off])
             if not np.isnan(v):
                 out.append({"Fortnight": b["date"].strftime("%Y-%m-%d"), "Sector": name, "Value": v,
-                            "Kind": "flow" if b["kind"] == "net" else "auc"})
+                            "Kind": "flow" if b["kind"] == "net" else "auc",
+                            "Source": f"{file_name or 'file'} | {b['title']} | IN INR Cr. | {category} | "
+                                      f"{col_letter(b['col'] + off)}{i + 1}"})
     if not out:
-        return pd.DataFrame(columns=HISTORY_COLS)
-    return pd.DataFrame(out).groupby(["Fortnight", "Sector", "Kind"], as_index=False)["Value"].sum()[HISTORY_COLS]
+        return pd.DataFrame(columns=cols)
+    return (pd.DataFrame(out).groupby(["Fortnight", "Sector", "Kind"], as_index=False)
+            .agg(Value=("Value", "sum"), Source=("Source", "first")))[cols]
+
+
+def nsdl_provenance(parsed: dict, category: str = "Equity", file_name: str = "") -> pd.DataFrame:
+    """What exactly was read, block by block, with a check against the file's own 'Grand Total' row."""
+    cols = ["File", "Block in the file", "Used as", "Excel column", "Sector rows", "Sectors add up to", "File's Grand Total", "Check"]
+    if not parsed or category not in parsed["cats"]:
+        return pd.DataFrame(columns=cols)
+    off, raw = parsed["cats"][category], parsed["raw"]
+    rows = parsed["rows"]
+    sc = parsed.get("sector_col", 1)
+    total_row = None
+    for i in range(rows[-1][0] + 1, min(len(raw), rows[-1][0] + 4)):
+        v = _cell(raw, i, sc)
+        if v is not None and _TOTAL_RE.match(clean_sector_name(v)):
+            total_row = i
+            break
+    out = []
+    for b in parsed["blocks"]:
+        j = b["col"] + off
+        vals = [_num(raw.iat[i, j]) for i, _n in rows]
+        ssum = float(np.nansum(vals))
+        grand = _num(raw.iat[total_row, j]) if total_row is not None else np.nan
+        ok = (not np.isnan(grand)) and abs(ssum - grand) <= max(5.0, abs(grand) * 0.001)
+        out.append({"File": file_name, "Block in the file": b["title"],
+                    "Used as": "Fortnight net flow (₹ Cr)" if b["kind"] == "net" else "Assets under custody (₹ Cr)",
+                    "Excel column": col_letter(j), "Sector rows": f"{rows[0][0] + 1} to {rows[-1][0] + 1}",
+                    "Sectors add up to": round(ssum, 1),
+                    "File's Grand Total": None if np.isnan(grand) else round(grand, 1),
+                    "Check": "OK" if ok else ("no total row" if np.isnan(grand) else "DIFFERENT")})
+    return pd.DataFrame(out, columns=cols)
+
+
+_PERIOD_RE = re.compile(r"net\s+investment\s+(.+)", re.I)
+
+
+def sector_detail(hist: pd.DataFrame, sector: str):
+    """Everything saved for one NSDL sector, newest first: (fortnights table, months table).
+    Fortnights: period, ending date, net ₹ Cr, % of AUC, AUC, run of buying fortnights and its running total, Excel source.
+    Months: net ₹ Cr per calendar month and whether both fortnights are in the data."""
+    fcols = ["Period", "Fortnight_end", "Net_Cr", "Pct_AUC", "AUC_Cr", "In_a_row", "Running_Cr", "Source"]
+    mcols = ["Month", "Net_Cr", "Pct_AUC", "Fortnights", "Complete"]
+    m = flows_table(hist)
+    if m.empty or sector not in m.index:
+        return pd.DataFrame(columns=fcols), pd.DataFrame(columns=mcols)
+    row = m.loc[sector].dropna()
+    pct = pct_table(hist, m)
+    prow = pct.loc[sector] if pct is not None and sector in pct.index else pd.Series(dtype=float)
+    a = hist[(hist.Kind == "auc") & (hist.Sector == sector)]
+    a_dates = [pd.Timestamp(d) for d in a.Fortnight]
+    src = {}
+    for _, r in hist[(hist.Kind == "flow") & (hist.Sector == sector)].iterrows():
+        src[r.Fortnight] = str(r.get("Source", "") or "")
+    rows, streak, running = [], 0, 0.0
+    for d, v in row.items():                                   # oldest -> newest, so the run can be counted
+        streak, running = (streak + 1, running + float(v)) if v > 0 else (0, 0.0)
+        sd = src.get(d, "")
+        parts = sd.split(" | ")
+        title = parts[1] if len(parts) > 1 else ""
+        mt = _PERIOD_RE.search(title)
+        near = [(abs((pd.Timestamp(d) - x).days), x) for x in a_dates if abs((pd.Timestamp(d) - x).days) <= 20]
+        auc = float(a.loc[a.Fortnight == min(near)[1].strftime("%Y-%m-%d"), "Value"].iloc[0]) if near else np.nan
+        rows.append({"Period": (mt.group(1).strip() if mt else ""), "Fortnight_end": d, "Net_Cr": round(float(v), 1),
+                     "Pct_AUC": round(float(prow.get(d, np.nan)), 2) if d in prow.index and pd.notna(prow.get(d)) else np.nan,
+                     "AUC_Cr": round(auc, 0) if np.isfinite(auc) else np.nan, "In_a_row": streak,
+                     "Running_Cr": round(running, 1), "Source": sd})
+    f = pd.DataFrame(rows, columns=fcols).iloc[::-1].reset_index(drop=True)
+    g = f.assign(_m=pd.to_datetime(f.Fortnight_end).dt.to_period("M"))
+    mo = (g.groupby("_m").agg(Net_Cr=("Net_Cr", "sum"), Pct_AUC=("Pct_AUC", "sum"), Fortnights=("Net_Cr", "size"))
+          .sort_index(ascending=False).reset_index())
+    mo["Month"] = mo["_m"].dt.strftime("%b %Y")
+    mo["Net_Cr"] = mo["Net_Cr"].round(1)
+    mo["Pct_AUC"] = mo["Pct_AUC"].round(2)
+    mo["Complete"] = np.where(mo.Fortnights >= 2, "Both fortnights", "Only 1 of 2 fortnights in your data")
+    return f, mo[mcols]
