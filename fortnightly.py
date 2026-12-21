@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import difflib
 import io
+import json
 import os
+from datetime import date
 import re
 
 import numpy as np
@@ -266,6 +268,40 @@ def save_history(data_dir: str, hist: pd.DataFrame) -> None:
 
 def drop_fortnights(hist: pd.DataFrame, dates) -> pd.DataFrame:
     return hist[~hist["Fortnight"].isin(list(dates))].reset_index(drop=True)
+
+
+LOCK_DAYS = 7      # a saved fortnight can be removed / replaced only for this many days
+
+
+def load_stamps(data_dir: str) -> dict:
+    try:
+        with open(os.path.join(data_dir, "fortnight_saved.json")) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_stamps(data_dir: str, stamps: dict) -> None:
+    os.makedirs(data_dir, exist_ok=True)
+    with open(os.path.join(data_dir, "fortnight_saved.json"), "w") as fh:
+        json.dump(stamps, fh)
+
+
+def days_left(stamps: dict, fortnight: str, today: date) -> int:
+    """Days for which this fortnight can still be changed. No stamp (older data) = locked."""
+    try:
+        return max(0, LOCK_DAYS - (today - date.fromisoformat(stamps[fortnight])).days)
+    except (KeyError, ValueError, TypeError):
+        return 0
+
+
+def unlocked_rows(hist: pd.DataFrame, new: pd.DataFrame, stamps: dict, today: date) -> pd.DataFrame:
+    """Drop the rows of `new` that would overwrite a locked fortnight."""
+    if hist is None or hist.empty or new.empty:
+        return new
+    have = set(zip(hist.Fortnight, hist.Kind))
+    keep = [(f, k) not in have or days_left(stamps, f, today) > 0 for f, k in zip(new.Fortnight, new.Kind)]
+    return new[pd.Series(keep, index=new.index)]
 
 
 def fortnights(hist: pd.DataFrame) -> list:
