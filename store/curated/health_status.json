@@ -1,0 +1,18 @@
+{
+  "fortnightly_vault": {
+    "source": "fortnightly_vault",
+    "status": "OK",
+    "detail": "7 periods archived",
+    "asof": "2026-10-31",
+    "row_count": 316,
+    "updated_at": "2026-12-21 19:19 IST"
+  },
+  "index_liquidity": {
+    "source": "index_liquidity",
+    "status": "OK",
+    "detail": "RISK-ON / BROAD ACCUMULATION",
+    "asof": "2026-12-17",
+    "row_count": 1210,
+    "updated_at": "2026-12-21 19:19 IST"
+  }
+}

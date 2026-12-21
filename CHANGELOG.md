@@ -1,3 +1,10 @@
+## v29 (Modular Fault-Isolated Architecture + Fortnightly Vault)
+- Added `services/health_registry.py`: tracks OK/STALE/FAILED per source so one broken feed does not crash other tabs.
+- Added `adapters/fortnightly_adapter.py`: atomic save on upload (SHA256 dedup + raw archive in `store/raw/fortnightly/`) and guaranteed full-history preview across all uploaded fortnights.
+- Added `adapters/index_liquidity_adapter.py`: lightweight Nifty/Sensex breadth & liquidity regime card (no stock F&O dependency).
+- Added `adapters/delivery_mto_adapter.py`: safe delivery conviction scoring helper for swing/long-term accumulation.
+- Bumped `version.py` to `29`.
+
 ## v21 - NSDL fortnightly file understood, two bugs fixed
 - **Your NSDL file is read directly** (`fortnightly.parse_nsdl`). Layout verified on the five real files (Jul 31, Sep 15,
   Sep 30, Oct 15, Oct 31): each file holds AUC at the start, net investment of the two fortnights, and AUC at the end, in
