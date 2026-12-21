@@ -86,3 +86,64 @@ def return_between(df: pd.DataFrame, d0, d1) -> float:
         return float((b / a - 1) * 100) if pd.notna(a) and pd.notna(b) and a > 0 else float("nan")
     except Exception:
         return float("nan")
+
+
+# ----------------------------------------------------------------------------- many indices side by side
+# (name, Yahoo symbol, group, the NSE-style sector it stands for, or "")
+INDEXES = [
+    ("Nifty 50", "^NSEI", "Broad", ""), ("Sensex", "^BSESN", "Broad", ""),
+    ("Nifty Next 50", "^NSMIDCP", "Broad", ""), ("Nifty Midcap 100", "NIFTY_MIDCAP_100.NS", "Broad", ""),
+    ("Nifty Smallcap 100", "^CNXSC", "Broad", ""),
+    ("Bank Nifty", "^NSEBANK", "Sector", "Financial Services"), ("Nifty Fin Service", "NIFTY_FIN_SERVICE.NS", "Sector", "Financial Services"),
+    ("Nifty PSU Bank", "^CNXPSUBANK", "Sector", "Financial Services"),
+    ("Nifty IT", "^CNXIT", "Sector", "Information Technology"), ("Nifty Auto", "^CNXAUTO", "Sector", "Automobile and Auto Components"),
+    ("Nifty Pharma", "^CNXPHARMA", "Sector", "Healthcare"), ("Nifty FMCG", "^CNXFMCG", "Sector", "Fast Moving Consumer Goods"),
+    ("Nifty Metal", "^CNXMETAL", "Sector", "Metals & Mining"), ("Nifty Realty", "^CNXREALTY", "Sector", "Realty"),
+    ("Nifty Energy", "^CNXENERGY", "Sector", "Oil, Gas & Consumable Fuels"), ("Nifty Media", "^CNXMEDIA", "Sector", "Media, Entertainment & Publication"),
+    ("Nifty Infra", "^CNXINFRA", "Sector", "Construction"), ("Nifty PSE", "^CNXPSE", "Theme", ""),
+    ("Nifty Consumption", "^CNXCONSUM", "Theme", ""),
+]
+
+
+def fetch_index_closes(symbols, period: str = "1y") -> pd.DataFrame:
+    """Daily closes of several indices in one download: columns = Yahoo symbols. Missing ones are simply absent."""
+    try:
+        import yfinance as yf
+        df = yf.download(list(symbols), period=period, interval="1d", auto_adjust=True, progress=False, threads=True)
+        if df is None or df.empty:
+            return pd.DataFrame()
+        close = df["Close"] if isinstance(df.columns, pd.MultiIndex) else df[["Close"]].rename(columns={"Close": list(symbols)[0]})
+        close.index = pd.to_datetime(close.index).tz_localize(None).normalize()
+        return close.dropna(how="all")
+    except Exception:
+        return pd.DataFrame()
+
+
+def index_table(closes: pd.DataFrame, asof=None) -> pd.DataFrame:
+    """Return table per index: Last, 1D / 1W / 1M / 3M %, vs 50 DMA %, 1M relative to Nifty 50. Indices with too little
+    data are left out. `asof` cuts bars after the bhavcopy date so every row refers to the same session."""
+    cols = ["Index", "Group", "Sector", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "vs_50DMA", "RS_1M", "Trend"]
+    if closes is None or closes.empty:
+        return pd.DataFrame(columns=cols)
+    if asof is not None:
+        closes = closes[closes.index <= pd.Timestamp(asof)]
+    rows = []
+    for name, sym, grp, sec in INDEXES:
+        if sym not in closes.columns:
+            continue
+        c = closes[sym].dropna().astype(float).values
+        n = len(c)
+        if n < 25:
+            continue
+        r = lambda k: (c[-1] / c[-1 - k] - 1) * 100 if n > k else np.nan
+        d50 = float(c[-50:].mean()) if n >= 50 else np.nan
+        rows.append({"Index": name, "Group": grp, "Sector": sec, "Last": round(float(c[-1]), 2), "Ret_1D": round(r(1), 2),
+                     "Ret_1W": round(r(5), 2), "Ret_1M": round(r(21), 2), "Ret_3M": round(r(63), 2),
+                     "vs_50DMA": round((c[-1] / d50 - 1) * 100, 2) if np.isfinite(d50) else np.nan})
+    out = pd.DataFrame(rows, columns=[c for c in cols if c not in ("RS_1M", "Trend")])
+    if out.empty:
+        return pd.DataFrame(columns=cols)
+    base = out.loc[out.Index == "Nifty 50", "Ret_1M"]
+    out["RS_1M"] = (out.Ret_1M - float(base.iloc[0])).round(2) if len(base) else np.nan
+    out["Trend"] = np.where(out.vs_50DMA > 0, "Above 50 DMA", np.where(out.vs_50DMA <= 0, "Below 50 DMA", ""))
+    return out[cols]

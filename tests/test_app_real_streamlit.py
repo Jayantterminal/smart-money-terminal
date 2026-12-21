@@ -154,4 +154,50 @@ def test_continuous_buying_and_sector_drilldown(snap_env, monkeypatch):
     assert not at.exception, [e.value for e in at.exception]
     txt = _texts(at)
     assert "Continuous FPI buying" in txt and "3+ months of continuous FPI buying" in txt
-    assert "where the money went" in txt
+    assert "where the money went" not in txt                       # nothing opens until a row is tapped
+    at.session_state["cb_tbl"] = {"selection": {"rows": [], "columns": [], "cells": [(0, 0)]}}     # tap the first row
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert "where the money went" in _texts(at)
+
+
+def test_stock_page_shows_only_search_until_a_stock_is_chosen(snap_env, monkeypatch):
+    at = _run(monkeypatch, nav="Stock")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Why it is flagged" not in _texts(at) and "Big-money footprint" not in _texts(at)
+    at2 = _run(monkeypatch, nav="Stock", stock_pick="ACC00")
+    assert not at2.exception, [e.value for e in at2.exception]
+    assert "Big-money footprint" in _texts(at2)
+
+
+def test_tick_filter_hides_unticked_values(snap_env, monkeypatch):
+    for fn in ("screener.csv.gz", "bh10.csv.gz"):
+        f = os.path.join(snap_env, "snapshot", fn)
+        d = pd.read_csv(f)
+        d["Sector"] = ["Alpha" if i % 2 else "Beta" for i in range(len(d))]
+        d.to_csv(f, index=False, compression="gzip")
+    at = _run(monkeypatch, screen="climbers")
+    assert not at.exception, [e.value for e in at.exception]
+    boxes = [c for c in at.checkbox if str(c.key).startswith("flt_") and str(c.key).endswith("_Sector_Alpha")]
+    assert boxes, [str(c.key) for c in at.checkbox][:10]
+    n_all = len(at.dataframe[0].value)
+    boxes[0].uncheck().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert len(at.dataframe[0].value) < n_all                      # the unticked sector's rows are gone
+
+
+def test_indices_view_compares_and_cross_checks(snap_env, monkeypatch):
+    import market as M
+    import numpy as np
+    idx = pd.bdate_range(end="2026-12-18", periods=120)
+    closes = pd.DataFrame({"^NSEI": np.linspace(100, 110, 120), "^BSESN": np.linspace(100, 108, 120),
+                           "^CNXIT": np.linspace(100, 130, 120), "^NSEBANK": np.linspace(100, 90, 120)}, index=idx)
+    monkeypatch.setattr(M, "fetch_index_closes", lambda *a, **k: closes)
+    at = _run(monkeypatch, nav="Market", mkt="Indices")
+    assert not at.exception, [e.value for e in at.exception]
+    df = at.dataframe[0].value
+    assert {"Sensex", "Bank Nifty", "Nifty IT", "Nifty 50"} <= set(df["Index"])
+    assert "Verdict" in df.columns and "Delivery_Flow_1M" in df.columns
+    monkeypatch.setattr(M, "fetch_index_closes", lambda *a, **k: pd.DataFrame())
+    at2 = _run(monkeypatch, nav="Market", mkt="Indices")
+    assert not at2.exception, [e.value for e in at2.exception]

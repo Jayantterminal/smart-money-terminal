@@ -14,6 +14,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
+import pandas as pd
 import requests
 
 _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -159,6 +160,70 @@ def fetch_market_caps(max_pages: int = 8) -> dict:
         if len(got) < MCAP_PAGE * 0.5 and page > 0:            # a short page = the end of the list
             break
     return out
+
+
+# ------------------------------------------------------------------ Sector for stocks NSE's index lists do not cover
+# TradingView's coarse sector -> the NSE-style sector names this app (and the NSDL sector report) use.
+TV_SECTOR_TO_NSE = {
+    "Finance": "Financial Services", "Technology Services": "Information Technology",
+    "Electronic Technology": "Capital Goods", "Health Technology": "Healthcare", "Health Services": "Healthcare",
+    "Process Industries": "Chemicals", "Producer Manufacturing": "Capital Goods",
+    "Consumer Non-Durables": "Fast Moving Consumer Goods", "Consumer Durables": "Consumer Durables",
+    "Consumer Services": "Consumer Services", "Retail Trade": "Consumer Services",
+    "Distribution Services": "Services", "Commercial Services": "Services", "Transportation": "Services",
+    "Communications": "Telecommunication", "Energy Minerals": "Oil, Gas & Consumable Fuels",
+    "Non-Energy Minerals": "Metals & Mining", "Industrial Services": "Construction", "Utilities": "Power",
+}
+SECTOR_EXTRA_CSV = "sector_extra.csv"
+
+
+def parse_tv_sectors(js: dict) -> dict:
+    """{NSE symbol: NSE-style sector} from one scanner page (columns: name, sector). Unknown / odd sectors are skipped."""
+    out = {}
+    try:
+        for row in js["data"]:
+            name, sec = row["d"][0], row["d"][1]
+            mapped = TV_SECTOR_TO_NSE.get(str(sec))
+            if name and mapped:
+                out[str(name).upper()] = mapped
+    except Exception:
+        return {}
+    return out
+
+
+def fetch_tv_sectors(max_pages: int = 8) -> dict:
+    out: dict = {}
+    for page in range(max_pages):
+        body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"}],
+                "options": {"lang": "en"}, "markets": ["india"],
+                "symbol": {"query": {"types": ["stock"]}, "tickers": []},
+                "columns": ["name", "sector"],
+                "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc"},
+                "range": [page * MCAP_PAGE, (page + 1) * MCAP_PAGE]}
+        try:
+            r = requests.post("https://scanner.tradingview.com/india/scan", timeout=TIMEOUT * 2,
+                              headers={"User-Agent": _UA, "Content-Type": "application/json"}, json=body)
+            if r.status_code != 200:
+                break
+            got = parse_tv_sectors(r.json())
+        except Exception:
+            break
+        if not got:
+            break
+        out.update(got)
+    return out
+
+
+def refresh_sector_extra(data_dir: str) -> int:
+    """Daily job: store TradingView sectors in data/sector_extra.csv (used ONLY for stocks the NSE lists do not cover).
+    A failed or tiny download keeps the old file. Returns rows stored."""
+    got = fetch_tv_sectors()
+    if len(got) < 300:
+        return 0
+    import os
+    os.makedirs(data_dir, exist_ok=True)
+    pd.DataFrame({"Symbol": list(got), "Sector": list(got.values())}).to_csv(os.path.join(data_dir, SECTOR_EXTRA_CSV), index=False)
+    return len(got)
 
 
 def add_market_cap(df, caps: dict | None = None, sym_col: str = "Symbol"):

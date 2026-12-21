@@ -1,5 +1,5 @@
 """
-app.py - Smart Money Terminal (v27)
+app.py - Smart Money Terminal (v28)
 
 Design rules
   * no sidebar, no filter forms: every screen is a ready list, one tap away
@@ -408,7 +408,7 @@ if _n_excl:
     _notes.append(f"{_n_excl} BE / trade-to-trade stocks excluded (their delivery % is forced).")
 if info.get("invalid", 0):
     _notes.append(f"{info['invalid']} invalid bhavcopy rows dropped.")
-if _notes:
+if _notes and nav == "Market":
     st.markdown('<div class="sec">Data notes</div>', unsafe_allow_html=True)
     for n_ in _notes:
         st.markdown(f"- {n_}")
@@ -509,8 +509,43 @@ def _pick(key, syms):
         st.session_state["_nonce"] = st.session_state.get("_nonce", 0) + 1
 
 
+def tick_filter(d, cols, key, max_values=40):
+    """Excel-style tick-box filter above a table: for each given text column every value gets a tick box (all ticked =
+    no filter). Returns the filtered frame. Columns with too many different values are skipped."""
+    cols = [c for c in cols if c in d.columns and 1 < d[c].dropna().astype(str).nunique() <= max_values]
+    if not cols:
+        return d
+    keep = pd.Series(True, index=d.index)
+    boxes = {}
+    for c in cols:
+        vals = sorted(d[c].dropna().astype(str).unique())
+        boxes[c] = [(v, f"flt_{key}_{c}_{v}") for v in vals]
+    n_off = sum(1 for c in cols for _v, k in boxes[c] if st.session_state.get(k) is False)
+    with st.popover(f"Filter{f' ({n_off} hidden)' if n_off else ''}"):
+        for c in cols:
+            def _all(c=c, v=True):
+                for _x, k in boxes[c]:
+                    st.session_state[k] = v
+            h1, h2, h3 = st.columns([3, 1, 1])
+            h1.markdown(f"**{COLS[c][0] if c in COLS else c}**")
+            h2.button("All", key=f"fa_{key}_{c}", on_click=_all, kwargs={"c": c, "v": True})
+            h3.button("None", key=f"fn_{key}_{c}", on_click=_all, kwargs={"c": c, "v": False})
+            grid = st.columns(3 if len(boxes[c]) > 6 else 2)
+            for i, (v, k) in enumerate(boxes[c]):
+                grid[i % len(grid)].checkbox(v, value=True, key=k)
+    for c in cols:
+        off = [v for v, k in boxes[c] if st.session_state.get(k) is False]
+        if off:
+            keep &= ~d[c].astype(str).isin(off)
+    out = d[keep]
+    if len(out) < len(d):
+        st.caption(f"Showing {len(out)} of {len(d)} rows (filter on).")
+    return out
+
+
 def stock_table(d, name, kind="buy", max_height=640):
     view = U.prepare_view(d).reset_index(drop=True)
+    view = tick_filter(view, ["Signal", "Footprint", "Entry_Status", "Fresh", "Age", "Sector"], f"{name}_{st.session_state.get('_nonce', 0)}").reset_index(drop=True)
     keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS}[kind] if c in view.columns]
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
     syms = tuple(view.Symbol)
@@ -1057,31 +1092,43 @@ def active_good_sectors():
     return set(), "no sector data"
 
 
-def _quad_chart(sec, xcol, ycol, xtitle, ytitle, hover, key, pad_x=0.0, pad_y=0.0, sizes=None):
-    """Quadrant scatter: sector flow (x) against its change (y), one colour per quadrant."""
-    xs = sec[xcol].replace([np.inf, -np.inf], np.nan).dropna()
-    ys = sec[ycol].replace([np.inf, -np.inf], np.nan).dropna()
-    if xs.empty or ys.empty:
-        c_note("Not enough data for the chart yet.")
+def _flow_heatmap(hist_, key, last_n=8):
+    """Sector x fortnight heatmap of FPI net flow (% of AUC when AUC is known, else amount). Green = buying, red =
+    selling; a row that is green all the way across is continuous buying."""
+    m = FN.flows_table(hist_)
+    if m.empty:
+        c_note("Not enough data for the heatmap yet.")
         return
-    px_ = max(abs(xs.min()), abs(xs.max())) * 1.15 + pad_x
-    py_ = max(abs(ys.min()), abs(ys.max())) * 1.15 + pad_y
-    sz = sizes if sizes is not None else pd.Series(22.0, index=sec.index)
-    fig = go.Figure()
-    for qn, col in QCOL.items():
-        m_ = sec.Quadrant == qn
-        if not m_.any():
-            continue
-        s = sec[m_]
-        fig.add_trace(go.Scatter(
-            x=s[xcol], y=s[ycol], mode="markers+text", text=s.Sector, textposition="top center",
-            textfont=dict(size=12, color="#000000"), name=qn,
-            marker=dict(size=np.clip(sz[m_], 16, 42), color=col, opacity=0.9, line=dict(color="#ffffff", width=1.5)),
-            hovertemplate=hover))
-    fig.add_vline(x=0, line_color="#6b7280"); fig.add_hline(y=0, line_color="#6b7280")
-    fig.update_layout(height=470, margin=dict(l=10, r=10, t=10, b=10),
-                      xaxis=dict(title=xtitle, range=[-px_, px_]), yaxis=dict(title=ytitle, range=[-py_, py_]),
-                      legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center", font=dict(color="#000000", size=13)))
+    pct = FN.pct_table(hist_, m)
+    z = (pct if pct is not None and pct.notna().sum().sum() >= max(3, m.size // 3) else m).copy()
+    unit = "% of AUC" if z is not m and pct is not None and z.equals(pct) else "₹ Cr"
+    z = z[sorted(z.columns)[-last_n:]]
+    z = z.loc[z.notna().any(axis=1)]
+    z = z.assign(_o=z.iloc[:, -3:].mean(axis=1)).sort_values("_o", ascending=True).drop(columns="_o")      # best on top
+    cap = float(np.nanpercentile(np.abs(z.values), 95)) or 1.0
+    labels = [pd.Timestamp(c).strftime("%d %b") for c in z.columns]
+    fig = go.Figure(go.Heatmap(
+        z=z.values, x=labels, y=list(z.index), zmid=0, zmin=-cap, zmax=cap,
+        colorscale=[[0, "#b91c1c"], [0.5, "#ffffff"], [1, "#15803d"]],
+        text=np.where(np.isfinite(z.values), np.round(z.values, 1 if unit == "₹ Cr" else 2).astype(str), ""),
+        texttemplate="%{text}", textfont=dict(size=12, color="#000000"), xgap=2, ygap=2,
+        hovertemplate="<b>%{y}</b><br>%{x}: %{z:+.2f} " + unit + "<extra></extra>", colorbar=dict(title=unit)))
+    fig.update_layout(height=max(320, 26 * len(z) + 90), margin=dict(l=10, r=10, t=10, b=10),
+                      xaxis=dict(side="top", type="category"), yaxis=dict(automargin=True))
+    style_fig(fig)
+    st.plotly_chart(fig, width="stretch", theme=None, key=key)
+    st.caption(f"Each box = one fortnight's FPI net flow ({unit}). Green all across = continuous buying; sorted by the last 3 fortnights.")
+
+
+def _flow_bar(sec, col, title, key):
+    d = sec[["Sector", col, "Quadrant"]].dropna().sort_values(col, ascending=True)
+    fig = go.Figure(go.Bar(x=d[col], y=d.Sector, orientation="h",
+                           marker_color=[QCOL.get(q, "#9ca3af") for q in d.Quadrant],
+                           text=[f"{v:+.1f}" for v in d[col]], textposition="outside", textfont=dict(color="#000000", size=12),
+                           hovertemplate="<b>%{y}</b><br>%{x:+.1f}<extra></extra>"))
+    fig.update_layout(height=max(320, 24 * len(d) + 70), margin=dict(l=10, r=40, t=10, b=10), xaxis=dict(title=title),
+                      yaxis=dict(automargin=True))
+    fig.add_vline(x=0, line_color="#6b7280")
     style_fig(fig)
     st.plotly_chart(fig, width="stretch", theme=None, key=key)
 
@@ -1096,17 +1143,15 @@ def _sectors_delivery():
         return
     qc = sec.groupby("Quadrant").size().to_dict()
     chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
-    st.markdown('<div class="hint">Net buy flow (x) and its change vs the previous two months (y), from delivery data. '
-                'Leading and Improving sectors are where institutions are adding.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="hint">Bars = net buy flow of the last month from delivery data (green = Leading / Improving, '
+                'red = Lagging). Leading and Improving sectors are where institutions are adding.</div>', unsafe_allow_html=True)
     try:
-        _quad_chart(sec, "Flow_1M", "Flow_Chg", "Net buy flow, 1M (%)", "Change vs prior 2M (pts)",
-                    "<b>%{text}</b><br>Flow 1M: %{x:+.1f}%<br>Change vs prior 2M: %{y:+.1f} pts<extra></extra>",
-                    "sec_chart", pad_x=5, pad_y=3, sizes=sec.Stocks * 1.2 + 12)
+        _flow_bar(sec, "Flow_1M", "Net buy flow, last month (%)", "sec_bar")
     except Exception as ex:
         c_warn(f"Chart unavailable: {ex}")
 
     show = [c for c in ["Sector", "Quadrant", "Flow_1M", "Flow_Chg", "Acc_Pct", "Stocks", "Ret_1M"] if c in sec.columns]
-    sv = sec.sort_values("Flow_Chg", ascending=False).reset_index(drop=True)
+    sv = tick_filter(sec.sort_values("Flow_Chg", ascending=False).reset_index(drop=True), ["Quadrant"], "secd").reset_index(drop=True)
     cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
            "Quadrant": st.column_config.TextColumn("Quadrant"),
            "Flow_1M": st.column_config.NumberColumn("Net flow 1M"),
@@ -1133,12 +1178,12 @@ def _sectors_delivery():
 
 
 def _continuous_block(groups):
-    """Sectors with FPI buying in a row (NSDL fortnights) and a look inside the chosen one."""
+    """Sectors with FPI buying in a row (NSDL fortnights). Tap a row to look inside that sector."""
     cb = FP.continuous_buying(fn_history())
     if cb.empty:
         return
     st.markdown('<div class="sec">Continuous FPI buying</div>', unsafe_allow_html=True)
-    top = cb[cb.Streak >= 2]
+    top = cb[cb.Streak >= 2].reset_index(drop=True)
     if top.empty:
         c_note("No sector has two or more fortnights of net buying in a row in the saved history.")
         return
@@ -1148,13 +1193,24 @@ def _continuous_block(groups):
                f"fortnights ({top.Streak.max() / 2:.1f} months). A missing fortnight report breaks a run on purpose.")
     else:
         c_ok(f"{len(long_)} sector(s) with 3+ months of continuous FPI buying.")
-    v = top.rename(columns={"Streak": "Fortnights in a row", "Total_Cr": "Net buy (₹ Cr)", "Since": "Buying since"})
-    show_df(v[["Sector", "Fortnights in a row", "Months", "Net buy (₹ Cr)", "Buying since"]], hide_index=True,
-            width="content", height=U.table_height(len(v), max_px=300))
-    opts = [u for u in top.Sector if u in groups]
-    if opts:
-        pick = st.selectbox("Look inside a sector", opts, key="cb_pick")
-        _sector_footprint(pick, groups[pick], "cb")
+    v = top.rename(columns={"Streak": "Fortnights", "Total_Cr": "Net buy (₹ Cr)", "Since": "Buying since"})
+    v["Stocks here"] = [int(pool.Sector.isin(groups[u]).sum()) if u in groups else 0 for u in v.Sector]
+    cols_ = ["Sector", "Fortnights", "Months", "Net buy (₹ Cr)", "Buying since", "Stocks here"]
+    ev = st.dataframe(v[cols_], hide_index=True, width="stretch", height=U.table_height(len(v), max_px=420),
+                      on_select="rerun", selection_mode="single-cell", key="cb_tbl",
+                      column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True, width="large"),
+                                     "Fortnights": st.column_config.NumberColumn("Fortnights in a row", format="%d"),
+                                     "Months": st.column_config.NumberColumn("Months", format="%.1f"),
+                                     "Net buy (₹ Cr)": st.column_config.NumberColumn("Net buy (₹ Cr)", format="%,.0f"),
+                                     "Stocks here": st.column_config.NumberColumn("Stocks here", format="%d")})
+    st.caption("Tap a sector row to see which of its stocks carry the money.")
+    r_ = U.clicked_row(ev)
+    if r_ is not None and 0 <= r_ < len(v):
+        u = v.iloc[r_].Sector
+        if u in groups:
+            _sector_footprint(u, groups[u], "cb")
+        else:
+            c_note(f"'{u}' has no matching sector in this app's stock list (NSDL groups it differently), so its stocks cannot be listed.")
 
 
 def _sectors_excel():
@@ -1171,21 +1227,18 @@ def _sectors_excel():
     chips([(q, f"{int(qc.get(q, 0))} sectors", "", QCHIP[q]) for q in QCOL])
     _continuous_block(groups)
     unit = "as % of the sector's AUC (so big sectors do not win just by size)" if pct else "in the unit of your file"
-    st.markdown(f'<div class="hint">Latest fortnight ending {esc(rot.Latest_Date.iloc[0])}: net flow (x) and its change vs the '
-                f'previous fortnight (y), {unit}. {n_fn} fortnight(s) saved. '
+    _latest = pd.Timestamp(rot.Latest_Date.iloc[0])
+    st.markdown(f'<div class="hint">Latest fortnight ending {esc(rot.Latest_Date.iloc[0])}: net flow {unit}. {n_fn} fortnight(s) saved. '
                 'Leading and Improving sectors are where money is coming in (from your uploaded file).</div>', unsafe_allow_html=True)
+    _age = (pd.Timestamp(asof) - _latest).days
+    if _age > 25:
+        c_warn(f"The newest FPI fortnight in your history ended {_age} days ago ({_latest:%d %b %Y}). NSDL has published newer "
+               "reports: upload them below, otherwise this rotation is out of date.")
     if n_fn < 2:
         c_note("Only one fortnight uploaded: sectors are split by the sign of the flow. Upload the next fortnight to see "
                "Improving and Weakening sectors.")
     try:
-        if pct:
-            _quad_chart(rot, "Latest_Pct", "Change_Pct", "Net flow, latest fortnight (% of AUC)",
-                        "Change vs previous fortnight (pts)",
-                        "<b>%{text}</b><br>Latest: %{x:+.2f}% of AUC<br>Change: %{y:+.2f} pts<extra></extra>", "sec_chart_fn",
-                        pad_x=0.05, pad_y=0.05)
-        else:
-            _quad_chart(rot, "Latest", "Change", "Net flow, latest fortnight", "Change vs previous fortnight",
-                        "<b>%{text}</b><br>Latest: %{x:+,.0f}<br>Change: %{y:+,.0f}<extra></extra>", "sec_chart_fn")
+        _flow_heatmap(fn_history(), "sec_heat_fn")
     except Exception as ex:
         c_warn(f"Chart unavailable: {ex}")
     if pct:
@@ -1198,7 +1251,18 @@ def _sectors_excel():
         show = ["Sector", "Quadrant", "Latest", "Previous", "Change", "Last_4", "Stocks"]
         fm = {c: "{:+,.1f}" for c in ("Latest", "Previous", "Change", "Last_4")}
         labels = {"Latest": "Latest fortnight", "Previous": "Previous", "Change": "Change", "Last_4": "Last 4 fortnights"}
-    sv = rot.reset_index(drop=True)
+    try:        # size of each sector (latest AUC share): % of AUC swings a lot for a tiny sector
+        _h = fn_history()
+        _a = _h[_h.Kind == "auc"]
+        if not _a.empty:
+            _l = _a[_a.Fortnight == _a.Fortnight.max()].groupby("Sector").Value.sum()
+            _sh = _l / _l.sum() * 100
+            rot["Size"] = rot.Sector.map(lambda u_: "Small" if _sh.get(u_, 100) < 0.5 else "")
+            show.append("Size")
+            labels["Size"] = "Size"
+    except Exception:
+        pass
+    sv = tick_filter(rot.reset_index(drop=True), ["Quadrant", "Size"], "secx").reset_index(drop=True)
     cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
            "Quadrant": st.column_config.TextColumn("Quadrant"),
            "Stocks": st.column_config.NumberColumn("Stocks here", format="%d")}
@@ -1395,24 +1459,101 @@ def page_sectors(slot):
 
 # --------------------------------------------------------------------------- Stock
 def page_stock(slot):
-    default = 0
-    try:
-        top = pool[pool.Signal.isin(ACC)].sort_values("Score", ascending=False).Symbol
-        if len(top):
-            default = ALL_SYMS.index(top.iloc[0])
-    except Exception:
-        pass
     with slot:
-        sym = st.selectbox("Stock", ALL_SYMS, index=default, label_visibility="collapsed", key="stock_pick",
+        sym = st.selectbox("Stock", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)",
+                           label_visibility="collapsed", key="stock_pick",
                            format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
-    render_detail(sym, "tab")
+    if sym:
+        render_detail(sym, "tab")
 
 
 # --------------------------------------------------------------------------- Market
+@st.cache_data(ttl=1800, show_spinner="Loading indices...")
+def _index_closes():
+    c = M.fetch_index_closes([x[1] for x in M.INDEXES])
+    if c.empty:
+        raise RuntimeError("no index data")          # an empty answer is never cached
+    return c
+
+
+def _indices_view():
+    try:
+        tab = M.index_table(_index_closes(), asof)
+    except Exception:
+        c_warn("Index data could not be loaded right now (Yahoo Finance). Try Reload in a minute.")
+        return
+    if tab.empty:
+        c_warn("Index data came back empty.")
+        return
+    # cross-check each sector index against the stock-level delivery flow and the FPI (NSDL) rotation
+    try:
+        dr = E.sector_rotation(pool).set_index("Sector")
+    except Exception:
+        dr = pd.DataFrame()
+    try:
+        fr = FN.rotation(fn_history())
+    except Exception:
+        fr = pd.DataFrame()
+    nd = {FN.norm_sector(k): k for k in dr.index} if not dr.empty else {}
+    fq = {FN.norm_sector(u): q for u, q in zip(fr.Sector, fr.Quadrant)} if not fr.empty else {}
+    flow, fpi, verdict = [], [], []
+    for _, r in tab.iterrows():
+        k = FN.norm_sector(r.Sector) if r.Sector else ""
+        f = float(dr.loc[nd[k], "Flow_1M"]) if k in nd else np.nan
+        q = fq.get(k, "")
+        flow.append(f)
+        fpi.append(q or "-")
+        if r.Group != "Sector" or not np.isfinite(r.Ret_1M):
+            verdict.append("")
+            continue
+        votes = [r.Ret_1M > 0]
+        if np.isfinite(f):
+            votes.append(f > 0)
+        if q:
+            votes.append(q in ("Leading", "Improving"))
+        verdict.append("All agree: strong" if all(votes) and len(votes) > 1 else
+                       "All agree: weak" if not any(votes) and len(votes) > 1 else "Mixed" if len(votes) > 1 else "Price only")
+    tab["Delivery_Flow_1M"], tab["FPI_Quadrant"], tab["Verdict"] = flow, fpi, verdict
+    best = tab[tab.Group == "Sector"].sort_values("Ret_1M", ascending=False)
+    if not best.empty:
+        chips([("Strongest sector index (1M)", best.iloc[0].Index, f"{best.iloc[0].Ret_1M:+.1f}%", "g"),
+               ("Weakest sector index (1M)", best.iloc[-1].Index, f"{best.iloc[-1].Ret_1M:+.1f}%", "r"),
+               ("Indices above 50 DMA", f"{int((tab.vs_50DMA > 0).sum())} of {len(tab)}", "", "")])
+    st.markdown('<div class="hint">One table to compare every index. <b>vs Nifty 1M</b> = how much better or worse than Nifty 50 over a month. '
+                'For sector indices the last three columns check the same sector three ways: the index price, the stocks\' delivery '
+                'flow, and the FPI quadrant from your NSDL upload. "All agree" is the double verification.</div>', unsafe_allow_html=True)
+    tab = tick_filter(tab.sort_values(["Group", "Ret_1M"], ascending=[True, False]).reset_index(drop=True),
+                      ["Group", "Verdict", "FPI_Quadrant"], "idx").reset_index(drop=True)
+    show = ["Index", "Group", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "Delivery_Flow_1M",
+            "FPI_Quadrant", "Verdict"]
+    fm = {"Ret_1D": "{:+.2f}%", "Ret_1W": "{:+.2f}%", "Ret_1M": "{:+.2f}%", "Ret_3M": "{:+.2f}%", "RS_1M": "{:+.2f}",
+          "vs_50DMA": "{:+.2f}%", "Delivery_Flow_1M": "{:+.1f}%", "Last": "{:,.0f}"}
+    cfg = {"Index": st.column_config.TextColumn("Index", pinned=True, width="medium"),
+           "Group": st.column_config.TextColumn("Group"), "Last": st.column_config.NumberColumn("Last"),
+           "Ret_1D": st.column_config.NumberColumn("1D %"), "Ret_1W": st.column_config.NumberColumn("1W %"),
+           "Ret_1M": st.column_config.NumberColumn("1M %"), "Ret_3M": st.column_config.NumberColumn("3M %"),
+           "RS_1M": st.column_config.NumberColumn("vs Nifty 1M"), "vs_50DMA": st.column_config.NumberColumn("vs 50 DMA"),
+           "Delivery_Flow_1M": st.column_config.NumberColumn("Stock delivery flow 1M"),
+           "FPI_Quadrant": st.column_config.TextColumn("FPI quadrant"), "Verdict": st.column_config.TextColumn("Verdict", width="medium")}
+    sty = None
+    try:
+        sty = U.style_table(tab[show], fm, ["Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "Delivery_Flow_1M"],
+                            signal_col="_", zone_col="_")
+    except Exception:
+        for c_ in ("Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "vs_50DMA"):
+            cfg[c_] = st.column_config.NumberColumn(cfg[c_].label if hasattr(cfg[c_], "label") else c_, format="%+.2f%%")
+    st.dataframe(sty if sty is not None else tab[show], hide_index=True, width="stretch",
+                 height=U.table_height(len(tab), max_px=760), column_config=cfg)
+    st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. An index Yahoo does not provide is simply left out.")
+
+
 def page_market(slot):
     with slot:
-        view = st.segmented_control("Market view", ["Breadth", "Deals", "Track record"], default="Breadth",
+        view = st.segmented_control("Market view", ["Breadth", "Indices", "Deals", "Track record"], default="Breadth",
                                     key="mkt", label_visibility="collapsed") or "Breadth"
+    if view == "Indices":
+        _indices_view()
+        return
     if view == "Breadth":
         if not breadth:
             st.error("Breadth could not be computed. Refresh and try again.")

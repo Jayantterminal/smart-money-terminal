@@ -214,3 +214,13 @@
 - Sectors: "Continuous FPI buying" (sectors with net-buy fortnights in a row; a missing report breaks a run) and a drill-down inside a sector: each stock's share of the sector's net delivery money, top-3 concentration, verdict (concentrated / broad / few names). Works for both rotation sources.
 - Stock window: "Big-money footprint" chips.
 - Daily job keeps its own deal history in `data/deals_log.csv` (NSE only publishes the latest day); it fills up from the first run of this version.
+
+## v28
+- Tables: Excel-style tick-box filter ("Filter" button above each table: Signal, Footprint, Quadrant, Sector, Verdict ...), All / None per column. Sorting stays.
+- Sector rotation: the unreadable quadrant scatter is gone. FPI source = heatmap (sector x fortnight, green = buying, red = selling, % of AUC); delivery source = ranked bars.
+- "Continuous FPI buying": full-width table, tap a row to open the sector (no extra dropdown), clean numbers.
+- Stock page shows only the search box until a stock is chosen.
+- Market > Indices: Nifty 50, Sensex, Bank Nifty, Next 50, Midcap, Smallcap and sector indices side by side (1D / 1W / 1M / 3M, vs Nifty, vs 50 DMA) with a cross-check per sector: index price, stock delivery flow, FPI quadrant -> "All agree: strong / weak / Mixed".
+- Sector coverage: stocks missing from NSE's index lists get a (coarse) TradingView sector, stored in data/sector_extra.csv by the daily job; NSE's own industry always wins.
+- FPI data older than 25 days now shows a warning; sectors under 0.5% of total AUC are tagged "Small" (their % of AUC is noisy).
+- "Data notes" only on the Market page; no empty rows under short tables.

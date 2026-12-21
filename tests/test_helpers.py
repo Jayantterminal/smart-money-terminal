@@ -8,7 +8,7 @@ import ui_utils as U
 def test_table_height_fits_rows_but_is_capped():
     assert U.table_height(7) < 400                 # 7 stocks no longer get a 520 px block
     assert U.table_height(1000) == 640
-    assert U.table_height(0) == U.table_height(3)
+    assert U.table_height(0) == U.table_height(1) < U.table_height(3)     # no empty rows under a one-row table
 
 
 def test_links_handle_special_symbols():

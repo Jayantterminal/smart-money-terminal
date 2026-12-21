@@ -109,6 +109,10 @@ def _run() -> int:
     if not nifty_snap:
         print("Warning: Nifty data unavailable, using fallback")
 
+    try:
+        print("Extra sectors stored:", X.refresh_sector_extra(E.DATA_DIR))
+    except Exception as ex:
+        print("Extra sectors failed:", A.redact(repr(ex), ""))
     sector_map = E.fetch_sector_map()
     scr = E.compute_screener(hist, (), MIN_TURNOVER_CR, sector_map)
     if scr.empty:

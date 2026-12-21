@@ -28,6 +28,7 @@ def job_env(tmp_data, monkeypatch):
     monkeypatch.setattr(M, "fetch_index", lambda *a, **k: nifty.copy())
     monkeypatch.setattr(A, "fetch_bulk_block_deals", lambda: pd.DataFrame())
     monkeypatch.setattr(X, "fetch_market_caps", lambda *a, **k: {"ACC00": 12345.67, "STK10": 800.0})
+    monkeypatch.setattr(X, "refresh_sector_extra", lambda *a, **k: 0)
     monkeypatch.setattr(A, "fetch_fiidii", lambda: {"fii_net": -120.5, "dii_net": 340.0})
     monkeypatch.setattr(A, "fetch_insider_trades", lambda days_back=7: pd.DataFrame())
     monkeypatch.setattr(sys, "argv", ["daily_job.py", "--no-telegram", "--max-wait-min", "0"])

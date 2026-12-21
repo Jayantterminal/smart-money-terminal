@@ -65,3 +65,28 @@ def test_continuous_buying_breaks_on_a_gap_or_a_sell():
     cb = FP.continuous_buying(pd.DataFrame(rows)).set_index("Sector")
     assert cb.loc["B", "Streak"] == 1                      # sell on 09-15 ends the run
     assert cb.loc["A", "Streak"] == 3 and bool(cb.loc["A", "Gap_Before"])   # 07-31 -> 08-31 is a 31-day hole
+
+
+def test_tv_sectors_fill_only_unknown_stocks(tmp_path, monkeypatch):
+    import engine as E
+    import extdata as X
+    js = {"data": [{"d": ["AAA", "Finance"]}, {"d": ["BBB", "Technology Services"]}, {"d": ["CCC", "Miscellaneous"]}]}
+    assert X.parse_tv_sectors(js) == {"AAA": "Financial Services", "BBB": "Information Technology"}
+    monkeypatch.setattr(E, "DATA_DIR", str(tmp_path))
+    pd.DataFrame({"Symbol": ["AAA", "BBB"], "Sector": ["Financial Services", "Information Technology"]}).to_csv(tmp_path / "sector_extra.csv", index=False)
+    monkeypatch.setattr(E, "fetch_universe_info", lambda force=False: pd.DataFrame({"Symbol": ["AAA"], "Company": ["A"], "Industry": ["Healthcare"]}))
+    m = E.fetch_sector_map()
+    assert m["AAA"] == "Healthcare" and m["BBB"] == "Information Technology"      # NSE wins, TV fills the gap
+
+
+def test_index_table_returns_and_relative_strength():
+    import market as M
+    idx = pd.bdate_range(end="2026-12-18", periods=120)
+    closes = pd.DataFrame({"^NSEI": np.linspace(100, 110, 120), "^CNXIT": np.linspace(100, 130, 120),
+                           "^BSESN": np.linspace(100, 105, 10).tolist() + [105] * 110}, index=idx)
+    t = M.index_table(closes).set_index("Index")
+    assert set(t.index) == {"Nifty 50", "Nifty IT", "Sensex"}            # only the ones present
+    assert t.loc["Nifty IT", "Ret_1M"] > t.loc["Nifty 50", "Ret_1M"] and t.loc["Nifty IT", "RS_1M"] > 0
+    assert t.loc["Nifty 50", "RS_1M"] == 0
+    cut = M.index_table(closes, asof="2026-12-01").set_index("Index")
+    assert cut.loc["Nifty 50", "Last"] < t.loc["Nifty 50", "Last"]       # bars after asof are ignored

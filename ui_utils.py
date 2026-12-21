@@ -36,7 +36,7 @@ def screener_url(symbol: str) -> str:
     return f"https://www.screener.in/company/{quote(str(symbol), safe='')}/"
 
 
-def table_height(n_rows: int, row_px: int = 35, header_px: int = 40, min_rows: int = 3, max_px: int = 640) -> int:
+def table_height(n_rows: int, row_px: int = 35, header_px: int = 40, min_rows: int = 1, max_px: int = 640) -> int:
     """Height that fits the rows (so 7 stocks do not leave a big empty block) but never taller than max_px."""
     rows = max(int(n_rows), min_rows)
     return int(min(header_px + row_px * rows + 4, max_px))

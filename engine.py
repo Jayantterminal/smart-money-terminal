@@ -346,10 +346,15 @@ def fetch_universe_info(force=False):
 def fetch_sector_map():
     """symbol -> industry. Built-in list for the biggest names is only the last fallback."""
     out = dict(SECTOR_OF)
+    try:                                   # coarse TradingView sectors only fill stocks the NSE lists do not cover
+        ex = pd.read_csv(os.path.join(DATA_DIR, "sector_extra.csv"))
+        out.update(dict(zip(ex.Symbol.astype(str), ex.Sector.astype(str))))
+    except Exception:
+        pass
     try:
         df = fetch_universe_info()
         if not df.empty:
-            out.update(dict(zip(df.Symbol, df.Industry)))
+            out.update(dict(zip(df.Symbol, df.Industry)))       # NSE's own industry always wins
     except Exception:
         pass
     return out
