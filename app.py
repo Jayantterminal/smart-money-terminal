@@ -20,6 +20,7 @@ import time
 
 import numpy as np
 import pandas as pd
+from datetime import date
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -28,6 +29,7 @@ import engine as E
 import alt_data as A
 import extdata as X
 import footprint as FP
+import ghsync as GH
 import fortnightly as FN
 import market as M
 import nse_holidays as H
@@ -894,6 +896,7 @@ def footprint_table():
 
 def _sector_footprint(title, app_sectors, key):
     """Inside one sector: which few stocks carry the money (delivery + volume + deals), then every stock by score."""
+    _sector_history(title)
     fp = footprint_table()
     dd = FP.sector_drilldown(fp, app_sectors)
     sd = pool[pool.Sector.isin(list(app_sectors))].sort_values(["Score", "Deliv_Qty_X"], ascending=False)
@@ -1290,22 +1293,101 @@ def _sectors_excel():
             _sector_footprint(u, groups[u], "sec")
 
 
-def _fortnight_save_ui(long, hist_):
-    """Preview (sector x fortnight table) and the Save button, shared by every file layout."""
-    flows = long[long["Kind"] != "auc"]
-    st.markdown(f"**Preview** - {long.Sector.nunique()} sectors · {flows.Fortnight.nunique()} fortnight(s) of flows"
-                + (f" · AUC on {long[long['Kind'] == 'auc'].Fortnight.nunique()} date(s)" if (long["Kind"] == "auc").any() else ""))
+def _gh_creds():
     try:
-        pv = flows.pivot_table(index="Sector", columns="Fortnight", values="Value", aggfunc="sum").reset_index()
-        show_df(pv, hide_index=True, width="stretch", height=U.table_height(len(pv), max_px=420))
+        return st.secrets["GITHUB_REPO"], st.secrets["GITHUB_TOKEN"]
     except Exception:
-        show_df(long.head(30), hide_index=True, width="stretch", height=U.table_height(min(len(long), 30), max_px=360))
-    if st.button("Save to history", key="fn_save"):
-        FN.save_history(E.DATA_DIR, FN.merge_history(hist_, long))
-        st.session_state["fn_msg"] = (f"Saved {len(long)} rows for fortnight(s) "
-                                      f"{', '.join(sorted(flows.Fortnight.unique()))}. Sector rotation now uses your Excel data.")
-        st.session_state["_rot_src_next"] = SRC_EXCEL      # applied before the widget is built (it cannot be set after)
-        st.rerun()
+        return None
+
+
+@st.cache_resource(show_spinner=False)
+def _gh_pull_once(repo, _token):
+    GH.pull(E.DATA_DIR, repo, _token)
+    return True
+
+
+def _gh_load():
+    c = _gh_creds()
+    if c:
+        try:
+            _gh_pull_once(*c)
+        except Exception as ex:
+            c_warn(f"Could not load saved history from GitHub: {ex}")
+
+
+def _gh_store():
+    """Copy the saved history to the repo; the outcome is shown after the rerun."""
+    c = _gh_creds()
+    if not c:
+        st.session_state["fn_gh"] = "GitHub save is not set up, so this data will be lost when the app restarts."
+        return
+    try:
+        GH.push(E.DATA_DIR, *c)
+    except Exception as ex:
+        st.session_state["fn_gh"] = f"Saved in the app, but the GitHub save failed: {ex}"
+
+
+def _commit_history(long, hist_):
+    """Save, never overwriting a locked fortnight; stamp the date of newly added ones. Returns the rows written."""
+    today, stamps = date.today(), FN.load_stamps(E.DATA_DIR)
+    ok = FN.unlocked_rows(hist_, long, stamps, today)
+    if ok.empty:
+        return ok
+    for f_ in set(FN.fortnights(ok)) - set(FN.fortnights(hist_)):
+        stamps[f_] = today.isoformat()
+    FN.save_history(E.DATA_DIR, FN.merge_history(hist_, ok))
+    FN.save_stamps(E.DATA_DIR, stamps)
+    _gh_store()
+    return ok
+
+
+def _fortnight_table():
+    """Always on screen: every saved fortnight, sector-wise, newest first."""
+    m = FN.flows_table(fn_history())
+    if m.empty:
+        c_note("No fortnight saved yet. Use the reload button at the top right to add the NSDL file.")
+        return
+    m = m.drop(["Sovereign", "Others"], errors="ignore")    # not stock sectors
+    m = m[m.columns[::-1]]
+    m.columns = [pd.Timestamp(c).strftime("%d %b %y") for c in m.columns]
+    st.markdown('<div class="sec">FPI equity net flow by fortnight (₹ Cr)</div>', unsafe_allow_html=True)
+    v = m.reset_index()
+    st.dataframe(v, hide_index=True, width="stretch", height=U.table_height(len(v), max_px=640),
+                 column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True),
+                                **{c: st.column_config.NumberColumn(c, format="%,.0f") for c in m.columns}})
+
+
+def _sector_history(u):
+    """One sector: every fortnight in ₹ Cr with its month total, to match against the NSDL Excel."""
+    m = FN.flows_table(fn_history())
+    if u not in m.index:
+        return
+    s = m.loc[u].dropna()
+    d = pd.to_datetime(s.index)
+    month = pd.Series(s.values).groupby(d.to_period("M")).transform("sum")
+    t = pd.DataFrame({"Fortnight ending": d.strftime("%d %b %Y"), "Net flow (₹ Cr)": s.values,
+                      "Month": d.strftime("%b %Y"), "Month total (₹ Cr)": month.values}).iloc[::-1]
+    st.markdown(f"**{u}: fortnight by fortnight**")
+    st.dataframe(t, hide_index=True, width="stretch", height=U.table_height(len(t), max_px=420),
+                 column_config={c: st.column_config.NumberColumn(c, format="%,.0f")
+                                for c in ("Net flow (₹ Cr)", "Month total (₹ Cr)")})
+
+
+def _fortnight_save_ui(long, hist_, auto=True):
+    """Save as soon as the file is read. Hand-picked columns (auto=False) need one click to confirm."""
+    if auto:
+        sig = str((st.session_state.get("fn_cat"), long.to_csv(index=False)))
+        if st.session_state.get("fn_done") == sig:
+            return
+    elif not st.button("Save", key="fn_save"):
+        return
+    done = _commit_history(long, hist_)
+    if auto:
+        st.session_state["fn_done"] = sig
+    st.session_state["fn_msg"] = (f"Saved {len(done)} rows. {len(long) - len(done)} rows skipped because "
+                                  "their fortnight is locked.")
+    st.session_state["_rot_src_next"] = SRC_EXCEL
+    st.rerun()
 
 
 def _fortnight_import(up, hist_):
@@ -1343,7 +1425,7 @@ def _fortnight_import(up, hist_):
             new = tbl[FN.HISTORY_COLS].copy()
             new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
             new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
-            FN.save_history(E.DATA_DIR, FN.merge_history(hist_, new.dropna(subset=["Fortnight", "Value"])))
+            _commit_history(new.dropna(subset=["Fortnight", "Value"]), hist_)
             st.rerun()
         return
     g = FN.guess_columns(tbl)
@@ -1366,7 +1448,7 @@ def _fortnight_import(up, hist_):
     if long.empty:
         c_warn("No numbers found with these column choices. Pick another sector / value column.")
         return
-    _fortnight_save_ui(long, hist_)
+    _fortnight_save_ui(long, hist_, auto=False)
 
 
 def _fortnight_batch(ups, hist_):
@@ -1416,10 +1498,14 @@ def _fortnight_panel():
     _msg = st.session_state.pop("fn_msg", None)
     if _msg:
         c_ok(_msg)
-    with st.expander("Upload NSE fortnightly sector data (Excel / CSV)", expanded=not fns):
+    _gh = st.session_state.pop("fn_gh", None) or (None if _gh_creds() else
+                                                  "GitHub save is not set up: uploads are lost on restart.")
+    if _gh:
+        c_warn(_gh)
+    with st.popover("", icon=":material/sync:", help="Upload fortnightly NSDL file"):
         st.caption("Upload the file every fortnight. Each upload is added to the history and the sector rotation above is "
                    "rebuilt from all saved fortnights. The app guesses the sector and value columns and the date; "
-                   "check them before saving.")
+                   "NSDL reports are saved automatically.")
         up = st.file_uploader("Fortnightly file(s) - you can select several at once", type=["xlsx", "xlsm", "xls", "csv"],
                               key="fn_file", accept_multiple_files=True)
         ups = [u for u in (up if isinstance(up, (list, tuple)) else [up]) if u is not None]
@@ -1429,11 +1515,19 @@ def _fortnight_panel():
             _fortnight_batch(ups, hist_)
         if fns:
             st.markdown("**Saved fortnights:** " + ", ".join(fns))
-            drop = st.multiselect("Remove fortnight(s)", fns, key="fn_drop")
+            stamps = FN.load_stamps(E.DATA_DIR)
+            left = {f_: FN.days_left(stamps, f_, date.today()) for f_ in fns}
+            open_ = [f_ for f_ in fns if left[f_] > 0]
             c1, c2 = st.columns(2)
-            if c1.button("Remove selected", key="fn_remove") and drop:
-                FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
-                st.rerun()
+            if open_:
+                drop = c1.multiselect("Remove fortnight(s)", open_, key="fn_drop",
+                                      format_func=lambda f_: f"{f_} ({left[f_]} day(s) left)")
+                if c1.button("Remove selected", key="fn_remove") and drop:
+                    FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
+                    FN.save_stamps(E.DATA_DIR, {k: v for k, v in stamps.items() if k not in drop})
+                    st.session_state.pop("fn_done", None)
+                    _gh_store()
+                    st.rerun()
             c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
                                "fortnightly_flows.csv", "text/csv", key="fn_dl")
             st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "
@@ -1441,10 +1535,15 @@ def _fortnight_panel():
 
 
 def page_sectors(slot):
+    _gh_load()
     _next = st.session_state.pop("_rot_src_next", None)
     if _next:
         st.session_state["rot_src"] = _next
     has_fn = len(fn_history()) > 0
+    _, right = st.columns([9, 1])
+    with right:
+        _fortnight_panel()
+    _fortnight_table()
     with slot:
         src = st.segmented_control("Rotation source", [SRC_EXCEL, SRC_DELIV], default=rotation_source(),
                                    key="rot_src", label_visibility="collapsed") or rotation_source()
@@ -1454,7 +1553,6 @@ def page_sectors(slot):
         c_note("No fortnightly data saved yet. Upload the first Excel file below.")
     else:
         _sectors_delivery()
-    _fortnight_panel()
 
 
 # --------------------------------------------------------------------------- Stock
