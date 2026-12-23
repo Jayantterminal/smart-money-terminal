@@ -676,9 +676,9 @@ def _trim_words(text, limit=100):
 
 
 @st.cache_data(ttl=7 * 86400, show_spinner=False)
-def _about_text(sym, company, sector, about, key_set):
+def _about_text(sym, company, sector, about, origin, key_set):
     """80-100 words on what the company does. With an ANTHROPIC_API_KEY secret, Claude (Haiku) writes it from the
-    Screener description; without one, the Screener description itself is shortened to about 100 words."""
+    description; without one, the description itself is shortened to about 100 words."""
     if not about:
         return "", ""
     key = _secret("ANTHROPIC_API_KEY") if key_set else ""
@@ -687,25 +687,44 @@ def _about_text(sym, company, sector, about, key_set):
             r = requests.post("https://api.anthropic.com/v1/messages", timeout=25,
                               headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                               json={"model": "claude-haiku-5-5", "max_tokens": 300, "messages": [{"role": "user", "content":
-                                    f"Company: {company} ({sym}), sector: {sector}.\nDescription from Screener.in:\n{about}\n\n"
+                                    f"Company: {company} ({sym}), sector: {sector}.\nDescription from {origin}:\n{about}\n\n"
                                     "Write 80 to 100 words, plain English, on what this company does: products or services, "
                                     "main customers or markets, how it earns. Use only facts in the description. No numbers "
                                     "that are not in it, no opinion, no advice. Output only the paragraph."}]})
             t = r.json()["content"][0]["text"].strip()
             if 40 <= len(t.split()) <= 140:
-                return t, "Summary written by Claude from the Screener.in description"
+                return t, f"Summary written by Claude from the {origin} description"
         except Exception:
             pass
-    return _trim_words(about), "Screener.in company description, shortened"
+    return _trim_words(about), f"{origin} company description, shortened"
+
+
+@st.cache_data(ttl=7 * 86400, show_spinner=False)
+def _yahoo_about(sym):
+    """Yahoo Finance's business summary, used when Screener.in gave no description. Raises when empty (not cached)."""
+    import yfinance as yf
+    t = (yf.Ticker(f"{sym}.NS").info or {}).get("longBusinessSummary", "")
+    if not t:
+        raise ValueError("no summary")
+    return t
 
 
 def _about_block(sym, company, sector, ext):
-    ab = (ext.get("screener") or {}).get("about", "")
-    t, src = _about_text(sym, company, sector, ab, bool(_secret("ANTHROPIC_API_KEY")))
+    """Same section on the Stock page and in the pop-up opened from a sector or a screen."""
+    ab, origin = (ext.get("screener") or {}).get("about", ""), "Screener.in"
+    if not ab:
+        try:
+            ab, origin = _yahoo_about(sym), "Yahoo Finance"
+        except Exception:
+            ab = ""
+    t, src = _about_text(sym, company, sector, ab, origin, bool(_secret("ANTHROPIC_API_KEY")))
+    st.markdown('<div class="sec">What the company does</div>', unsafe_allow_html=True)
     if t:
-        st.markdown('<div class="sec">What the company does</div>', unsafe_allow_html=True)
         st.write(t)
         st.caption(src)
+    else:
+        c_note("No company description could be loaded right now (Screener.in and Yahoo Finance gave nothing). "
+               "Use the Screener.in or Tickertape button above.")
 
 
 def _volume_section(sym):
@@ -1442,8 +1461,8 @@ def _fortnight_table():
     n_all = m.shape[1]
     st.markdown('<div class="sec">FPI equity net flow by fortnight (₹ Cr) · green = rose in each of the last 3 fortnights</div>',
                 unsafe_allow_html=True)
-    show_all = n_all > 6 and st.toggle(f"Show all {n_all} fortnights (default: latest 6)", key="fn_all")
-    m = m if (show_all or n_all <= 6) else m.iloc[:, -6:]
+    only6 = n_all > 6 and st.toggle("Show only the latest 6 fortnights", value=False, key="fn_six")
+    m = m.iloc[:, -6:] if only6 else m
     m.columns = [pd.Timestamp(c).strftime("%d %b %y") for c in m.columns]
     m.insert(0, "3 up", rising.reindex(m.index).map({True: "▲ rising", False: ""}))
     m = m.sort_values("3 up", ascending=False, kind="stable")
@@ -1761,47 +1780,98 @@ def _indices_view():
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def _news(query, limit=10):
-    return NW.fetch_news(query, limit)
+def _news(topic, limit=10):
+    return NW.fetch_merged(topic, limit)
 
 
-def _headlines(query, limit=10):
-    try:
-        items = _news(query, limit)
-    except Exception:
-        c_note("News could not be loaded right now (Google News did not answer). Try again in a few minutes.")
-        return
-    if not items:
-        c_note("No headlines found for the last 7 days.")
-        return
+@st.cache_data(ttl=1800, show_spinner=False)
+def _news_many(topics, limit=4):
+    return NW.fetch_many(list(topics), limit)
+
+
+def _list_html(items):
     rows = []
     for x in items:
         meta = " · ".join(p for p in (x["source"], NW.age_text(x["published"])) if p)
         rows.append(f'<li style="margin:0 0 10px 0"><a href="{esc(x["link"])}" target="_blank" rel="noopener noreferrer" '
                     f'style="color:#000;font-weight:600;text-decoration:none">{esc(x["title"])}</a>'
                     f'<br><span style="color:#4b4b4b;font-size:0.85rem">{esc(meta)}</span></li>')
-    st.markdown(f'<ul style="padding-left:1.1rem;margin:0.3rem 0">{"".join(rows)}</ul>', unsafe_allow_html=True)
-    st.caption("Headlines and links from Google News. Open the link for the full story. Not filtered or rated by this app.")
+    return f'<ul style="padding-left:1.1rem;margin:0.3rem 0">{"".join(rows)}</ul>'
+
+
+def _pick_sources(items_by_topic, key):
+    """Optional filter: show only the chosen sources (empty = every source)."""
+    srcs = sorted({x["source"] for v in items_by_topic.values() if v for x in v if x["source"]})
+    chosen = st.multiselect("Only these sources (empty = all)", srcs, key=key) if srcs else []
+    if not chosen:
+        return items_by_topic
+    return {t: ([x for x in v if x["source"] in chosen] if v else v) for t, v in items_by_topic.items()}
+
+
+def _show_topic(title, items):
+    if title:
+        st.markdown(f'<div class="sec">{esc(title)}</div>', unsafe_allow_html=True)
+    if items is None:
+        c_note("News could not be loaded for this one right now.")
+    elif not items:
+        c_note("No headlines found for the last 7 days.")
+    else:
+        st.markdown(_list_html(items), unsafe_allow_html=True)
+
+
+_NEWS_NOTE = ("Headlines and links from Google News, including Moneycontrol, Groww, Zerodha, Upstox, Angel One, Kotak, "
+              "ICICI Direct and other finance sites. Open the link for the full story. Not filtered or rated by this app.")
+
+
+def _headlines(topic, limit=10, key="n"):
+    try:
+        items = _news(topic, limit)
+    except Exception:
+        c_note("News could not be loaded right now (Google News did not answer). Try again in a few minutes.")
+        return
+    _show_topic("", _pick_sources({topic: items}, f"src_{key}")[topic])
+    st.caption(_NEWS_NOTE)
 
 
 def page_news(slot):
     t_mkt, t_flow, t_sec, t_stk = st.tabs(["Market", "FPI / DII", "Sector", "Stock"])
     with t_mkt:
-        _headlines("Sensex Nifty Indian stock market", 12)
+        _headlines("Sensex Nifty Indian stock market", 15, "mkt")
     with t_flow:
-        _headlines("FII FPI DII flows India equities", 12)
+        _headlines("FII FPI DII flows India equities", 15, "flow")
     with t_sec:
         secs = sorted(pool.Sector.dropna().astype(str).unique())
-        sec = st.selectbox("Sector", secs, index=None, placeholder="Pick a sector", key="news_sec")
+        sec = st.selectbox("One sector (empty = all sectors)", secs, index=None, placeholder="All sectors", key="news_sec")
         if sec:
-            _headlines(f"{sec} sector India stocks", 10)
+            _headlines(f"{sec} sector India stocks", 12, "sec")
+        else:
+            with st.spinner("Loading news for every sector (about 20 seconds the first time)..."):
+                res = _news_many(tuple(f"{u} sector India stocks" for u in secs), 4)
+            res = _pick_sources(res, "src_secs")
+            for u in secs:
+                _show_topic(u, res.get(f"{u} sector India stocks"))
+            st.caption(_NEWS_NOTE)
     with t_stk:
-        cur = st.session_state.get("news_stk")
-        sym = st.selectbox("Stock", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="news_stk",
+        sym = st.selectbox("One stock (empty = today's top 15)", ALL_SYMS, index=None, placeholder="Top 15 by accumulation score",
+                           key="news_stk",
                            format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
+
+        def q(sy):
+            return f'"{NW.clean_company(COMPANY.get(sy, "") or sy)}" OR {sy} share'
         if sym:
-            nm = NW.clean_company(COMPANY.get(sym, "") or sym)
-            _headlines(f'"{nm}" OR {sym} share', 10)
+            _headlines(q(sym), 12, "stk")
+        else:
+            top = pool.sort_values("Score", ascending=False).Symbol.head(15).tolist() if "Score" in pool.columns else []
+            if not top:
+                c_note("No stocks to show.")
+            else:
+                st.caption("Stocks with the highest accumulation score today. Pick any other stock above to see only that one.")
+                with st.spinner("Loading news for 15 stocks (about 15 seconds the first time)..."):
+                    res = _news_many(tuple(q(x) for x in top), 4)
+                res = _pick_sources(res, "src_stks")
+                for x in top:
+                    _show_topic(f"{x} · {COMPANY.get(x, '')}", res.get(q(x)))
+                st.caption(_NEWS_NOTE)
 
 
 def page_market(slot):

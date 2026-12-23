@@ -54,10 +54,11 @@ def parse_screener(page: str) -> dict:
         return [_text(x) for x in re.findall(r"<li[^>]*>(.*?)</li>", mm.group(1), re.S)] if mm else []
 
     pros, cons = bullets("pros"), bullets("cons")
-    if not (ratios or pros or cons):
-        return {}
-    ab = re.search(r'class="sub show-more-box about"[^>]*>(.*?)</div>', page or "", re.S)
+    ab = (re.search(r'<div[^>]*class="[^"]*\babout\b[^"]*"[^>]*>(.*?)</div>', page or "", re.S)
+          or re.search(r'class="company-profile".*?<p[^>]*>(.*?)</p>', page or "", re.S))
     about = _text(ab.group(1)) if ab else ""
+    if not (ratios or pros or cons or about):
+        return {}
     return {"ratios": ratios, "pros": [p for p in pros if p], "cons": [c for c in cons if c], "about": about}
 
 
