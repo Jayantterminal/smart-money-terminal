@@ -64,3 +64,20 @@ def test_screener_about_is_found_in_either_layout():
     b = '<div class="company-profile"><div class="flex"><p>XYZ runs hospitals.</p></div></div>'
     assert X.parse_screener(a)["about"] == "ABC makes garments for export."
     assert X.parse_screener(b)["about"] == "XYZ runs hospitals."
+
+
+def test_more_button_adds_headlines_and_sector_news_is_filtered(snap_env, monkeypatch):
+    items = "".join(f"<item><title>Auto stocks rally, day {i} - Mint</title><link>https://e.com/{i}</link>"
+                    f"<pubDate>Wed, 23 Dec 2026 0{i}:00:00 GMT</pubDate><source url='x'>Mint</source></item>" for i in range(1, 8))
+    items += "<item><title>Unrelated cricket news - ESPN</title><link>https://e.com/c</link><source url='x'>ESPN</source></item>"
+    rss = f"<rss><channel>{items}</channel></rss>"
+    monkeypatch.setattr(NW, "fetch_news", lambda q, limit=10, days=7: NW.parse_rss(rss, limit))
+    import streamlit as st
+    st.cache_data.clear()
+    at = _run(monkeypatch, nav="News")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Unrelated cricket news" not in _texts(at)           # no sector keyword in it
+    more = [b for b in at.button if str(b.key).startswith("morebtn_sec_")]
+    assert more, "a sector with more than 4 headlines must offer More"
+    more[0].click().run()
+    assert not at.exception, [e.value for e in at.exception]

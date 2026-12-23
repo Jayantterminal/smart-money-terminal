@@ -1779,13 +1779,61 @@ def _indices_view():
     st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. An index Yahoo does not provide is simply left out.")
 
 
+# What to search for, and which words a headline must contain, for each NSDL sector. NSDL's own names are too
+# general for a news search ("Capital Goods", "Services"), so unrelated stories came up.
+SECTOR_NEWS = {
+    "Automobile and Auto Components": ('"auto stocks" OR "auto sector" OR "auto components" OR "two-wheeler" OR "car sales"',
+                                       ("auto", "car", "vehicle", "two-wheeler", "ev ", "tractor", "tyre")),
+    "Capital Goods": ('"capital goods" OR "engineering stocks" OR "industrial stocks" OR "capex"',
+                      ("capital goods", "engineering", "industrial", "capex", "defence", "electricals", "machinery")),
+    "Chemicals": ('"chemical stocks" OR "chemicals sector" OR "specialty chemicals"', ("chemical", "fertili", "agrochem")),
+    "Construction": ('"infra stocks" OR "construction sector" OR "infrastructure stocks" OR "order win"',
+                     ("construction", "infra", "road", "order", "railway", "epc")),
+    "Construction Materials": ('"cement stocks" OR "cement sector" OR "construction materials"', ("cement", "construction material", "tiles")),
+    "Consumer Durables": ('"consumer durables" OR "appliance stocks" OR "electronics stocks"', ("consumer durable", "appliance", "electronics", "ac ", "fan")),
+    "Consumer Services": ('"consumer services" OR "retail stocks" OR "hotel stocks" OR "travel stocks" OR "quick commerce"',
+                          ("retail", "hotel", "travel", "airline", "restaurant", "commerce", "consumer", "education", "e-commerce")),
+    "Diversified": ('"diversified" conglomerate stocks India', ("diversified", "conglomerate")),
+    "Fast Moving Consumer Goods": ('"FMCG stocks" OR "FMCG sector" OR "consumer goods" India', ("fmcg", "consumer goods", "packaged", "staples")),
+    "Financial Services": ('"bank stocks" OR "banking sector" OR "NBFC" OR "financial stocks" India',
+                           ("bank", "nbfc", "financ", "insur", "lender", "loan", "credit", "mutual fund", "broker")),
+    "Forest Materials": ('"paper stocks" OR "plywood" OR "forest products" India', ("paper", "ply", "forest", "wood")),
+    "Healthcare": ('"pharma stocks" OR "healthcare stocks" OR "hospital stocks" OR "pharma sector" India',
+                   ("pharma", "health", "hospital", "drug", "medic", "usfda", "diagnos")),
+    "Information Technology": ('"IT stocks" OR "IT sector" OR "software exports" India', ("it ", "tech", "software", "infosys", "tcs", "wipro", "ai ")),
+    "Media, Entertainment & Publication": ('"media stocks" OR "media sector" OR "entertainment stocks" OR "multiplex" India',
+                                           ("media", "entertainment", "multiplex", "film", "broadcast", "ott", "publication", "gaming")),
+    "Metals & Mining": ('"metal stocks" OR "metals sector" OR "steel stocks" OR "mining stocks" India',
+                        ("metal", "steel", "alumin", "copper", "mining", "zinc", "iron ore")),
+    "Oil, Gas & Consumable Fuels": ('"oil and gas" stocks OR "OMC stocks" OR "crude oil" India stocks', ("oil", "gas", "crude", "fuel", "refin", "petrol", "omc")),
+    "Power": ('"power stocks" OR "power sector" OR "renewable energy stocks" India', ("power", "energy", "solar", "renewable", "electric", "grid")),
+    "Realty": ('"realty stocks" OR "real estate sector" OR "housing sales" India', ("realty", "real estate", "housing", "property", "developer")),
+    "Services": ('"logistics stocks" OR "services sector" India stocks', ("logistic", "service", "shipping", "port")),
+    "Telecommunication": ('"telecom stocks" OR "telecom sector" OR "tariff hike" India', ("telecom", "tariff", "jio", "airtel", "vodafone", "5g", "spectrum")),
+    "Textiles": ('"textile stocks" OR "textile sector" OR "garment exports" India', ("textile", "garment", "apparel", "cotton", "yarn")),
+    "Utilities": ('"utilities stocks" OR "power distribution" OR "water utility" India', ("utilit", "power", "gas distribution", "water")),
+}
+
+
+def _sector_query(u):
+    return SECTOR_NEWS.get(u, (f'"{u}" sector India stocks', ()))[0]
+
+
+def _sector_only(u, items):
+    """Drop headlines that do not mention anything about the sector."""
+    kw = SECTOR_NEWS.get(u, (None, ()))[1]
+    if not kw or items is None:
+        return items
+    return [x for x in items if any(k in (x["title"] + " ").lower() for k in kw)]
+
+
 @st.cache_data(ttl=1800, show_spinner=False)
-def _news(topic, limit=10):
+def _news(topic, limit=60):
     return NW.fetch_merged(topic, limit)
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def _news_many(topics, limit=4):
+def _news_many(topics, limit=40):
     return NW.fetch_many(list(topics), limit)
 
 
@@ -1799,58 +1847,57 @@ def _list_html(items):
     return f'<ul style="padding-left:1.1rem;margin:0.3rem 0">{"".join(rows)}</ul>'
 
 
-def _pick_sources(items_by_topic, key):
-    """Optional filter: show only the chosen sources (empty = every source)."""
-    srcs = sorted({x["source"] for v in items_by_topic.values() if v for x in v if x["source"]})
-    chosen = st.multiselect("Only these sources (empty = all)", srcs, key=key) if srcs else []
-    if not chosen:
-        return items_by_topic
-    return {t: ([x for x in v if x["source"] in chosen] if v else v) for t, v in items_by_topic.items()}
+def _more(key, step):
+    st.session_state[key] = st.session_state.get(key, step) + step
 
 
-def _show_topic(title, items):
+def _show_topic(title, items, key, step=4):
+    """`step` headlines, then a More button that adds `step` more each time until the list ends."""
     if title:
         st.markdown(f'<div class="sec">{esc(title)}</div>', unsafe_allow_html=True)
     if items is None:
         c_note("News could not be loaded for this one right now.")
-    elif not items:
+        return
+    if not items:
         c_note("No headlines found for the last 7 days.")
+        return
+    shown = min(len(items), st.session_state.get(f"more_{key}", step))
+    st.markdown(_list_html(items[:shown]), unsafe_allow_html=True)
+    if shown < len(items):
+        st.button(f"More ({len(items) - shown} left)", key=f"morebtn_{key}", on_click=_more, args=(f"more_{key}", step))
     else:
-        st.markdown(_list_html(items), unsafe_allow_html=True)
+        st.caption("That is all for the last 7 days.")
 
 
 _NEWS_NOTE = ("Headlines and links from Google News, including Moneycontrol, Groww, Zerodha, Upstox, Angel One, Kotak, "
               "ICICI Direct and other finance sites. Open the link for the full story. Not filtered or rated by this app.")
 
 
-def _headlines(topic, limit=10, key="n"):
+def _headlines(topic, key, step=6, keep=None):
     try:
-        items = _news(topic, limit)
+        items = _news(topic, 60)
     except Exception:
         c_note("News could not be loaded right now (Google News did not answer). Try again in a few minutes.")
         return
-    _show_topic("", _pick_sources({topic: items}, f"src_{key}")[topic])
-    st.caption(_NEWS_NOTE)
+    _show_topic("", keep(items) if keep else items, key, step)
 
 
 def page_news(slot):
     t_mkt, t_flow, t_sec, t_stk = st.tabs(["Market", "FPI / DII", "Sector", "Stock"])
     with t_mkt:
-        _headlines("Sensex Nifty Indian stock market", 15, "mkt")
+        _headlines("Sensex Nifty Indian stock market", "mkt")
     with t_flow:
-        _headlines("FII FPI DII flows India equities", 15, "flow")
+        _headlines("FII FPI DII flows India equities", "flow")
     with t_sec:
         secs = sorted(pool.Sector.dropna().astype(str).unique())
         sec = st.selectbox("One sector (empty = all sectors)", secs, index=None, placeholder="All sectors", key="news_sec")
         if sec:
-            _headlines(f"{sec} sector India stocks", 12, "sec")
+            _headlines(_sector_query(sec), f"sec_{sec}", 6, lambda it, u=sec: _sector_only(u, it))
         else:
             with st.spinner("Loading news for every sector (about 20 seconds the first time)..."):
-                res = _news_many(tuple(f"{u} sector India stocks" for u in secs), 4)
-            res = _pick_sources(res, "src_secs")
+                res = _news_many(tuple(_sector_query(u) for u in secs), 40)
             for u in secs:
-                _show_topic(u, res.get(f"{u} sector India stocks"))
-            st.caption(_NEWS_NOTE)
+                _show_topic(u, _sector_only(u, res.get(_sector_query(u))), f"sec_{u}", 4)
     with t_stk:
         sym = st.selectbox("One stock (empty = today's top 15)", ALL_SYMS, index=None, placeholder="Top 15 by accumulation score",
                            key="news_stk",
@@ -1859,7 +1906,7 @@ def page_news(slot):
         def q(sy):
             return f'"{NW.clean_company(COMPANY.get(sy, "") or sy)}" OR {sy} share'
         if sym:
-            _headlines(q(sym), 12, "stk")
+            _headlines(q(sym), f"stk_{sym}", 6)
         else:
             top = pool.sort_values("Score", ascending=False).Symbol.head(15).tolist() if "Score" in pool.columns else []
             if not top:
@@ -1867,11 +1914,10 @@ def page_news(slot):
             else:
                 st.caption("Stocks with the highest accumulation score today. Pick any other stock above to see only that one.")
                 with st.spinner("Loading news for 15 stocks (about 15 seconds the first time)..."):
-                    res = _news_many(tuple(q(x) for x in top), 4)
-                res = _pick_sources(res, "src_stks")
+                    res = _news_many(tuple(q(x) for x in top), 40)
                 for x in top:
-                    _show_topic(f"{x} · {COMPANY.get(x, '')}", res.get(q(x)))
-                st.caption(_NEWS_NOTE)
+                    _show_topic(f"{x} · {COMPANY.get(x, '')}", res.get(q(x)), f"stk_{x}", 4)
+    st.caption(_NEWS_NOTE)
 
 
 def page_market(slot):

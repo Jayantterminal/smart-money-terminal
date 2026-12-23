@@ -84,7 +84,7 @@ def fetch_merged(topic: str, limit: int = 10, days: int = 7) -> list:
     items, errs = [], 0
     for q in (topic, *(site_query(topic, g) for g in SITE_GROUPS)):
         try:
-            items += fetch_news(q, 25, days)
+            items += fetch_news(q, 40, days)
         except Exception:
             errs += 1
     if errs == 1 + len(SITE_GROUPS):
