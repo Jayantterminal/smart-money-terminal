@@ -1,5 +1,5 @@
 """Single place for the app version and the standard disclaimer."""
-__version__ = "31"
+__version__ = "32"
 
 DISCLAIMER = ("For education and research only. Not investment advice and not a SEBI-registered advisory service. "
               "Signals are rule-based and not back-tested guarantees; markets carry risk, you can lose money. "
