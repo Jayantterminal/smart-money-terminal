@@ -91,6 +91,50 @@ Fortnight,Sector,Value,Kind
 2026-07-31,Textiles,206.0,flow
 2026-07-31,Utilities,2749.0,auc
 2026-07-31,Utilities,-163.0,flow
+2026-08-15,Automobile and Auto Components,557414.0,auc
+2026-08-15,Automobile and Auto Components,4405.0,flow
+2026-08-15,Capital Goods,512323.0,auc
+2026-08-15,Capital Goods,-1556.0,flow
+2026-08-15,Chemicals,127181.0,auc
+2026-08-15,Chemicals,315.0,flow
+2026-08-15,Construction,124395.0,auc
+2026-08-15,Construction,-404.0,flow
+2026-08-15,Construction Materials,106314.0,auc
+2026-08-15,Construction Materials,384.0,flow
+2026-08-15,Consumer Durables,203385.0,auc
+2026-08-15,Consumer Durables,1472.0,flow
+2026-08-15,Consumer Services,287925.0,auc
+2026-08-15,Consumer Services,3398.0,flow
+2026-08-15,Diversified,4047.0,auc
+2026-08-15,Diversified,-18.0,flow
+2026-08-15,Fast Moving Consumer Goods,304198.0,auc
+2026-08-15,Fast Moving Consumer Goods,-189.0,flow
+2026-08-15,Financial Services,2108866.0,auc
+2026-08-15,Financial Services,6535.0,flow
+2026-08-15,Forest Materials,1173.0,auc
+2026-08-15,Forest Materials,-9.0,flow
+2026-08-15,Healthcare,534111.0,auc
+2026-08-15,Healthcare,2910.0,flow
+2026-08-15,Information Technology,403653.0,auc
+2026-08-15,Information Technology,2530.0,flow
+2026-08-15,"Media, Entertainment & Publication",10568.0,auc
+2026-08-15,"Media, Entertainment & Publication",-6.0,flow
+2026-08-15,Metals & Mining,298811.0,auc
+2026-08-15,Metals & Mining,720.0,flow
+2026-08-15,"Oil, Gas & Consumable Fuels",467170.0,auc
+2026-08-15,"Oil, Gas & Consumable Fuels",490.0,flow
+2026-08-15,Power,258561.0,auc
+2026-08-15,Power,-1164.0,flow
+2026-08-15,Realty,122544.0,auc
+2026-08-15,Realty,-1014.0,flow
+2026-08-15,Services,187268.0,auc
+2026-08-15,Services,590.0,flow
+2026-08-15,Telecommunication,373327.0,auc
+2026-08-15,Telecommunication,-3322.0,flow
+2026-08-15,Textiles,21298.0,auc
+2026-08-15,Textiles,1.0,flow
+2026-08-15,Utilities,2649.0,auc
+2026-08-15,Utilities,7.0,flow
 2026-08-31,Automobile and Auto Components,548262.0,auc
 2026-08-31,Automobile and Auto Components,-1299.0,flow
 2026-08-31,Capital Goods,516275.0,auc
