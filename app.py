@@ -664,6 +664,35 @@ def _outside_view(ext, r):
                "It can be missing or delayed. Screener's pros and cons are machine generated.")
 
 
+def _volume_section(sym):
+    """Last-day and 20-day average volume (shares and Rs Cr), then month by month."""
+    try:
+        v = E.symbol_view(hist, sym)[["Date", "TTL_TRD_QNTY", "CLOSE_PRICE", "DELIV_QTY"]].dropna(subset=["TTL_TRD_QNTY", "CLOSE_PRICE"])
+        v["Date"] = pd.to_datetime(v["Date"])
+        v["Val"] = v.TTL_TRD_QNTY * v.CLOSE_PRICE / 1e7
+        if len(v) < 2:
+            return
+        last, w = v.iloc[-1], v.tail(20)
+        x = last.TTL_TRD_QNTY / w.TTL_TRD_QNTY.mean() if w.TTL_TRD_QNTY.mean() else float("nan")
+        st.markdown('<div class="sec">Volume</div>', unsafe_allow_html=True)
+        chips([("Last day volume", f"{last.TTL_TRD_QNTY:,.0f} sh", f"₹{last.Val:,.1f} Cr on {last.Date:%d %b}", ""),
+               ("20-day average", f"{w.TTL_TRD_QNTY.mean():,.0f} sh", f"₹{w.Val.mean():,.1f} Cr a day, {len(w)} sessions", ""),
+               ("Last day vs 20D", f"{x:.2f}x" if pd.notna(x) else "-", "", "g" if pd.notna(x) and x >= 1.5 else "")])
+        m = v.groupby(v.Date.dt.to_period("M")).agg(Sessions=("Val", "size"), Shares=("TTL_TRD_QNTY", "sum"), Cr=("Val", "sum"),
+                                                     Deliv=("DELIV_QTY", "sum"))
+        t = pd.DataFrame({"Month": m.index.strftime("%b %Y"), "Sessions": m.Sessions.values,
+                          "Traded (shares)": m.Shares.values, "Traded (₹ Cr)": m.Cr.values,
+                          "Avg per day (shares)": (m.Shares / m.Sessions).values,
+                          "Delivery %": (m.Deliv / m.Shares * 100).values}).iloc[::-1]
+        with st.expander("Month-wise volume"):
+            st.dataframe(t.style.format({"Traded (shares)": "{:,.0f}", "Traded (₹ Cr)": "{:,.0f}",
+                                         "Avg per day (shares)": "{:,.0f}", "Delivery %": "{:.0f}%"}, na_rep="-"),
+                         hide_index=True, width="stretch")
+            st.caption("The first month may be partial: only the sessions the app holds are counted.")
+    except Exception:
+        pass
+
+
 def render_detail(sym, k):
     m = scr[scr.Symbol == sym]
     if m.empty:
@@ -714,6 +743,8 @@ def render_detail(sym, k):
                    ("Insider 7D", f"₹{f_.Insider_Net_Cr:+,.2f} Cr", "", "")])
     except Exception:
         pass
+
+    _volume_section(sym)
 
     score = int(G("Score", 0))
     bstat = str(G("Buying_Status", "-"))
@@ -910,6 +941,12 @@ def _sector_footprint(title, app_sectors, key):
         c_note("No footprint data for this sector's stocks yet.")
     else:
         (c_ok if str(dd["verdict"]).startswith(("Concentrated", "Only")) else c_note)(dd["verdict"])
+        try:
+            _tot = float(dd["table"]["Net_Deliv_Cr"].sum())
+            chips([("Sector net delivery 1M", f"₹{_tot:+,.0f} Cr", f"sum of {dd['n']} stocks, up days minus down days",
+                    "g" if _tot > 0 else "r")])
+        except Exception:
+            pass
         t = dd["table"]
         stock_table(t[t["Share_%"] > 0].head(15) if (t["Share_%"] > 0).any() else t.head(10), key + "_fp", "fps", max_height=520)
         st.caption("Share = the stock's part of the sector's net delivered money last month (delivered value on up days "
@@ -1347,8 +1384,8 @@ def _commit_history(long, hist_):
 
 
 def _fortnight_table():
-    """Always on screen: every saved fortnight, sector-wise, newest first. Sectors whose inflow rose
-    in each of the last 3 fortnights are highlighted."""
+    """Every saved fortnight, sector-wise, oldest on the left and newest on the right. Sectors whose inflow rose
+    in each of the last 3 fortnights are highlighted. Total row at the bottom."""
     m = FN.flows_table(fn_history())
     if m.empty:
         c_note("No fortnight saved yet. Use the ⟳ button at the top right to add the NSDL file.")
@@ -1357,17 +1394,26 @@ def _fortnight_table():
     last = m.iloc[:, -3:]
     rising = (last.notna().all(axis=1) & (last.iloc[:, 0] < last.iloc[:, 1]) & (last.iloc[:, 1] < last.iloc[:, 2])) \
         if m.shape[1] >= 3 else pd.Series(False, index=m.index)
-    m = m[m.columns[::-1]]
-    m.columns = [pd.Timestamp(c).strftime("%d %b %y") for c in m.columns]
-    m.insert(0, "3 fortnights up", rising.map({True: "▲ rising", False: ""}))
-    m = m.sort_values("3 fortnights up", ascending=False, kind="stable")
+    n_all = m.shape[1]
     st.markdown('<div class="sec">FPI equity net flow by fortnight (₹ Cr) · green = rose in each of the last 3 fortnights</div>',
                 unsafe_allow_html=True)
-    num = [c for c in m.columns if c != "3 fortnights up"]
-    sty = (m.style.format({c: "{:,.0f}" for c in num}, na_rep="")
-           .apply(lambda r: ["background-color: rgba(34,160,90,0.28); font-weight: 600" if r["3 fortnights up"] else ""
+    show_all = n_all > 6 and st.toggle(f"Show all {n_all} fortnights (default: latest 6)", key="fn_all")
+    m = m if (show_all or n_all <= 6) else m.iloc[:, -6:]
+    m.columns = [pd.Timestamp(c).strftime("%d %b %y") for c in m.columns]
+    m.insert(0, "3 up", rising.reindex(m.index).map({True: "▲ rising", False: ""}))
+    m = m.sort_values("3 up", ascending=False, kind="stable")
+    num = [c for c in m.columns if c != "3 up"]
+    total = pd.DataFrame([["", *m[num].sum(skipna=True).values]], columns=m.columns, index=[f"Total ({len(m)} sectors)"])
+    v = pd.concat([m, total]).rename_axis("Sector").reset_index()
+    is_tot = v.Sector.str.startswith("Total (")
+    sty = (v.style.format({c: "{:,.0f}" for c in num}, na_rep="")
+           .apply(lambda r: ["background-color: #bfe8cf; color: #0b3d22; font-weight: 700"
+                             if (r["3 up"] and not is_tot[r.name]) else
+                             "background-color: #fed7aa; color: #000; font-weight: 700" if is_tot[r.name] else ""
                              for _ in r], axis=1))
-    st.dataframe(sty, width="stretch", height=U.table_height(len(m), max_px=640))
+    st.dataframe(sty, hide_index=True, width="stretch", height=U.table_height(len(v), max_px=700),
+                 column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True)})
+    st.caption("Total = sum of the sectors shown. NSDL's own Grand Total also counts Sovereign and Others, so it can differ slightly.")
 
 
 def _sector_history(u):
@@ -1378,6 +1424,7 @@ def _sector_history(u):
     s = m.loc[u].dropna()
     d = pd.to_datetime(s.index)
     month = pd.Series(s.values).groupby(d.to_period("M")).transform("sum")
+    month[pd.Series(d.to_period("M")).duplicated(keep="last").values] = float("nan")      # shown once, on the month's last fortnight
     t = pd.DataFrame({"Fortnight ending": d.strftime("%d %b %Y"), "Net flow (₹ Cr)": s.values,
                       "Month": d.strftime("%b %Y"), "Month total (₹ Cr)": month.values}).iloc[::-1]
     st.markdown(f"**{u}: fortnight by fortnight**")
