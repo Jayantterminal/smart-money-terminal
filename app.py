@@ -29,6 +29,7 @@ from plotly.subplots import make_subplots
 import engine as E
 import alt_data as A
 import extdata as X
+import news as NW
 import footprint as FP
 import ghsync as GH
 import fortnightly as FN
@@ -352,7 +353,7 @@ with bar_search:
                  on_change=_search_cb, label_visibility="collapsed",
                  format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
 with bar_nav:
-    nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market"], default="Screens",
+    nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market", "News"], default="Screens",
                                key="nav", label_visibility="collapsed") or "Screens"
 
 regime = stats.get("regime", "-")       # the regime the signals were actually built with
@@ -1292,7 +1293,7 @@ def _continuous_block(groups):
         except Exception:
             return np.nan
     v["Stock delivery 1M"] = [_sector_deliv(u) for u in v.Sector]
-    cols_ = ["Sector", "Fortnights", "Months", "Net buy (₹ Cr)", "Buying since", "Stocks here", "Stock delivery 1M"]
+    cols_ = ["Sector", "Fortnights", "Months", "Net buy (₹ Cr)", "Stock delivery 1M", "Buying since", "Stocks here"]
     ev = st.dataframe(v[cols_], hide_index=True, width="stretch", height=U.table_height(len(v), max_px=420),
                       on_select="rerun", selection_mode="single-cell", key="cb_tbl",
                       column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True, width="large"),
@@ -1351,18 +1352,7 @@ def _sectors_excel():
         show = ["Sector", "Quadrant", "Latest", "Previous", "Change", "Last_4", "Stocks"]
         fm = {c: "{:+,.1f}" for c in ("Latest", "Previous", "Change", "Last_4")}
         labels = {"Latest": "Latest fortnight", "Previous": "Previous", "Change": "Change", "Last_4": "Last 4 fortnights"}
-    try:        # size of each sector (latest AUC share): % of AUC swings a lot for a tiny sector
-        _h = fn_history()
-        _a = _h[_h.Kind == "auc"]
-        if not _a.empty:
-            _l = _a[_a.Fortnight == _a.Fortnight.max()].groupby("Sector").Value.sum()
-            _sh = _l / _l.sum() * 100
-            rot["Size"] = rot.Sector.map(lambda u_: "Small" if _sh.get(u_, 100) < 0.5 else "")
-            show.append("Size")
-            labels["Size"] = "Size"
-    except Exception:
-        pass
-    sv = tick_filter(rot.reset_index(drop=True), ["Quadrant", "Size"], "secx").reset_index(drop=True)
+    sv = tick_filter(rot.reset_index(drop=True), ["Quadrant"], "secx").reset_index(drop=True)
     cfg = {"Sector": st.column_config.TextColumn("Sector", pinned=True),
            "Quadrant": st.column_config.TextColumn("Quadrant"),
            "Stocks": st.column_config.NumberColumn("Stocks here", format="%d")}
@@ -1770,6 +1760,50 @@ def _indices_view():
     st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. An index Yahoo does not provide is simply left out.")
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def _news(query, limit=10):
+    return NW.fetch_news(query, limit)
+
+
+def _headlines(query, limit=10):
+    try:
+        items = _news(query, limit)
+    except Exception:
+        c_note("News could not be loaded right now (Google News did not answer). Try again in a few minutes.")
+        return
+    if not items:
+        c_note("No headlines found for the last 7 days.")
+        return
+    rows = []
+    for x in items:
+        meta = " · ".join(p for p in (x["source"], NW.age_text(x["published"])) if p)
+        rows.append(f'<li style="margin:0 0 10px 0"><a href="{esc(x["link"])}" target="_blank" rel="noopener noreferrer" '
+                    f'style="color:#000;font-weight:600;text-decoration:none">{esc(x["title"])}</a>'
+                    f'<br><span style="color:#4b4b4b;font-size:0.85rem">{esc(meta)}</span></li>')
+    st.markdown(f'<ul style="padding-left:1.1rem;margin:0.3rem 0">{"".join(rows)}</ul>', unsafe_allow_html=True)
+    st.caption("Headlines and links from Google News. Open the link for the full story. Not filtered or rated by this app.")
+
+
+def page_news(slot):
+    t_mkt, t_flow, t_sec, t_stk = st.tabs(["Market", "FPI / DII", "Sector", "Stock"])
+    with t_mkt:
+        _headlines("Sensex Nifty Indian stock market", 12)
+    with t_flow:
+        _headlines("FII FPI DII flows India equities", 12)
+    with t_sec:
+        secs = sorted(pool.Sector.dropna().astype(str).unique())
+        sec = st.selectbox("Sector", secs, index=None, placeholder="Pick a sector", key="news_sec")
+        if sec:
+            _headlines(f"{sec} sector India stocks", 10)
+    with t_stk:
+        cur = st.session_state.get("news_stk")
+        sym = st.selectbox("Stock", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="news_stk",
+                           format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
+        if sym:
+            nm = NW.clean_company(COMPANY.get(sym, "") or sym)
+            _headlines(f'"{nm}" OR {sym} share', 10)
+
+
 def page_market(slot):
     with slot:
         view = st.segmented_control("Market view", ["Breadth", "Indices", "Deals", "Track record"], default="Breadth",
@@ -1893,6 +1927,8 @@ elif nav == "Sectors":
     page_sectors(bar_extra)
 elif nav == "Stock":
     page_stock(bar_extra)
+elif nav == "News":
+    page_news(bar_extra)
 else:
     page_market(bar_extra)
 
