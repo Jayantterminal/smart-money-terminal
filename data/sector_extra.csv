@@ -8,9 +8,9 @@ SBIN,Financial Services
 TCS,Information Technology
 BAJFINANCE,Financial Services
 LT,Construction
-KOTAKBANK,Financial Services
-SUNPHARMA,Healthcare
 LICI,Financial Services
+SUNPHARMA,Healthcare
+KOTAKBANK,Financial Services
 HINDUNILVR,Fast Moving Consumer Goods
 INFY,Information Technology
 AXISBANK,Financial Services
@@ -19,8 +19,8 @@ MARUTI,Consumer Durables
 TITAN,Consumer Durables
 ADANIPORTS,Services
 HCLTECH,Information Technology
-ETERNAL,Services
 HAL,Capital Goods
+ETERNAL,Services
 ITC,Fast Moving Consumer Goods
 ADANIPOWER,Power
 ULTRACEMCO,Metals & Mining
@@ -34,3167 +34,3168 @@ BAJAJ_AUTO,Consumer Durables
 ONGC,"Oil, Gas & Consumable Fuels"
 NESTLEIND,Fast Moving Consumer Goods
 POWERGRID,Power
-ASIANPAINT,Chemicals
 COALINDIA,"Oil, Gas & Consumable Fuels"
+ASIANPAINT,Chemicals
 EICHERMOT,Consumer Durables
 DMART,Consumer Services
 HINDZINC,Metals & Mining
 INDIGO,Services
 GRASIM,Metals & Mining
-SHRIRAMFIN,Financial Services
 HINDALCO,Metals & Mining
 IOC,"Oil, Gas & Consumable Fuels"
+SHRIRAMFIN,Financial Services
 TVSMOTOR,Consumer Durables
 TATASTEEL,Metals & Mining
 DLF,Financial Services
 TORNTPHARM,Healthcare
 WIPRO,Information Technology
 TECHM,Information Technology
-SBILIFE,Financial Services
-ADANIGREEN,Power
 SOLARINDS,Chemicals
+SBILIFE,Financial Services
 MOTHERSON,Capital Goods
 BSE,Financial Services
+ADANIGREEN,Power
 TRENT,Consumer Services
 BOSCHLTD,Capital Goods
-PIDILITIND,Chemicals
 PNB,Financial Services
+PIDILITIND,Chemicals
 ABB,Capital Goods
 BHEL,Capital Goods
 ADANIENSOL,Power
-TMCV,Consumer Durables
-HYUNDAI,Consumer Durables
-CHOLAFIN,Financial Services
+LAURUSLABS,Healthcare
 BANKBARODA,Financial Services
+CHOLAFIN,Financial Services
+HYUNDAI,Consumer Durables
+TMCV,Consumer Durables
 UNIONBANK,Financial Services
 ICICIAMC,Financial Services
-LAURUSLABS,Healthcare
 VBL,Fast Moving Consumer Goods
 TATACAP,Financial Services
-POWERINDIA,Capital Goods
-JIOFIN,Financial Services
 APOLLOHOSP,Healthcare
+JIOFIN,Financial Services
+POWERINDIA,Capital Goods
 VAML,Metals & Mining
-SIEMENS,Capital Goods
 ZYDUSLIFE,Healthcare
+SIEMENS,Capital Goods
 BAJAJHLDNG,Financial Services
+BPCL,"Oil, Gas & Consumable Fuels"
 HDFCLIFE,Financial Services
 INDHOTEL,Consumer Services
-BPCL,"Oil, Gas & Consumable Fuels"
-CGPOWER,Capital Goods
 LODHA,Financial Services
-MEESHO,Consumer Services
 LTM,Information Technology
+CGPOWER,Capital Goods
+MEESHO,Consumer Services
 LENSKART,Healthcare
 MARICO,Fast Moving Consumer Goods
 CIPLA,Healthcare
-ENRIN,Capital Goods
 GAIL,Power
+ENRIN,Capital Goods
+INDIANB,Financial Services
 CUMMINSIND,Capital Goods
 IDEA,Telecommunication
-INDIANB,Financial Services
-HDFCAMC,Financial Services
-BRITANNIA,Fast Moving Consumer Goods
 MANKIND,Healthcare
+BRITANNIA,Fast Moving Consumer Goods
+HDFCAMC,Financial Services
+AUROPHARMA,Healthcare
 TATACONSUM,Fast Moving Consumer Goods
 LGEINDIA,Consumer Durables
 CANBK,Financial Services
-AUROPHARMA,Healthcare
-ABCAPITAL,Financial Services
 JINDALSTEL,Metals & Mining
-MAXHEALTH,Healthcare
+ABCAPITAL,Financial Services
 DRREDDY,Healthcare
-POLYCAB,Capital Goods
 NYKAA,Consumer Services
+POLYCAB,Capital Goods
+MAXHEALTH,Healthcare
 GVT&D,Capital Goods
 SBIFUNDS,Financial Services
 HEROMOTOCO,Consumer Durables
 PERSISTENT,Information Technology
 PAYTM,Financial Services
 TATAPOWER,Power
-MCX,Financial Services
 MANIPALHOS,Healthcare
-UNITDSPR,Fast Moving Consumer Goods
+MCX,Financial Services
 COFORGE,Information Technology
-PFC,Financial Services
+UNITDSPR,Fast Moving Consumer Goods
 IRFC,Financial Services
-GMRAIRPORT,Services
+PFC,Financial Services
 LUPIN,Healthcare
 MUTHOOTFIN,Financial Services
+GMRAIRPORT,Services
 INDUSTOWER,Financial Services
 GLENMARK,Healthcare
 TMPV,Consumer Durables
 BHARATFORG,Capital Goods
-MAHACOAL,"Oil, Gas & Consumable Fuels"
 GODREJCP,Fast Moving Consumer Goods
 JSWENERGY,Power
+MAHACOAL,"Oil, Gas & Consumable Fuels"
 VEDL,Metals & Mining
 ATHERENERG,Consumer Durables
 LLOYDSME,Metals & Mining
-ASHOKLEY,Capital Goods
 HINDPETRO,"Oil, Gas & Consumable Fuels"
-OFSS,Information Technology
-FEDERALBNK,Financial Services
+ASHOKLEY,Capital Goods
 ICICIGI,Financial Services
-NAUKRI,Information Technology
-SHREECEM,Metals & Mining
+FEDERALBNK,Financial Services
+OFSS,Information Technology
 AMBUJACEM,Metals & Mining
 PHOENIXLTD,Financial Services
-IDBI,Financial Services
+SHREECEM,Metals & Mining
+NAUKRI,Information Technology
 MOTILALOFS,Financial Services
-SRF,Chemicals
-JSWINFRA,Construction
-DIXON,Capital Goods
-INDOMIM,Capital Goods
-INDUSINDBK,Financial Services
+IDBI,Financial Services
 UNOMINDA,Capital Goods
-AUBANK,Financial Services
-MAZDOCK,Capital Goods
 NHPC,Power
+INDUSINDBK,Financial Services
+MAZDOCK,Capital Goods
+DIXON,Capital Goods
+AUBANK,Financial Services
 ASTERDM,Healthcare
+JSWINFRA,Construction
 BHARTIHEXA,Telecommunication
-RECLTD,Financial Services
+INDOMIM,Capital Goods
+SRF,Chemicals
 BANKINDIA,Financial Services
+RECLTD,Financial Services
+KALYANKJIL,Consumer Services
 PRESTIGE,Financial Services
 BIOCON,Healthcare
-KALYANKJIL,Consumer Services
 IDFCFIRSTB,Financial Services
 OIL,"Oil, Gas & Consumable Fuels"
 DABUR,Fast Moving Consumer Goods
-MAHABANK,Financial Services
 NTPCGREEN,Power
 FORTIS,Healthcare
-LTF,Financial Services
 HAVELLS,Capital Goods
-ICICILIFE,Financial Services
+LTF,Financial Services
+MAHABANK,Financial Services
 BAJAJHFL,Financial Services
+ICICILIFE,Financial Services
 OBEROIRLTY,Financial Services
 APARINDS,Capital Goods
-NAM_INDIA,Financial Services
 SAIL,Metals & Mining
 RBLBANK,Financial Services
 ALKEM,Healthcare
+NAM_INDIA,Financial Services
 WELCORP,Capital Goods
 SONACOMS,Capital Goods
-COROMANDEL,Chemicals
 FLUOROCHEM,Chemicals
 NAVINFLUOR,Chemicals
-JSL,Metals & Mining
-TORNTPOWER,Power
-SWIGGY,Services
-POLICYBZR,Information Technology
-CUPID,Fast Moving Consumer Goods
+COROMANDEL,Chemicals
 ANTHEM,Healthcare
+TORNTPOWER,Power
 SCHAEFFLER,Capital Goods
-NMDC,Metals & Mining
+JSL,Metals & Mining
 YESBANK,Financial Services
-WAAREEENER,Capital Goods
-RADICO,Fast Moving Consumer Goods
+SWIGGY,Services
+NMDC,Metals & Mining
 GICRE,Financial Services
+POLICYBZR,Information Technology
+RADICO,Fast Moving Consumer Goods
 PIRAMALFIN,Financial Services
-ABBOTINDIA,Healthcare
 AEGISLOG,Services
-ATGL,Power
-NATIONALUM,Metals & Mining
+ABBOTINDIA,Healthcare
+WAAREEENER,Capital Goods
 MRF,Consumer Durables
-360ONE,Financial Services
-GODREJPROP,Financial Services
-IOB,Financial Services
 GLAND,Healthcare
-CPPLUS,Consumer Durables
-FACT,Chemicals
+NATIONALUM,Metals & Mining
+CUPID,Fast Moving Consumer Goods
+ATGL,Power
+GODREJPROP,Financial Services
+360ONE,Financial Services
+IOB,Financial Services
 LINDEINDIA,Chemicals
+FACT,Chemicals
+CPPLUS,Consumer Durables
 SBICARD,Financial Services
 BERGEPAINT,Chemicals
-POONAWALLA,Financial Services
-TATACOMM,Telecommunication
 PETRONET,Power
-MFSL,Financial Services
-KRT.RR,Financial Services
 LTTS,Services
+POONAWALLA,Financial Services
+KRT.RR,Financial Services
+TATACOMM,Telecommunication
+MFSL,Financial Services
 GLAXO,Healthcare
-MPHASIS,Information Technology
 IPCALAB,Healthcare
-BALKRISIND,Consumer Durables
-COLPAL,Fast Moving Consumer Goods
+MPHASIS,Information Technology
 SUNDARMFIN,Financial Services
+BALKRISIND,Consumer Durables
 SAILIFE,Services
 APLAPOLLO,Metals & Mining
-SUZLON,Capital Goods
+COLPAL,Fast Moving Consumer Goods
 AIIL,Financial Services
-HDBFS,Financial Services
+PTCIL,Capital Goods
+SUZLON,Capital Goods
+ZETWERK,Capital Goods
+EMCURE,Healthcare
 KPRMILL,Fast Moving Consumer Goods
+MEDANTA,Healthcare
+HDBFS,Financial Services
+BDL,Capital Goods
 PWL,Services
 UPL,Chemicals
-MEDANTA,Healthcare
-EMCURE,Healthcare
-ITCHOTELS,Consumer Services
-BDL,Capital Goods
-PTCIL,Capital Goods
-AJANTPHARM,Healthcare
-ZETWERK,Capital Goods
 ANANDRATHI,Financial Services
-NH,Healthcare
 ENDURANCE,Capital Goods
+AJANTPHARM,Healthcare
+ITCHOTELS,Consumer Services
+NH,Healthcare
 EMBASSY.RR,Financial Services
+VOLTAS,Capital Goods
 TIINDIA,Metals & Mining
 VMM,Consumer Services
-DHOOTTRANS,Capital Goods
-VOLTAS,Capital Goods
 JKCEMENT,Metals & Mining
+DHOOTTRANS,Capital Goods
 RVNL,Construction
 SUPREMEIND,Capital Goods
-WOCKPHARMA,Healthcare
 STARHEALTH,Financial Services
+WOCKPHARMA,Healthcare
 BAGMANE.RR,Financial Services
-HINDCOPPER,Metals & Mining
-ANGELONE,Financial Services
-SHYAMMETL,Capital Goods
-PPLPHARMA,Healthcare
-GODREJIND,Chemicals
-M&MFIN,Financial Services
 ACUTAAS,Healthcare
-KEI,Capital Goods
+PPLPHARMA,Healthcare
+HINDCOPPER,Metals & Mining
+M&MFIN,Financial Services
+GODREJIND,Chemicals
+SHYAMMETL,Capital Goods
 BLUESTARCO,Capital Goods
-DELHIVERY,Services
-AEGISVOPAK,Services
-IRCTC,Consumer Services
+KEI,Capital Goods
 RUBICON,Healthcare
 FORCEMOT,Consumer Durables
-EXIDEIND,Capital Goods
+ANGELONE,Financial Services
+DELHIVERY,Services
+AEGISVOPAK,Services
 CRAFTSMAN,Capital Goods
-URBANCO,Information Technology
+IRCTC,Consumer Services
 MINDSPACE.RR,Financial Services
+EXIDEIND,Capital Goods
 PAGEIND,Fast Moving Consumer Goods
+UBL,Fast Moving Consumer Goods
+URBANCO,Information Technology
 PATANJALI,Chemicals
+SYRMA,Capital Goods
 SANSERA,Capital Goods
 LALPATHLAB,Healthcare
-UBL,Fast Moving Consumer Goods
 NUVAMA,Financial Services
-ASTRAL,Capital Goods
-THERMAX,Capital Goods
-SYRMA,Capital Goods
 KIMS,Healthcare
-IREDA,Financial Services
+THERMAX,Capital Goods
 PREMIERENE,Capital Goods
+ASTRAL,Capital Goods
+IREDA,Financial Services
 3MINDIA,Capital Goods
-NLCINDIA,Power
 CONCOR,Services
 ENCUBE,Healthcare
-KARURVYSYA,Financial Services
-HEXT,Information Technology
-HUDCO,Financial Services
-LICHSGFIN,Financial Services
+NLCINDIA,Power
 ASAHIINDIA,Consumer Durables
+HUDCO,Financial Services
+KARURVYSYA,Financial Services
+DATAPATTNS,Capital Goods
 TATAINVEST,Financial Services
-CDSL,Financial Services
+HEXT,Information Technology
+LICHSGFIN,Financial Services
 NEULANDLAB,Healthcare
 AIAENG,Capital Goods
 CRISIL,Information Technology
-DATAPATTNS,Capital Goods
+CDSL,Financial Services
 CENTRALBK,Financial Services
 COCHINSHIP,Capital Goods
 UCOBANK,Financial Services
-PNBHOUSING,Financial Services
-GABRIEL,Capital Goods
 ACMESOLAR,Construction
-JUBLFOOD,Consumer Services
+PNBHOUSING,Financial Services
 HSCL,Chemicals
-MSUMI,Capital Goods
 STLTECH,Information Technology
+GABRIEL,Capital Goods
+JUBLFOOD,Consumer Services
+MSUMI,Capital Goods
 APOLLOTYRE,Consumer Durables
 BELRISE,Capital Goods
-AETHER,Chemicals
 TATATECH,Information Technology
-HFCL,Capital Goods
-MRPL,"Oil, Gas & Consumable Fuels"
-PRISMOYO,Information Technology
-NETWEB,Capital Goods
 JYOTICNC,Capital Goods
+PRISMOYO,Information Technology
+HFCL,Capital Goods
+AETHER,Chemicals
 BIRET.RR,Financial Services
-ESCORTS,Capital Goods
-THELEELA,Consumer Services
-CHOLAHLDNG,Financial Services
-WELSPUNLIV,Fast Moving Consumer Goods
+MRPL,"Oil, Gas & Consumable Fuels"
+NETWEB,Capital Goods
 CEMPRO,Construction
-IKS,Services
+THELEELA,Consumer Services
+ESCORTS,Capital Goods
+CHOLAHLDNG,Financial Services
 ABSLAMC,Information Technology
 GODFRYPHLP,Fast Moving Consumer Goods
-HONAUT,Capital Goods
 GRSE,Capital Goods
-DIACABS,Capital Goods
+REDINGTON,Services
+SJVN,Power
+IKS,Services
+HONAUT,Capital Goods
+WELSPUNLIV,Fast Moving Consumer Goods
+INOXINDIA,Capital Goods
 SCHNEIDER,Capital Goods
 DALBHARAT,Metals & Mining
+GILLETTE,Fast Moving Consumer Goods
 NXST.RR,Financial Services
-INOXINDIA,Capital Goods
 BANDHANBNK,Financial Services
 KIRLOSENG,Capital Goods
 ITI,Telecommunication
-GILLETTE,Fast Moving Consumer Goods
-REDINGTON,Services
+TVSHLTD,Capital Goods
 TATAELXSI,Information Technology
 MILKYMIST,Fast Moving Consumer Goods
+DIACABS,Capital Goods
 TIMKEN,Capital Goods
-TVSHLTD,Capital Goods
-MANAPPURAM,Financial Services
-APLLTD,Healthcare
-METROBRAND,Consumer Services
-GODIGIT,Financial Services
-CGCL,Financial Services
-NIACL,Financial Services
-ZFCVINDIA,Capital Goods
-AMBER,Capital Goods
-SUNTV,Consumer Services
 HATSUN,Fast Moving Consumer Goods
-EIHOTEL,Consumer Services
+APLLTD,Healthcare
+GODIGIT,Financial Services
 GESHIP,Services
+MANAPPURAM,Financial Services
 MTARTECH,Capital Goods
-KPIL,Construction
-DEEPAKNTR,Chemicals
-AFFLE,Information Technology
+NIACL,Financial Services
 ABDL,Fast Moving Consumer Goods
-PGHH,Fast Moving Consumer Goods
-GRANULES,Healthcare
-GUJENERGY,Power
+AMBER,Capital Goods
+CGCL,Financial Services
+KPIL,Construction
+METROBRAND,Consumer Services
+ZFCVINDIA,Capital Goods
+SUNTV,Consumer Services
 COHANCE,Healthcare
+AFFLE,Information Technology
+EIHOTEL,Consumer Services
+DEEPAKNTR,Chemicals
+PGHH,Fast Moving Consumer Goods
+GUJENERGY,Power
+FSL,Services
+GRANULES,Healthcare
 SUNDRMFAST,Capital Goods
 SHRIPISTON,Capital Goods
-SJVN,Power
-FSL,Services
-AWL,Chemicals
+IGIL,Services
 IGL,Power
-CARBORUNIV,Chemicals
+BEML,Capital Goods
 SAGILITY,Services
 CHALET,Consumer Services
-PIIND,Chemicals
-HBLENGINE,Capital Goods
+AWL,Chemicals
 BBOX,Information Technology
-BEML,Capital Goods
-IGIL,Services
-ACC,Metals & Mining
-FINEORG,Chemicals
-LMW,Capital Goods
+HBLENGINE,Capital Goods
+CARBORUNIV,Chemicals
 TDPOWERSYS,Capital Goods
+POLYMED,Healthcare
+LMW,Capital Goods
 MINDACORP,Capital Goods
-IIFL,Financial Services
+FINEORG,Chemicals
+CUB,Financial Services
+ACC,Metals & Mining
+IRB,Construction
+PIIND,Chemicals
+NBCC,Construction
 PFOCUS,Consumer Services
 AGARWALEYE,Healthcare
-NBCC,Construction
+IIFL,Financial Services
 GRINDWELL,Chemicals
-SHADOWFAX,Information Technology
-IRB,Construction
-POLYMED,Healthcare
-CUB,Financial Services
 SIGMAADV,Information Technology
-TENNIND,Capital Goods
 CASTROLIND,"Oil, Gas & Consumable Fuels"
-SHILPAMED,Healthcare
-PINELABS,Information Technology
-KIOCL,Metals & Mining
-BRIGADE,Financial Services
 JUBLPHARMA,Healthcare
-SUMICHEM,Chemicals
-AZAD,Capital Goods
-CAMS,Information Technology
-ENGINERSIN,Construction
+SHADOWFAX,Information Technology
 HONASA,Consumer Services
-RRKABEL,Capital Goods
-ERIS,Healthcare
+AZAD,Capital Goods
+SHILPAMED,Healthcare
+ENGINERSIN,Construction
+TENNIND,Capital Goods
 ALIVUS,Healthcare
+KIOCL,Metals & Mining
+PINELABS,Information Technology
+ERIS,Healthcare
+BRIGADE,Financial Services
 EMAMILTD,Fast Moving Consumer Goods
+CAMS,Information Technology
+SUMICHEM,Chemicals
+RRKABEL,Capital Goods
 CHENNPETRO,"Oil, Gas & Consumable Fuels"
 KAJARIACER,Capital Goods
 SHAILY,Chemicals
+ZENTEC,Information Technology
+AADHARHFC,Financial Services
 KAYNES,Capital Goods
+SYNGENE,Services
 DEEPAKFERT,Chemicals
-SUDEEPPHRM,Healthcare
+CESC,Power
+INDGN,Healthcare
+ELGIEQUIP,Capital Goods
 RAMCOCEM,Metals & Mining
 CHOICEIN,Services
-CESC,Power
-ASTRAMICRO,Capital Goods
-AADHARHFC,Financial Services
-ZENTEC,Information Technology
 KFINTECH,Information Technology
-SYNGENE,Services
-ELGIEQUIP,Capital Goods
-INDGN,Healthcare
+ASTRAMICRO,Capital Goods
+SUDEEPPHRM,Healthcare
+SEDEMAC,Capital Goods
+MOLBIO,Healthcare
 PFIZER,Healthcare
+JSWCEMENT,Metals & Mining
 LUMAXTECH,Capital Goods
 HAPPYFORGE,Capital Goods
-RKFORGE,Capital Goods
-JSWCEMENT,Metals & Mining
 NATCOPHARM,Healthcare
-AARTIIND,Chemicals
 TATACHEM,Chemicals
-TBOTEK,Information Technology
-PVRINOX,Consumer Services
-SEDEMAC,Capital Goods
-ANURAS,Healthcare
-SARDAEN,Metals & Mining
-PRIVISCL,Chemicals
-PGIL,Fast Moving Consumer Goods
-CORONA,Healthcare
-MOLBIO,Healthcare
-GRAPHITE,Chemicals
-NAZARA,Information Technology
-FINCABLES,Capital Goods
-GRWRHITECH,Chemicals
+JSWHL,Financial Services
+RKFORGE,Capital Goods
 AEQUS,Capital Goods
+TBOTEK,Information Technology
+PRIVISCL,Chemicals
 VIJAYA,Healthcare
-SKYGOLD,Consumer Durables
-TRITURBINE,Capital Goods
-ACE,Capital Goods
-BAYERCROP,Chemicals
-SHREEJISPG,Services
-PGEL,Capital Goods
-INDIGRID,Financial Services
-APOLLO,Capital Goods
-ONESOURCE,Healthcare
-EMMVEE,Capital Goods
-CLEANMAX,Power
-PARADEEP,Chemicals
-ARVIND,Chemicals
-CMPDI,Services
-KPITTECH,Information Technology
-SAMMAANCAP,Financial Services
-CAPLIPOINT,Healthcare
-CYIENT,Information Technology
-RATNAMANI,Metals & Mining
-DEVYANI,Consumer Services
-AVALON,Capital Goods
-ASTRAZEN,Healthcare
-J&KBANK,Financial Services
+PVRINOX,Consumer Services
+SARDAEN,Metals & Mining
+CORONA,Healthcare
+GRWRHITECH,Chemicals
+AARTIIND,Chemicals
 LALITHAA,Consumer Services
-DOMS,Capital Goods
-VTL,Chemicals
+CLEANMAX,Power
+ACE,Capital Goods
+SKYGOLD,Consumer Durables
+AVALON,Capital Goods
+FINCABLES,Capital Goods
+CYIENT,Information Technology
+PGEL,Capital Goods
+PGIL,Fast Moving Consumer Goods
+GRAPHITE,Chemicals
+APOLLO,Capital Goods
+EMMVEE,Capital Goods
+BAYERCROP,Chemicals
+TRITURBINE,Capital Goods
+CMPDI,Services
+INDIGRID,Financial Services
+ARVIND,Chemicals
+ANURAS,Healthcare
+ASTRAZEN,Healthcare
+KPITTECH,Information Technology
+NAZARA,Information Technology
+PARADEEP,Chemicals
+CAPLIPOINT,Healthcare
+ONESOURCE,Healthcare
+RATNAMANI,Metals & Mining
+AKUMS,Healthcare
+ECLERX,Services
+J&KBANK,Financial Services
+DEVYANI,Consumer Services
 KANSAINER,Chemicals
-LTFOODS,Chemicals
+SAMMAANCAP,Financial Services
+SHREEJISPG,Services
 OLAELEC,Consumer Durables
 OLAPP.E1,Consumer Durables
-FRACTAL,Information Technology
-JINDALSAW,Metals & Mining
-ECLERX,Services
-AKUMS,Healthcare
-NAVA,Power
-CIEINDIA,Capital Goods
-BAJAJNIV,Financial Services
 ANANTRAJ,Consumer Durables
-CROMPTON,Capital Goods
-ZYDUSWELL,Fast Moving Consumer Goods
-ATUL,Chemicals
-CREDITACC,Financial Services
+DOMS,Capital Goods
+JINDALSAW,Metals & Mining
+VTL,Chemicals
+FRACTAL,Information Technology
+BAJAJNIV,Financial Services
 JNPR,Power
+CROMPTON,Capital Goods
+LTFOODS,Chemicals
+NAVA,Power
 ABREL,Chemicals
+GPIL,Metals & Mining
+CIEINDIA,Capital Goods
+CREDITACC,Financial Services
+ATUL,Chemicals
+TRAVELFOOD,Consumer Services
+ZYDUSWELL,Fast Moving Consumer Goods
 PSB,Financial Services
 CEATLTD,Consumer Durables
-TRAVELFOOD,Consumer Services
-SOBHA,Financial Services
-JSWHL,Financial Services
-GPIL,Metals & Mining
-IFCI,Financial Services
-METROPOLIS,Healthcare
-ICIL,Chemicals
-CHAMBLFERT,Chemicals
-QPOWER,Capital Goods
-CENTURYPLY,Capital Goods
-RAINBOW,Healthcare
-SWANDEF,Capital Goods
-USHAMART,Capital Goods
-BALRAMCHIN,Chemicals
-BONFIG,Capital Goods
-SKFINDUS,Capital Goods
-GMDCLTD,Services
-NIVABUPA,Financial Services
-SOUTHBANK,Financial Services
-PCJEWELLER,Consumer Durables
-INGERRAND,Capital Goods
 BHARATCOAL,"Oil, Gas & Consumable Fuels"
-TI,Fast Moving Consumer Goods
-MARKSANS,Healthcare
+NIVABUPA,Financial Services
+METROPOLIS,Healthcare
+GMDCLTD,Services
+SOBHA,Financial Services
+IFCI,Financial Services
+CENTURYPLY,Capital Goods
+QPOWER,Capital Goods
+CHAMBLFERT,Chemicals
+BALRAMCHIN,Chemicals
+SKFINDUS,Capital Goods
+RAINBOW,Healthcare
+ICIL,Chemicals
 PARAS,Capital Goods
+USHAMART,Capital Goods
+TI,Fast Moving Consumer Goods
+INGERRAND,Capital Goods
+SWANDEF,Capital Goods
+BONFIG,Capital Goods
 KIRLOSBROS,Capital Goods
+AMAGI,Information Technology
+PCJEWELLER,Consumer Durables
 BASF,Chemicals
-TRIDENT,Chemicals
-ZENSARTECH,Information Technology
-GALLANTT,Metals & Mining
 ARE&M,Capital Goods
-CCL,Fast Moving Consumer Goods
-HORIZONIND,Financial Services
-VEDPOWER,Power
-DCMSHRIRAM,Capital Goods
+GALLANTT,Metals & Mining
+ZENSARTECH,Information Technology
 VGUARD,Capital Goods
+DCMSHRIRAM,Capital Goods
+MARKSANS,Healthcare
+SOUTHBANK,Financial Services
+VEDPOWER,Power
+CCL,Fast Moving Consumer Goods
+TRIDENT,Chemicals
+HORIZONIND,Financial Services
 SPLPETRO,Chemicals
 VENTIVE,Consumer Services
-IIFLCAPS,Financial Services
 CARTRADE,Information Technology
-ESDS,Information Technology
-BIKAJI,Fast Moving Consumer Goods
-AMAGI,Information Technology
-BLS,Information Technology
-PRUDENT,Financial Services
 CONCORDBIO,Services
 EDELALTS,Financial Services
+PRUDENT,Financial Services
+ESDS,Information Technology
 NUVOCO,Metals & Mining
-MANYAVAR,Consumer Services
-CANHLIFE,Financial Services
-VARROC,Capital Goods
-KARAMTARA,Capital Goods
-VINATIORGA,Chemicals
-JSWDULUX,Chemicals
+BIKAJI,Fast Moving Consumer Goods
 WABAG,Construction
-LOTUSDEV,Financial Services
+VARROC,Capital Goods
+MANYAVAR,Consumer Services
+IIFLCAPS,Financial Services
 ASKAUTOLTD,Capital Goods
+GODREJAGRO,Chemicals
+CANHLIFE,Financial Services
+KARAMTARA,Capital Goods
+JSWDULUX,Chemicals
 SIGNATURE,Financial Services
-HEGAM,Capital Goods
-TECHNOE,Construction
+BLS,Information Technology
+VINATIORGA,Chemicals
+SETL,Healthcare
 BLUESTONE,Consumer Services
 EIDPARRY,Chemicals
-AVANTIFEED,Chemicals
 INTERISE,Financial Services
-LLOYDSENGG,Construction
+AVANTIFEED,Chemicals
+HEGAM,Capital Goods
+TECHNOE,Construction
 MGL,Power
-SAREGAMA,Consumer Services
-TMB,Financial Services
-GODREJAGRO,Chemicals
-SETL,Healthcare
-THANGAMAYL,Consumer Durables
 SYMBIOTEC,Healthcare
-INCRDFIN,Financial Services
-MANORAMA,Fast Moving Consumer Goods
-KTKBANK,Financial Services
-TEGA,Capital Goods
-YATHARTH,Healthcare
-AARTIPHARM,Healthcare
-KSB,Capital Goods
-BLUEDART,Services
-UTIAMC,Financial Services
-EDELWEISS,Financial Services
-INOXWIND,Capital Goods
-CANFINHOME,Financial Services
-UNIMECH,Capital Goods
-JMFINANCIL,Financial Services
-NSLNISP,Metals & Mining
-UJJIVANSFB,Financial Services
-JLHL,Healthcare
-DYNAMATECH,Capital Goods
-ATLANTAELE,Capital Goods
-JBMA,Capital Goods
-BANCOINDIA,Capital Goods
-FIVESTAR,Financial Services
-SGMART,Power
-BLACKBUCK,Information Technology
-GRAVITA,Metals & Mining
-WHIRLPOOL,Consumer Durables
-IRCON,Construction
-JKTYRE,Consumer Durables
 TONBO,Capital Goods
-TIMETECHNO,Chemicals
-TITAGARH,Capital Goods
-PARASHLTH,Healthcare
-VIYASH,Healthcare
-PARKHOSPS,Healthcare
-VOLTAMP,Capital Goods
-IEX,Financial Services
-VOGL,"Oil, Gas & Consumable Fuels"
-MAXESTATES,Financial Services
+LOTUSDEV,Financial Services
 SCI,Services
+SAREGAMA,Consumer Services
+LLOYDSENGG,Construction
+INOXWIND,Capital Goods
+TMB,Financial Services
+AARTIPHARM,Healthcare
+THANGAMAYL,Consumer Durables
+YATHARTH,Healthcare
+MANORAMA,Fast Moving Consumer Goods
+BLUEDART,Services
+KSB,Capital Goods
+TEGA,Capital Goods
+ATLANTAELE,Capital Goods
+UNIMECH,Capital Goods
+INCRDFIN,Financial Services
+UTIAMC,Financial Services
+KTKBANK,Financial Services
+FIVESTAR,Financial Services
+EDELWEISS,Financial Services
+JMFINANCIL,Financial Services
+DYNAMATECH,Capital Goods
+NSLNISP,Metals & Mining
+JLHL,Healthcare
+UJJIVANSFB,Financial Services
+SGMART,Power
+CANFINHOME,Financial Services
+BANCOINDIA,Capital Goods
+IRCON,Construction
+GRAVITA,Metals & Mining
+BLACKBUCK,Information Technology
+JKTYRE,Consumer Durables
+TIMETECHNO,Chemicals
+PARASHLTH,Healthcare
+JBMA,Capital Goods
+PARKHOSPS,Healthcare
 KIRLPNU,Capital Goods
-JAINREC,Metals & Mining
-KWIL,Fast Moving Consumer Goods
-HOMEFIRST,Financial Services
+WHIRLPOOL,Consumer Durables
+IEX,Financial Services
+VOLTAMP,Capital Goods
 PGHL,Healthcare
-ELECON,Capital Goods
-ATOMBERG,Consumer Durables
+MAXESTATES,Financial Services
+VIYASH,Healthcare
+TITAGARH,Capital Goods
 TIPSMUSIC,Consumer Services
-E2E,Information Technology
-PCBL,Chemicals
+JAINREC,Metals & Mining
+HOMEFIRST,Financial Services
+HCG,Healthcare
+ELECON,Capital Goods
+KWIL,Fast Moving Consumer Goods
 JAYNECOIND,Metals & Mining
-JUBLINGREA,Chemicals
-LEMONTREE,Consumer Services
+VOGL,"Oil, Gas & Consumable Fuels"
+PCBL,Chemicals
+ATOMBERG,Consumer Durables
+KMEW,Capital Goods
+SUDARSCHEM,Chemicals
 BLUEJET,Healthcare
 WELENT,Construction
-HCG,Healthcare
+LEMONTREE,Consumer Services
+E2E,Information Technology
+JUBLINGREA,Chemicals
 WEWORK,Financial Services
-KMEW,Capital Goods
-UTLSOLAR,Capital Goods
 MBAPL,Chemicals
-WESTLIFE,Consumer Services
-SUDARSCHEM,Chemicals
+STAR,Healthcare
 INDIAMART,Consumer Services
-SBFC,Financial Services
 ABLBL,Consumer Services
 ELANTAS,Chemicals
+SBFC,Financial Services
 AAVAS,Financial Services
-STAR,Healthcare
-KRBL,Chemicals
 FIRSTCRY,Consumer Services
-SAFARI,Consumer Durables
-VISL,Metals & Mining
+WESTLIFE,Consumer Services
+UTLSOLAR,Capital Goods
+SUVEN,Healthcare
 RITES,Services
-JWL,Capital Goods
 SHIPROCKET,Information Technology
-RPEL,Chemicals
+JWL,Capital Goods
+GREAVESCOT,Capital Goods
 BBTC,Fast Moving Consumer Goods
 PGINVIT,Power
 SWANCORP,Power
-TARIL,Capital Goods
-MONEYVIEW,Financial Services
-SANOFICONR,Healthcare
-KINGFA,Chemicals
+VISL,Metals & Mining
+KRBL,Chemicals
 FINPIPE,Capital Goods
+MONEYVIEW,Financial Services
+OMNI,Capital Goods
 THYROCARE,Healthcare
-GREAVESCOT,Capital Goods
+SANOFICONR,Healthcare
+AJAXENGG,Capital Goods
+KEC,Construction
 LLOYDSENT,Services
 PNGJL,Consumer Services
+KOVAI,Healthcare
+TARIL,Capital Goods
 BLISSGVS,Healthcare
-KEC,Construction
-SUVEN,Healthcare
+SAFARI,Consumer Durables
+RPEL,Chemicals
+KINGFA,Chemicals
+CENTUM,Capital Goods
 SMLMAH,Consumer Durables
 INDIACEM,Metals & Mining
-AUGMONT,Consumer Services
-RELIGARE,Financial Services
 INDUSINVIT,Financial Services
-APTUS,Financial Services
-OMNI,Capital Goods
-CELLO,Consumer Durables
-KOVAI,Healthcare
 EUREKAFORB,Consumer Durables
-TFCILTD,Financial Services
-GALAXYSURF,Fast Moving Consumer Goods
-GPPL,Services
-CENTUM,Capital Goods
-PRICOLLTD,Capital Goods
-IRBINVIT,Financial Services
-AXISCADES,Services
-OLECTRA,Consumer Durables
-NEOGEN,Chemicals
-BATAINDIA,Fast Moving Consumer Goods
-POWERMECH,Construction
-ESABINDIA,Capital Goods
-NESCO,Financial Services
-JPPOWER,Power
-SANOFI,Healthcare
-RAILTEL,Telecommunication
-TANLA,Information Technology
-KSHINTL,Capital Goods
-ALKYLAMINE,Chemicals
+CELLO,Consumer Durables
+RELIGARE,Financial Services
+AUGMONT,Consumer Services
+APTUS,Financial Services
 ORKLAINDIA,Fast Moving Consumer Goods
-ENTERO,Services
-MIDHANI,Metals & Mining
-FIBE,Information Technology
-JYOTHYLAB,Fast Moving Consumer Goods
+IRBINVIT,Financial Services
+ESABINDIA,Capital Goods
 TANFACIND,Chemicals
-HMT,Capital Goods
+NESCO,Financial Services
+PRICOLLTD,Capital Goods
+GPPL,Services
+AXISCADES,Services
+SANOFI,Healthcare
+NEOGEN,Chemicals
+FIBE,Information Technology
+JPPOWER,Power
+GALAXYSURF,Fast Moving Consumer Goods
+BATAINDIA,Fast Moving Consumer Goods
+RAILTEL,Telecommunication
+KSHINTL,Capital Goods
+JYOTHYLAB,Fast Moving Consumer Goods
 BSOFT,Information Technology
-AJAXENGG,Capital Goods
-KRISHANA,Chemicals
-KAMAHOLD,Chemicals
-SSWL,Capital Goods
-MMTC,Services
-MEDPLUS,Consumer Services
-SANDUMA,Metals & Mining
-TEJASNET,Capital Goods
+HMT,Capital Goods
 RAYMOND,Chemicals
-TIMEX,Consumer Durables
-VESUVIUS,Metals & Mining
+POWERMECH,Construction
+KAMAHOLD,Chemicals
+MIDHANI,Metals & Mining
+KRISHANA,Chemicals
+TANLA,Information Technology
+MEDPLUS,Consumer Services
+OLECTRA,Consumer Durables
+ALKYLAMINE,Chemicals
 ISGEC,Construction
-AFCONS,Construction
-KRN,Capital Goods
-KENNAMET,Capital Goods
-NCC,Consumer Durables
-GMMPFAUDLR,Capital Goods
+MMTC,Services
+ENTERO,Services
+TFCILTD,Financial Services
+VESUVIUS,Metals & Mining
+SANDUMA,Metals & Mining
 KANOHAR,Capital Goods
-RHIM,Capital Goods
+SSWL,Capital Goods
+KENNAMET,Capital Goods
 ETHOSLTD,Consumer Services
-INTELLECT,Information Technology
-PAISALO,Financial Services
-EMBDL,Financial Services
+RHIM,Capital Goods
+KRN,Capital Goods
 ROSSTECH,Capital Goods
-SJS,Capital Goods
-GRINFRA,Construction
-WAAREERTL,Power
-GENUSPOWER,Capital Goods
-GOKEX,Fast Moving Consumer Goods
-IXIGO,Information Technology
-BECTORFOOD,Fast Moving Consumer Goods
-CYIENTDLM,Capital Goods
+TEJASNET,Capital Goods
+GMMPFAUDLR,Capital Goods
+AFCONS,Construction
+TIMEX,Consumer Durables
+EMBDL,Financial Services
+NCC,Consumer Durables
 ACI,Chemicals
+SJS,Capital Goods
+CYIENTDLM,Capital Goods
+WAAREERTL,Power
 MAHSEAMLES,Metals & Mining
-SKFINDIA,Capital Goods
+GRINFRA,Construction
 NEPHROPLUS,Healthcare
-MPIMANIPAL,Services
-EPL,Chemicals
-JKLAKSHMI,Metals & Mining
-PRECWIRE,Capital Goods
-TTKPRESTIG,Consumer Durables
-CEIGALL,Construction
-LEAPIND,Services
+GENUSPOWER,Capital Goods
+INTELLECT,Information Technology
+SKFINDIA,Capital Goods
+BECTORFOOD,Fast Moving Consumer Goods
 GARFIBRES,Chemicals
+GOKEX,Fast Moving Consumer Goods
+PRECWIRE,Capital Goods
 GMRP&UI,Construction
-SUNFLAG,Metals & Mining
+IXIGO,Information Technology
+LEAPIND,Services
+PAISALO,Financial Services
+JKLAKSHMI,Metals & Mining
 HNDFDS,Fast Moving Consumer Goods
-DCBBANK,Financial Services
 AEROFLEX,Capital Goods
-PDSL,Fast Moving Consumer Goods
-CLEAN,Chemicals
-RBA,Consumer Services
-SBCL,Metals & Mining
-CAMPUS,Fast Moving Consumer Goods
-ORCHPHARMA,Healthcare
-RATEGAIN,Information Technology
-KISSHT,Financial Services
-INDIASHLTR,Financial Services
-SAPPHIRE,Consumer Services
-SHARDAMOTR,Capital Goods
-RPOWER,Power
-RELAXO,Fast Moving Consumer Goods
+CEIGALL,Construction
+TTKPRESTIG,Consumer Durables
+MPIMANIPAL,Services
+DCBBANK,Financial Services
+SUNFLAG,Metals & Mining
+EPL,Chemicals
 OPTIEMUS,Services
+SMT,Healthcare
+SBCL,Metals & Mining
+DODLA,Fast Moving Consumer Goods
+CLEAN,Chemicals
+ORCHPHARMA,Healthcare
+CAMPUS,Fast Moving Consumer Goods
+RPOWER,Power
+SHARDAMOTR,Capital Goods
+INTEGRIS,Healthcare
+RBA,Consumer Services
+INDIASHLTR,Financial Services
+PDSL,Fast Moving Consumer Goods
 JKPAPER,Chemicals
-TIIL,Capital Goods
+KISSHT,Financial Services
+RELAXO,Fast Moving Consumer Goods
+SAPPHIRE,Consumer Services
+AVL,Consumer Services
+SUPRAJIT,Capital Goods
 GAEL,Fast Moving Consumer Goods
-GNFC,Chemicals
 RENTOMOJO,Financial Services
+RATEGAIN,Information Technology
+TIIL,Capital Goods
+MAHLIFE,Financial Services
+BIRLACORPN,Metals & Mining
+GNFC,Chemicals
+SPECTRUM,Capital Goods
+MARINE,Services
 CORDELIA,Consumer Services
 STARCEMENT,Metals & Mining
-BIRLACORPN,Metals & Mining
-TMCINDIA,Capital Goods
-AVL,Consumer Services
-DODLA,Fast Moving Consumer Goods
-MAHLIFE,Financial Services
-INTEGRIS,Healthcare
-SUPRAJIT,Capital Goods
-SFL,Chemicals
-SPECTRUM,Capital Goods
-BALUFORGE,Capital Goods
-BENGALASM,Consumer Durables
-KIRLFER,Metals & Mining
-REDTAPE,Consumer Services
 SKIPPER,Capital Goods
-DBL,Construction
+SFL,Chemicals
+TMCINDIA,Capital Goods
 SONATSOFTW,Information Technology
-CERA,Consumer Durables
-THOMASCOOK,Consumer Services
-VMART,Consumer Services
-MARINE,Services
 IBULLSLTD,Financial Services
-ZEEL,Consumer Services
-SMT,Healthcare
+THOMASCOOK,Consumer Services
+CERA,Consumer Durables
+VMART,Consumer Services
+KIRLFER,Metals & Mining
+DBL,Construction
+REDTAPE,Consumer Services
 LALBABA,Metals & Mining
-TTML,Telecommunication
-TRIVENI,Chemicals
-NIRLON,Financial Services
-GREENLAM,Metals & Mining
 POWERICA,Capital Goods
-SHARDACROP,Services
-FCL,Chemicals
+NIRLON,Financial Services
+ZEEL,Consumer Services
+TTML,Telecommunication
+BALUFORGE,Capital Goods
 JUSTDIAL,Information Technology
-TCI,Services
-JAIBALAJI,Metals & Mining
-KPIGREEN,Power
-FDC,Healthcare
-KDDL,Consumer Durables
-SMARTWORKS,Financial Services
+GREENLAM,Metals & Mining
+SHARDACROP,Services
 KUSUMGAR,Chemicals
+FDC,Healthcare
+KPIGREEN,Power
+TRIVENI,Chemicals
+BENGALASM,Consumer Durables
+VADILALIND,Fast Moving Consumer Goods
+JAIBALAJI,Metals & Mining
+TCI,Services
 RCF,Chemicals
-SAMBHV,Metals & Mining
-SUPRIYA,Healthcare
-ITDC,Consumer Services
-SPARC,Healthcare
-NEWGEN,Information Technology
-STYLAMIND,Metals & Mining
-GOKULAGRO,Chemicals
-VIKRAMSOLR,Capital Goods
-EMIL,Consumer Services
-GULFOILLUB,Chemicals
-BORORENEW,Chemicals
-WHEELS,Capital Goods
-FIEMIND,Capital Goods
-TRANSRAILL,Construction
-ARTEMISMED,Healthcare
-STYLEBAAZA,Consumer Services
-VRLLOG,Services
-CHEMPLASTS,Chemicals
+SMARTWORKS,Financial Services
 BALAMINES,Chemicals
-HDFIRE,Capital Goods
+SUPRIYA,Healthcare
+KDDL,Consumer Durables
+SAMBHV,Metals & Mining
+STYLAMIND,Metals & Mining
+VRLLOG,Services
+SPARC,Healthcare
+ITDC,Consumer Services
 SENORES,Healthcare
 EQUITASBNK,Financial Services
 RUSTOMJEE,Financial Services
-SANATHAN,Chemicals
-GSFC,Chemicals
+GOKULAGRO,Chemicals
+ARTEMISMED,Healthcare
+FIEMIND,Capital Goods
+NEWGEN,Information Technology
 INNOVACAP,Healthcare
+GULFOILLUB,Chemicals
+EMUDHRA,Information Technology
+FCL,Chemicals
+WHEELS,Capital Goods
+SANATHAN,Chemicals
+BORORENEW,Chemicals
 CAPINVIT,Construction
 IMFA,Metals & Mining
-VADILALIND,Fast Moving Consumer Goods
-INDIGOPNTS,Chemicals
-LCL,Capital Goods
-AGIIL,Financial Services
-ROLEXRINGS,Capital Goods
-GOODLUCK,Metals & Mining
-SAATVIKGL,Capital Goods
-EMUDHRA,Information Technology
-ELEVATE,Consumer Services
-CARERATING,Services
-TVSSCS,Services
-SUNTECK,Financial Services
-GANESHHOU,Consumer Durables
-INOXGREEN,Power
-EVONILE,Healthcare
-NRBBEARING,Capital Goods
-PRSMJOHNSN,Metals & Mining
-SIS,Services
-RAIN,Chemicals
+TRANSRAILL,Construction
+GSFC,Chemicals
+CHEMPLASTS,Chemicals
 LUMAXIND,Capital Goods
+INDIGOPNTS,Chemicals
+SAATVIKGL,Capital Goods
+HDFIRE,Capital Goods
+LCL,Capital Goods
+VIKRAMSOLR,Capital Goods
+CARERATING,Services
+GOODLUCK,Metals & Mining
+SUNTECK,Financial Services
+SIS,Services
+ROLEXRINGS,Capital Goods
+EMIL,Consumer Services
+WAKEFIT,Consumer Services
+JUNIPER,Consumer Services
+EVONILE,Healthcare
 TEMPSENS,Capital Goods
 KALPATARU,Financial Services
-IFBIND,Consumer Durables
-WAKEFIT,Consumer Services
 EBGNG,Information Technology
-MASTEK,Information Technology
-JUNIPER,Consumer Services
-MANINDS,Capital Goods
-SHUKRAMED,Healthcare
-QUESS,Services
-FEDFINA,Financial Services
+ELEVATE,Consumer Services
+TVSSCS,Services
+GANESHHOU,Consumer Durables
+NRBBEARING,Capital Goods
+STYLEBAAZA,Consumer Services
 AARTIDRUGS,Healthcare
-HEROMOTORS,Capital Goods
-VERITASFIN,Financial Services
-JAMNAAUTO,Capital Goods
-PARAGMILK,Fast Moving Consumer Goods
-V2RETAIL,Consumer Services
-LGBBROSLTD,Capital Goods
+PRSMJOHNSN,Metals & Mining
+IFBIND,Consumer Durables
 SMSPHARMA,Healthcare
+INOXGREEN,Power
+RAIN,Chemicals
+MANINDS,Capital Goods
+MASTEK,Information Technology
+VERITASFIN,Financial Services
 MOIL,Metals & Mining
-FILATEX,Chemicals
-HUBTOWN,Financial Services
-SSRETAIL,Consumer Services
+FEDFINA,Financial Services
 CSBBANK,Financial Services
-BAJAJCON,Fast Moving Consumer Goods
+QUESS,Services
+HEROMOTORS,Capital Goods
+LGBBROSLTD,Capital Goods
+JAMNAAUTO,Capital Goods
+V2RETAIL,Consumer Services
+SFCTECH,Capital Goods
+IOLCP,Chemicals
 TEXRAIL,Capital Goods
-MASFIN,Financial Services
+FILATEX,Chemicals
+DPABHUSHAN,Consumer Services
+IDEAFORGE,Capital Goods
+PARAGMILK,Fast Moving Consumer Goods
 FOSECOIND,Chemicals
+HARSHA,Capital Goods
+SSRETAIL,Consumer Services
+SHOPERSTOP,Consumer Services
+BAJAJCON,Fast Moving Consumer Goods
 SENCO,Consumer Durables
 PILANIINVS,Financial Services
-SHOPERSTOP,Consumer Services
-DPABHUSHAN,Consumer Services
-PURVA,Financial Services
-SFCTECH,Capital Goods
-AONESTEELS,Metals & Mining
-IOLCP,Chemicals
-BOSCH_HCIL,Consumer Durables
-GUJTHEM,Healthcare
-IDEAFORGE,Capital Goods
+MASFIN,Financial Services
+SHUKRAMED,Healthcare
 HAWKINCOOK,Capital Goods
-NITINSPIN,Chemicals
-DALMIASUG,Chemicals
-RATNAVEER,Metals & Mining
+BOSCH_HCIL,Consumer Durables
 MSTCLTD,Consumer Services
-HAPPSTMNDS,Information Technology
-EPIGRAL,Chemicals
+PURVA,Financial Services
+YASHO,Fast Moving Consumer Goods
+GUJTHEM,Healthcare
 ICRA,Services
-SHANTIGEAR,Capital Goods
-GHCL,Chemicals
+HAPPSTMNDS,Information Technology
+MAPMYINDIA,Services
+SURYAROSNI,Metals & Mining
+NITINSPIN,Chemicals
+SWARAJENG,Capital Goods
+DALMIASUG,Chemicals
+PRASOLCHEM,Chemicals
+EPIGRAL,Chemicals
 GOLDIAM,Consumer Durables
 WSTCSTPAPR,Capital Goods
 ARVINDFASN,Consumer Services
-MAPMYINDIA,Services
+BANSALWIRE,Metals & Mining
 SUBROS,Capital Goods
-SWARAJENG,Capital Goods
-PERNIASPOP,Consumer Services
-SURYAROSNI,Metals & Mining
 PRAJIND,Construction
-PICCADIL,Chemicals
 CRAMC,Financial Services
-KOLTEPATIL,Financial Services
-SHAKTIPUMP,Capital Goods
 CMRGREEN,Capital Goods
-RENUKA,Chemicals
-ABFRL,Consumer Services
-VENUSPIPES,Metals & Mining
-YASHO,Fast Moving Consumer Goods
-DBREALTY,Financial Services
-KPL,Healthcare
+DEEDEV,Capital Goods
+GHCL,Chemicals
+PICCADIL,Chemicals
 RPGLIFE,Healthcare
+AGIIL,Financial Services
+SHANTIGEAR,Capital Goods
 RUNWALENTR,Financial Services
 GUFICBIO,Healthcare
-DEEDEV,Capital Goods
-TATVA,Chemicals
+SHAKTIPUMP,Capital Goods
+DBREALTY,Financial Services
+KPL,Healthcare
+ABFRL,Consumer Services
+VSSL,Metals & Mining
+KOLTEPATIL,Financial Services
+AONESTEELS,Metals & Mining
+ZOTA,Healthcare
+VENUSPIPES,Metals & Mining
+STEAMHOUSE,Chemicals
+TCPLPACK,Services
 63MOONS,Information Technology
-PRASOLCHEM,Chemicals
+RPTECH,Services
+RENUKA,Chemicals
 RAMRAT,Capital Goods
+AGI,Chemicals
+TATVA,Chemicals
+SGFIN,Financial Services
 MOREPENLAB,Healthcare
 GUJALKALI,Chemicals
-SGFIN,Financial Services
-STEAMHOUSE,Chemicals
-RPTECH,Services
-HARSHA,Capital Goods
-LXCHEM,Chemicals
-BANSALWIRE,Metals & Mining
-MANINFRA,Financial Services
-BOROLTD,Capital Goods
-ZOTA,Healthcare
-AVANTEL,Capital Goods
-VSSL,Metals & Mining
 ORIENTCABL,Capital Goods
+PERNIASPOP,Consumer Services
 DATAMATICS,Information Technology
-RAYMONDREL,Financial Services
-PTC,Power
-SBC,Services
-AGI,Chemicals
-SEITINVIT,Financial Services
-BAJAJHIND,Chemicals
 ASHAPURMIN,Metals & Mining
-ORIENTELEC,Consumer Durables
-JSLL,Healthcare
-FUSIONCX,Services
-CAPILLARY,Information Technology
-BANARISUG,Chemicals
-DEEPINDS,Construction
-STYL,Information Technology
+SEITINVIT,Financial Services
+AVANTEL,Capital Goods
+MANINFRA,Financial Services
+PTC,Power
 AIMTRON,Capital Goods
-LATENTVIEW,Services
+LXCHEM,Chemicals
+STYL,Information Technology
+ORIENTELEC,Consumer Durables
+BANARISUG,Chemicals
+BAJAJHIND,Chemicals
+BOROLTD,Capital Goods
 JSFB,Financial Services
 CCAVENUE,Services
+SOTL,Chemicals
+DEEPINDS,Construction
+CAPILLARY,Information Technology
+FUSIONCX,Services
+RAYMONDREL,Financial Services
 DHANUKA,Chemicals
+HUBTOWN,Financial Services
 ARCIL,Services
-UNICHEMLAB,Healthcare
+LATENTVIEW,Services
+SHAREINDIA,Financial Services
 NORTHARC,Financial Services
+SOLARA,Healthcare
+SBC,Services
+VISHNU,Chemicals
+KSCL,Chemicals
+JSLL,Healthcare
+UNICHEMLAB,Healthcare
 UFLEX,Chemicals
 COCKERILL,Metals & Mining
-SHAREINDIA,Financial Services
 ALOKINDS,Chemicals
-TCPLPACK,Services
-SOLARA,Healthcare
-SOTL,Chemicals
+STEELCAS,Metals & Mining
 HCC,Construction
+MIDWESTLTD,Metals & Mining
 MHRIL,Consumer Services
-ELECTCAST,Metals & Mining
-RAYMONDLSL,Fast Moving Consumer Goods
+IONEXCHANG,Capital Goods
+SANGAMIND,Chemicals
+SHILCTECH,Capital Goods
+CMLL,"Oil, Gas & Consumable Fuels"
+SYMPHONY,Capital Goods
 PACEDIGITK,Power
 HLEGLAS,Capital Goods
-MIDWESTLTD,Metals & Mining
 SWSOLAR,Construction
+ELECTCAST,Metals & Mining
+CARRARO,Capital Goods
 UNIVCABLES,Capital Goods
-SANGAMIND,Chemicals
-CMLL,"Oil, Gas & Consumable Fuels"
-IONEXCHANG,Capital Goods
-SHILCTECH,Capital Goods
-VISHNU,Chemicals
-STEELCAS,Metals & Mining
+RAYMONDLSL,Fast Moving Consumer Goods
+RESPONIND,Metals & Mining
+ASHIANA,Financial Services
+INDIQUBE,Financial Services
+SEAMECLTD,Construction
+NPST,Information Technology
+JASH,Capital Goods
+NETWORK18,Consumer Services
 TBZ,Consumer Durables
+GRANDOAK,Financial Services
+ELLEN,Chemicals
+RATNAVEER,Metals & Mining
+RALLIS,Chemicals
+PITTIENG,Capital Goods
+TARC,Financial Services
+GOPAL,Fast Moving Consumer Goods
+LCCPROJECT,Construction
+MONOLITH,Metals & Mining
+LUXIND,Fast Moving Consumer Goods
+ANUP,Capital Goods
+SASKEN,Information Technology
+KSL,Metals & Mining
+BLSE,Information Technology
+WPIL,Capital Goods
+MMFL,Capital Goods
 CRYSTALCP,Chemicals
 KITEX,Chemicals
-KSCL,Chemicals
-ELLEN,Chemicals
-NETWORK18,Consumer Services
-NPST,Information Technology
-TARC,Financial Services
-SEAMECLTD,Construction
-MARSONS,Capital Goods
-SYMPHONY,Capital Goods
-ASHIANA,Financial Services
-SASKEN,Information Technology
-RESPONIND,Metals & Mining
-BLSE,Information Technology
-MMFL,Capital Goods
-INDIQUBE,Financial Services
-SINDHUTRAD,Services
-LUXIND,Fast Moving Consumer Goods
-MONOLITH,Metals & Mining
-ANUP,Capital Goods
-RALLIS,Chemicals
-LCCPROJECT,Construction
-WPIL,Capital Goods
-PITTIENG,Capital Goods
-JASH,Capital Goods
-ADVENZYMES,Fast Moving Consumer Goods
-MPSLTD,Consumer Services
-JINDWORLD,Chemicals
-GOPAL,Fast Moving Consumer Goods
-SAMHI,Consumer Services
-KSL,Metals & Mining
-CARRARO,Capital Goods
-KIRLOSIND,Metals & Mining
 MAHLOG,Services
 AHLUCONT,Construction
 RTNPOWER,Power
-JAYKAY,Services
-JAYKAYPP.E1,Services
+MPSLTD,Consumer Services
+SINDHUTRAD,Services
+ADVENZYMES,Fast Moving Consumer Goods
+JINDWORLD,Chemicals
+KIRLOSIND,Metals & Mining
+SAMHI,Consumer Services
 GVPIL,Construction
 HERITGFOOD,Fast Moving Consumer Goods
+CMSINFO,Financial Services
+RTNINDIA,Services
+JAYKAY,Services
+JAYKAYPP.E1,Services
+TVSSRICHAK,Consumer Durables
 VSTIND,Fast Moving Consumer Goods
 GREENPLY,Capital Goods
 GSPLTRANS,Construction
-XPROINDIA,Chemicals
-CMSINFO,Financial Services
-GRAUWEIL,Chemicals
-RTNINDIA,Services
-TVSSRICHAK,Consumer Durables
-VMARCIND,Capital Goods
-ORIENTHOT,Consumer Services
-VIPIND,Consumer Durables
-STYRENIX,Chemicals
 JKIL,Construction
-GRANDOAK,Financial Services
+GRAUWEIL,Chemicals
+ORIENTHOT,Consumer Services
+VARMORA,Capital Goods
+XPROINDIA,Chemicals
+VIPIND,Consumer Durables
+NFL,Chemicals
+STYRENIX,Chemicals
 SPORTKING,Chemicals
 AURIONPRO,Information Technology
-NFL,Chemicals
-SANGHVIMOV,Financial Services
-VARMORA,Capital Goods
-MOSCHIP,Capital Goods
+VMARCIND,Capital Goods
 JTEKTINDIA,Consumer Durables
 KIRIINDUS,Chemicals
+SANGHVIMOV,Financial Services
 PNCINFRA,Construction
-BAJAJELEC,Consumer Durables
-INDRAMEDCO,Healthcare
-RSYSTEMS,Information Technology
+MOSCHIP,Capital Goods
 WONDERLA,Consumer Services
-ARVSMART,Financial Services
-RML,Capital Goods
+INDRAMEDCO,Healthcare
+BAJAJELEC,Consumer Durables
 PREMEXPLN,Chemicals
-HEMIPROP,Financial Services
-AEROPLANE,Chemicals
-MAYURUNIQ,Chemicals
-KMCSHIL,Healthcare
 UNIPARTS,Capital Goods
-RPSGVENT,Financial Services
+RML,Capital Goods
+RSYSTEMS,Information Technology
+ARVSMART,Financial Services
 PROTEAN,Information Technology
-DECNGOLD,Metals & Mining
-SEIL,Services
-MILEGEARS,Capital Goods
-ASHOKA,Construction
-FREDUN,Healthcare
-INDSWFTLAB,Healthcare
-SPAL,Fast Moving Consumer Goods
-WINDMACHIN,Capital Goods
-KABRAEXTRU,Capital Goods
-JINDALPOLY,Chemicals
-POLYPLEX,Chemicals
-INDOSTAR,Financial Services
-LASERPOWER,Capital Goods
-MARATHON,Financial Services
-PSPPROJECT,Construction
+MAYURUNIQ,Chemicals
 ALEMBICLTD,Healthcare
-EIEL,Construction
-HIKAL,Healthcare
-SANDHAR,Consumer Durables
-AYE,Financial Services
-RELTD,Power
-NACLIND,Chemicals
-VSTTILLERS,Capital Goods
-KODYTECH,Information Technology
-HINDOILEXP,"Oil, Gas & Consumable Fuels"
-PRINCEPIPE,Capital Goods
-WEBELSOLAR,Capital Goods
-NAVNETEDUL,Capital Goods
-ARSSBL,Financial Services
-BALMLAWRIE,Capital Goods
+MILEGEARS,Capital Goods
+HEMIPROP,Financial Services
+WINDMACHIN,Capital Goods
+FREDUN,Healthcare
 SYNCOMF,Healthcare
-JUBLCPL,Chemicals
-WELSPLSOL,Metals & Mining
-KNRCON,Construction
-BBL,Capital Goods
-NILKAMAL,Consumer Durables
-ADFFOODS,Fast Moving Consumer Goods
-SATIN,Financial Services
-AJMERA,Financial Services
-REFEX,"Oil, Gas & Consumable Fuels"
-GATEWAY,Services
-TRAVELPLUS,Consumer Services
-JTLIND,Metals & Mining
-INTERARCH,Capital Goods
-PANAMAPET,Chemicals
+RPSGVENT,Financial Services
+KMCSHIL,Healthcare
+ASHOKA,Construction
+SEIL,Services
+HIKAL,Healthcare
+INDOSTAR,Financial Services
+MARSONS,Capital Goods
+SANDHAR,Consumer Durables
+POLYPLEX,Chemicals
+SPAL,Fast Moving Consumer Goods
+LASERPOWER,Capital Goods
+JINDALPOLY,Chemicals
+EIEL,Construction
+PSPPROJECT,Construction
 ANTELOPUS,"Oil, Gas & Consumable Fuels"
-BONDADA,Construction
+BBL,Capital Goods
+NAVNETEDUL,Capital Goods
+TALBROAUTO,Capital Goods
+WEBELSOLAR,Capital Goods
+MARATHON,Financial Services
+VSTTILLERS,Capital Goods
+BALMLAWRIE,Capital Goods
+AYE,Financial Services
+INDSWFTLAB,Healthcare
+AJMERA,Financial Services
+DECNGOLD,Metals & Mining
+KABRAEXTRU,Capital Goods
+PRINCEPIPE,Capital Goods
+NACLIND,Chemicals
+JUBLCPL,Chemicals
+NILKAMAL,Consumer Durables
+RELTD,Power
+ARSSBL,Financial Services
+AEROPLANE,Chemicals
+SATIN,Financial Services
+HINDOILEXP,"Oil, Gas & Consumable Fuels"
+REFEX,"Oil, Gas & Consumable Fuels"
+WELSPLSOL,Metals & Mining
 NINSYS,Information Technology
+KODYTECH,Information Technology
+GATEWAY,Services
+INTERARCH,Capital Goods
+KNRCON,Construction
 EFCIL,Services
-VINDHYATEL,Construction
+PANAMAPET,Chemicals
+JTLIND,Metals & Mining
+BONDADA,Construction
 POCL,Metals & Mining
 ROUTE,Telecommunication
-LUMINO,Capital Goods
-MUFIN,Financial Services
-MANGLMCEM,Metals & Mining
-SHRINGARMS,Consumer Durables
-RAMCOIND,Metals & Mining
-ROSSARI,Chemicals
+ADFFOODS,Fast Moving Consumer Goods
 HEIDELBERG,Metals & Mining
+MANGLMCEM,Metals & Mining
+LUMINO,Capital Goods
 AUTOAXLES,Capital Goods
 NSIL,Financial Services
-SWARA,Fast Moving Consumer Goods
+VINDHYATEL,Construction
+ROSSARI,Chemicals
 DIAMONDYD,Fast Moving Consumer Goods
-APCOTEXIND,Chemicals
 TASTYBITE,Fast Moving Consumer Goods
-VAIBHAVGBL,Consumer Durables
-DBCORP,Consumer Services
-CRIZAC,Information Technology
+SWARA,Fast Moving Consumer Goods
+TRAVELPLUS,Consumer Services
+RAMCOIND,Metals & Mining
+APCOTEXIND,Chemicals
 BEPL,Chemicals
-ONEPOINT,Services
+GSPCROP,Chemicals
+INDNIPPON,Capital Goods
+DBCORP,Consumer Services
+MUFIN,Financial Services
+NIITMTS,Services
+MUTHOOTMF,Financial Services
 EASEMYTRIP,Consumer Services
+CARYSIL,Consumer Durables
+VAIBHAVGBL,Consumer Durables
+MONARCH,Financial Services
+ONEPOINT,Services
+CRIZAC,Information Technology
 PRABHA,"Oil, Gas & Consumable Fuels"
 MACPOWER,Capital Goods
-MUTHOOTMF,Financial Services
-NIITMTS,Services
-INDNIPPON,Capital Goods
-MONARCH,Financial Services
-GSPCROP,Chemicals
-CARYSIL,Consumer Durables
 PATELENG,Construction
-PENIND,Metals & Mining
-RAMKY,Construction
-HIRECT,Capital Goods
-TALBROAUTO,Capital Goods
+KRISHNADEF,Capital Goods
 GANDHAR,Chemicals
-TECHNVISN,Information Technology
-MANAKCOAT,Metals & Mining
-FLAIR,Capital Goods
 MAITHANALL,Metals & Mining
-STOVEKRAFT,Consumer Durables
+FLAIR,Capital Goods
 OSWALPUMPS,Capital Goods
 HGINFRA,Construction
-KKCL,Fast Moving Consumer Goods
-KNACK,Chemicals
-OBSCP,Capital Goods
 KLBRENG_B,Capital Goods
-KERNEX,Capital Goods
-RELINFRA,Power
+RAMKY,Construction
 ADOR,Capital Goods
+KKCL,Fast Moving Consumer Goods
+PENIND,Metals & Mining
+KERNEX,Capital Goods
 CANTABIL,Fast Moving Consumer Goods
-VEEDOL,"Oil, Gas & Consumable Fuels"
 SIYSIL,Chemicals
-GCSL,Financial Services
-TECHNOCRAF,Construction
-SUNDROP,Chemicals
-PIXTRANS,Capital Goods
-FMGOETZE,Capital Goods
-SIRCA,Chemicals
-GIPCL,Power
-FUSION,Financial Services
-KRISHNADEF,Capital Goods
-ARKADE,Consumer Durables
-MENONBE,Capital Goods
-EVEREADY,Capital Goods
-DOLPHIN,Construction
+STOVEKRAFT,Consumer Durables
 DDEVPLSTIK,Chemicals
-GANECOS,Chemicals
-BLUSPRING,Services
+RELINFRA,Power
+TECHNVISN,Information Technology
+HIRECT,Capital Goods
+VEEDOL,"Oil, Gas & Consumable Fuels"
+PIXTRANS,Capital Goods
+KNACK,Chemicals
+SUNDROP,Chemicals
 DIVGIITTS,Capital Goods
+FMGOETZE,Capital Goods
+GIPCL,Power
+SIRCA,Chemicals
+OBSCP,Capital Goods
+FUSION,Financial Services
+GANECOS,Chemicals
+EVEREADY,Capital Goods
+BLUSPRING,Services
 VINCOFE,Services
-POKARNA,Capital Goods
-BHAGCHEM,Chemicals
-ORIENTCEM,Metals & Mining
+ARKADE,Consumer Durables
 PARKHOTELS,Consumer Services
-INDOTECH,Capital Goods
-STALLION,Services
+RAMCOSYS,Information Technology
 SAKAR,Healthcare
 BGRENERGY,Construction
-NOCIL,Chemicals
-RAMCOSYS,Information Technology
 THEJO,Services
-RISHABH,Capital Goods
-SHALPAINTS,Chemicals
-GLOBUSSPR,Fast Moving Consumer Goods
-STLNETWORK,Telecommunication
-PANACEABIO,Healthcare
-SUNCLAY,Capital Goods
-RANEHOLDIN,Capital Goods
-SIMPLEXINF,Construction
-ARFIN,Metals & Mining
-MOLDTKPAC,Capital Goods
 ZAGGLE,Information Technology
-BLSPOLY,Capital Goods
-GLASSWALL,Chemicals
-INDOCO,Healthcare
-IMAGICAA,Consumer Services
+STALLION,Services
+ORIENTCEM,Metals & Mining
+DOLPHIN,Construction
+GCSL,Financial Services
+INDOTECH,Capital Goods
+MENONBE,Capital Goods
+RANEHOLDIN,Capital Goods
 DREDGECORP,Services
-GEOJITFSL,Financial Services
-GNA,Capital Goods
-EPACKPEB,Construction
-AURUM,Information Technology
-RACLGEAR,Capital Goods
-SOMANYCERA,Capital Goods
-EUROPRATIK,Capital Goods
-RAJRATAN,Capital Goods
-ESAFSFB,Financial Services
-HMAAGRO,Services
-SAIPARENT,Healthcare
-HPL,Capital Goods
-ALGOQUANT,Financial Services
-DELTACORP,Consumer Services
-REPCOHOME,Financial Services
-INDORAMA,Chemicals
-SAKSOFT,Information Technology
-UFBL,Consumer Services
-BRIGHOTEL,Consumer Services
-VIMTALABS,Services
-BETA,Healthcare
-CNL,Services
-JGCHEM,Chemicals
-UEL,Power
+PANACEABIO,Healthcare
+GLOBUSSPR,Fast Moving Consumer Goods
+GLASSWALL,Chemicals
+POKARNA,Capital Goods
+BHAGCHEM,Chemicals
 TRUALT,Chemicals
-COSMOFIRST,Chemicals
+NOCIL,Chemicals
+INDOCO,Healthcare
+MOLDTKPAC,Capital Goods
+SUNCLAY,Capital Goods
+SHRINGARMS,Consumer Durables
+IMAGICAA,Consumer Services
+STLNETWORK,Telecommunication
+RISHABH,Capital Goods
+TECHNOCRAF,Construction
+GEOJITFSL,Financial Services
+RACLGEAR,Capital Goods
+GNA,Capital Goods
+AURUM,Information Technology
+EUROPRATIK,Capital Goods
+EPACKPEB,Construction
+SIMPLEXINF,Construction
+SAKSOFT,Information Technology
+SOMANYCERA,Capital Goods
+BETA,Healthcare
+REPCOHOME,Financial Services
+SAIPARENT,Healthcare
+RAJRATAN,Capital Goods
+UFBL,Consumer Services
+DELTACORP,Consumer Services
+INDORAMA,Chemicals
+ESAFSFB,Financial Services
+ALGOQUANT,Financial Services
+ARFIN,Metals & Mining
+VIMTALABS,Services
+BLSPOLY,Capital Goods
+BRIGHOTEL,Consumer Services
 GMBREW,Fast Moving Consumer Goods
-EXICOM,Capital Goods
-ORISSAMINE,Metals & Mining
-SIKA,Capital Goods
 BOMDYEING,Chemicals
-KICL,Financial Services
-MAHASTEEL,Metals & Mining
+COSMOFIRST,Chemicals
+SIKA,Capital Goods
+EXICOM,Capital Goods
 APOLLOPIPE,Capital Goods
+WINDLAS,Healthcare
 VINYAS,Capital Goods
+MANAKCOAT,Metals & Mining
+MAHASTEEL,Metals & Mining
+JGCHEM,Chemicals
+ORISSAMINE,Metals & Mining
+HMAAGRO,Services
+HPL,Capital Goods
+GREENPANEL,Metals & Mining
+CNL,Services
+UEL,Power
 CONFIPET,Consumer Services
-BUILDPRO,Services
+MVELECTRO,Capital Goods
+KICL,Financial Services
 SANSTAR,Fast Moving Consumer Goods
+NELCAST,Metals & Mining
 KCP,Capital Goods
 MUKANDLTD,Metals & Mining
-GREENPANEL,Metals & Mining
-NELCAST,Metals & Mining
-MVELECTRO,Capital Goods
-ADVAIT,Capital Goods
-MEDIASSIST,Financial Services
-PARACABLES,Capital Goods
-KAPSTON,Services
-VENKEYS,Chemicals
-WINDLAS,Healthcare
-KRSNAA,Healthcare
-HONDAPOWER,Capital Goods
-TIL,Capital Goods
-ANONDITA,Capital Goods
 QUADFUTURE,Capital Goods
-LANDMARK,Consumer Services
-STUDDS,Consumer Durables
-UTKARSHBNK,Financial Services
-KRISHNAGVK,Consumer Services
-MIIL,Financial Services
-SUNSHINE,Consumer Services
-NGLFINE,Healthcare
-GALAPREC,Capital Goods
 VENUSREM,Healthcare
+KAPSTON,Services
+ADVAIT,Capital Goods
+NGLFINE,Healthcare
+VENKEYS,Chemicals
+HONDAPOWER,Capital Goods
+KRISHNAGVK,Consumer Services
+BUILDPRO,Services
+TIL,Capital Goods
+MEDIASSIST,Financial Services
+KRSNAA,Healthcare
+JNKINDIA,Capital Goods
+GALAPREC,Capital Goods
+STUDDS,Consumer Durables
+HESTERBIO,Healthcare
+UTKARSHBNK,Financial Services
+PARACABLES,Capital Goods
+DANISH,Capital Goods
+ANONDITA,Capital Goods
+IVALUE,Information Technology
+MIIL,Financial Services
 NDRAUTO,Capital Goods
 DIFFNKG,Capital Goods
-SMCGLOBAL,Financial Services
-ARIS,Information Technology
-UTSSAV,Consumer Durables
-JNKINDIA,Capital Goods
-PANORAMA,Consumer Services
-DANISH,Capital Goods
-HESTERBIO,Healthcare
-SHK,Chemicals
-NITCO,Capital Goods
-AWFIS,Financial Services
-PRAKASH,Metals & Mining
 JISLDVREQS,Capital Goods
 JISLJALEQS,Capital Goods
-PRIZOR,Services
-EIHAHOTELS,Consumer Services
-SKYWAYS,Services
-SAGCEM,Metals & Mining
-ORIANA,Construction
-INA,Capital Goods
-NIBE,Chemicals
-IVALUE,Information Technology
-BPLPHARMA,Healthcare
-MOBIKWIK,Services
-TINNARUBR,Chemicals
-VOEPL,Healthcare
-AVTNPL,Fast Moving Consumer Goods
-MSPL,Metals & Mining
-GAJA,Financial Services
-ALPEXSOLAR,Capital Goods
-FRONTSP,Capital Goods
-GRMOVER,Chemicals
-KHAZANCHI,Services
-DCAL,Healthcare
-DCXINDIA,Capital Goods
-FAZE3Q,Chemicals
-GNRL,"Oil, Gas & Consumable Fuels"
-INDIAGLYCO,Chemicals
-AVADHSUGAR,Chemicals
-HUHTAMAKI,Chemicals
-DEEPA,Consumer Durables
-MBEL,Capital Goods
-TURTLEMINT,Financial Services
-BAJEL,Construction
-ALICON,Capital Goods
-HINDWAREAP,Capital Goods
-BCG,Information Technology
-LAOPALA,Consumer Durables
-NUCLEUS,Information Technology
-SURAKSHA,Healthcare
-SILVERTUC,Information Technology
-DHANBANK,Financial Services
-JKSHAH,Services
-PNGSREVA,Consumer Durables
-DYCL,Capital Goods
-CAMLINFINE,Chemicals
-PNBGILTS,Financial Services
-MMWL,Information Technology
-BFUTILITIE,Construction
-YATRA,Consumer Services
-HITECH,Metals & Mining
-TEXINFRA,Power
+LANDMARK,Consumer Services
+SMCGLOBAL,Financial Services
 KROSS,Capital Goods
-BAFNAPH,Healthcare
-BODALCHEM,Chemicals
-GYFTR,Financial Services
-BLEL,Metals & Mining
-EIMCOELECO,Capital Goods
-NELCO,Capital Goods
-LGHL,Consumer Durables
-HATHWAY,Consumer Services
-OMAXE,Financial Services
+NITCO,Capital Goods
+SHK,Chemicals
+AWFIS,Financial Services
+MOBIKWIK,Services
+EIHAHOTELS,Consumer Services
+ARIS,Information Technology
+PRAKASH,Metals & Mining
+TINNARUBR,Chemicals
+BPLPHARMA,Healthcare
+NIBE,Chemicals
+ALPEXSOLAR,Capital Goods
+VOEPL,Healthcare
+PRIZOR,Services
+SHALPAINTS,Chemicals
+SAGCEM,Metals & Mining
+UTSSAV,Consumer Durables
+FRONTSP,Capital Goods
+FAZE3Q,Chemicals
+GRMOVER,Chemicals
+PANORAMA,Consumer Services
+GAJA,Financial Services
+AVADHSUGAR,Chemicals
+MMWL,Information Technology
+ORIANA,Construction
+SKYWAYS,Services
+MSPL,Metals & Mining
+GNRL,"Oil, Gas & Consumable Fuels"
+ALICON,Capital Goods
+CAMLINFINE,Chemicals
+TEXINFRA,Power
+DCXINDIA,Capital Goods
+HINDWAREAP,Capital Goods
+MBEL,Capital Goods
+DCAL,Healthcare
+SURAKSHA,Healthcare
+BCG,Information Technology
+NUCLEUS,Information Technology
 DISAQ,Capital Goods
-QUICKHEAL,Information Technology
-INDIANHUME,Capital Goods
-INSECTICID,Chemicals
-GKENERGY,Construction
+SILVERTUC,Information Technology
+HUHTAMAKI,Chemicals
+PNGSREVA,Consumer Durables
+TURTLEMINT,Financial Services
+KHAZANCHI,Services
 BAJAJHCARE,Healthcare
-BFINVEST,Financial Services
-BIL,Fast Moving Consumer Goods
-AMRUTANJAN,Healthcare
-INVPRECQ,Capital Goods
+LAOPALA,Consumer Durables
+BODALCHEM,Chemicals
+YATRA,Consumer Services
+BAJEL,Construction
+DHANBANK,Financial Services
+INA,Capital Goods
+DEEPA,Consumer Durables
+AVTNPL,Fast Moving Consumer Goods
+DYCL,Capital Goods
+INDIAGLYCO,Chemicals
 ARMANFIN,Financial Services
+EIMCOELECO,Capital Goods
+HITECH,Metals & Mining
+BFUTILITIE,Construction
+BLEL,Metals & Mining
+NELCO,Capital Goods
+BAFNAPH,Healthcare
+HATHWAY,Consumer Services
+INDIANHUME,Capital Goods
+BFINVEST,Financial Services
+OMAXE,Financial Services
+INSECTICID,Chemicals
+AMRUTANJAN,Healthcare
+PNBGILTS,Financial Services
+GYFTR,Financial Services
+BIL,Fast Moving Consumer Goods
+ROTO,Capital Goods
+LGHL,Consumer Durables
+INVPRECQ,Capital Goods
+PFS,Financial Services
+RGL,Consumer Durables
+GKENERGY,Construction
 AEROENTER,Capital Goods
+JKSHAH,Services
 GOODYEAR,Consumer Durables
 MTNL,Telecommunication
+QUICKHEAL,Information Technology
 GOCLCORP,Chemicals
-PFS,Financial Services
-KALAMANDIR,Consumer Services
-RGL,Consumer Durables
-SHREEPUSHK,Chemicals
-HGS,Services
-IGPL,Chemicals
-ROTO,Capital Goods
+NITTAGELA,Fast Moving Consumer Goods
 UDS,Services
-DSSL,Information Technology
-SHANTIGOLD,Consumer Durables
+HGS,Services
 TTKHLTCARE,Healthcare
 TEAMLEASE,Services
+DSSL,Information Technology
+SHREEPUSHK,Chemicals
+SUNSHINE,Consumer Services
 EMSLIMITED,Construction
-DPEL,Capital Goods
-NITTAGELA,Fast Moving Consumer Goods
-5PAISA,Financial Services
-AYMSYNTEX,Chemicals
-ASIANENE,"Oil, Gas & Consumable Fuels"
-JINDRILL,Construction
-UTTAMSUGAR,Chemicals
-BLIL,Services
-ACCELYA,Information Technology
-DLINKINDIA,Capital Goods
-SURYODAY,Financial Services
-TARSONS,Chemicals
-VIDYAWIRES,Metals & Mining
-OAL,Chemicals
-MOTISONS,Consumer Services
-INFOBEAN,Information Technology
-JAICORPLTD,Chemicals
+SHANTIGOLD,Consumer Durables
+IGPL,Chemicals
 NRL,Metals & Mining
+DLINKINDIA,Capital Goods
+ACCELYA,Information Technology
+ASIANENE,"Oil, Gas & Consumable Fuels"
+BLIL,Services
+UTTAMSUGAR,Chemicals
+DPEL,Capital Goods
+5PAISA,Financial Services
+SURYODAY,Financial Services
+JINDRILL,Construction
+JAICORPLTD,Chemicals
+AHCL,Healthcare
+INFOBEAN,Information Technology
+TARSONS,Chemicals
 KOPRAN,Healthcare
+JAGSNPHARM,Healthcare
+VIDYAWIRES,Metals & Mining
+JAGRAN,Consumer Services
 ACCENTMIC,Healthcare
 SHALBY,Healthcare
-DCW,Chemicals
-RUBYMILLS,Chemicals
-SPANDANA,Financial Services
+AYMSYNTEX,Chemicals
+GOCOLORS,Fast Moving Consumer Goods
+KALAMANDIR,Consumer Services
 VIDHIING,Fast Moving Consumer Goods
-JAGSNPHARM,Healthcare
-SERVOTECH,Capital Goods
-RSL,Metals & Mining
+FERMENTA,Healthcare
 YUKEN,Capital Goods
-JAGRAN,Consumer Services
-RAMBHAJO,Consumer Durables
-MCLOUD,Information Technology
-EPACK,Capital Goods
-SUNRAKSHAK,Chemicals
-DOLLAR,Fast Moving Consumer Goods
-AHCL,Healthcare
-UNITEDPOLY,Chemicals
-GHCLTEXTIL,Chemicals
-PAUSHAKLTD,Chemicals
-GPTINFRA,Construction
-FISCHER,Chemicals
-CAPACITE,Construction
 BHARATRAS,Chemicals
-INDOBORAX,Chemicals
+PAUSHAKLTD,Chemicals
+OAL,Chemicals
+UNITEDPOLY,Chemicals
+SPANDANA,Financial Services
+RSL,Metals & Mining
+RUBYMILLS,Chemicals
+SUNRAKSHAK,Chemicals
+MCLOUD,Information Technology
+DCW,Chemicals
+DOLLAR,Fast Moving Consumer Goods
 BENARAS,Consumer Services
 TCIEXP,Services
-INDOKEM,Chemicals
-BHAGERIA,Chemicals
-FERMENTA,Healthcare
+EPACK,Capital Goods
+SERVOTECH,Capital Goods
+GPTINFRA,Construction
+IMPAL,Services
 SDBL,Fast Moving Consumer Goods
-TAALTECH,Services
 WENDT,Capital Goods
-CLSEL,Chemicals
-SALSTEEL,Metals & Mining
+INDOKEM,Chemicals
 BHARATSE,Capital Goods
 AKCAPIT,Financial Services
-BLUECLOUDS,Chemicals
+GHCLTEXTIL,Chemicals
+RAMBHAJO,Consumer Durables
+CLSEL,Chemicals
+CAPACITE,Construction
+TAALTECH,Services
+BHAGERIA,Chemicals
+INDOBORAX,Chemicals
 IKIO,Capital Goods
-IMPAL,Services
-GTLINFRA,Construction
-ICEMAKE,Capital Goods
-GOCOLORS,Fast Moving Consumer Goods
-IPL,Chemicals
-MOL,Chemicals
-STEELXIND,Metals & Mining
-RICOAUTO,Capital Goods
 ALLTIME,Capital Goods
-ETL,Capital Goods
-SYSTMTXC,Financial Services
-SESHAPAPER,Chemicals
-ASIANHOTNR,Consumer Services
-UGROCAP,Financial Services
-GARUDA,Construction
-ALLDIGI,Services
 VIKRAN,Construction
-ALLCARGO,Services
-SKMEGGPROD,Chemicals
-NAVKARCORP,Services
-MANAKSTEEL,Metals & Mining
-MWL,Metals & Mining
-SPMLINFRA,Construction
+ICEMAKE,Capital Goods
+ETL,Capital Goods
+BLUECLOUDS,Chemicals
+GTLINFRA,Construction
+SESHAPAPER,Chemicals
+FISCHER,Chemicals
+MOL,Chemicals
+SYSTMTXC,Financial Services
 GUJVICTORY,Metals & Mining
-RAJRILTD,Chemicals
-TIRUMALCHM,Chemicals
-AGL,Services
-CAPITALSFB,Financial Services
-ANDHRAPAP,Chemicals
-JAYBARMARU,Services
-IFGLEXPOR,Capital Goods
+ALLCARGO,Services
+SALSTEEL,Metals & Mining
+MWL,Metals & Mining
+IPL,Chemicals
+ALLDIGI,Services
+GARUDA,Construction
+RICOAUTO,Capital Goods
+ASIANHOTNR,Consumer Services
+STEELXIND,Metals & Mining
+NAVKARCORP,Services
+SKMEGGPROD,Chemicals
 EXPLEOSOL,Information Technology
+SPMLINFRA,Construction
+TIRUMALCHM,Chemicals
+RAJRILTD,Chemicals
+CAPITALSFB,Financial Services
+JAYBARMARU,Services
+UGROCAP,Financial Services
+ANDHRAPAP,Chemicals
+MANAKSTEEL,Metals & Mining
+WEL,Capital Goods
 TGVSL,Chemicals
-CEINSYS,Construction
+LINCOLN,Healthcare
+NRAIL,Chemicals
+ONIXSOLAR,Capital Goods
+LAXMIDENTL,Healthcare
+SGRL,Healthcare
 EXCELINDUS,Chemicals
 SPIC,Chemicals
-ONIXSOLAR,Capital Goods
 MANALIPETC,Chemicals
-ANDREWYU,Capital Goods
-LAXMIDENTL,Healthcare
-APEX,Fast Moving Consumer Goods
-STEL,Financial Services
-LINCOLN,Healthcare
-JYOTISTRUC,Power
-FOODLINK,Consumer Services
+AGL,Services
 RAJESHEXPO,Consumer Durables
-NRAIL,Chemicals
-SHRIAHIMSA,Healthcare
-ARDEE,Metals & Mining
-MBECL,Construction
-SIGACHI,Healthcare
+IFGLEXPOR,Capital Goods
+CEINSYS,Construction
 JINDALPHOT,Financial Services
+MBECL,Construction
+MOTISONS,Consumer Services
+SHRIAHIMSA,Healthcare
+ANDREWYU,Capital Goods
+KOTIC,Chemicals
+FOODLINK,Consumer Services
+ARDEE,Metals & Mining
 JYOTIRES,Chemicals
-WEL,Capital Goods
 DHAMPURSUG,Chemicals
-SGRL,Healthcare
-IZMO,Information Technology
+DEN,Consumer Services
+STEL,Financial Services
+SIGACHI,Healthcare
+APEX,Fast Moving Consumer Goods
 3BBLACKBIO,Chemicals
+MMP,Metals & Mining
+IZMO,Information Technology
+VHL,Financial Services
+JYOTISTRUC,Power
+MATRIMONY,Information Technology
 XTRANET,Information Technology
 JPOLYINVST,Financial Services
-KOTIC,Chemicals
-DEN,Consumer Services
-ARROWGREEN,Chemicals
-ASTEC,Chemicals
-SUBEXLTD,Information Technology
-MMP,Metals & Mining
-VHL,Financial Services
-SIGNPOST,Services
-DOLATALGO,Financial Services
-WALCHANNAG,Capital Goods
-GPTHEALTH,Healthcare
-SWARAJ,Chemicals
-SHRIRAMPPS,Financial Services
-PLATIND,Chemicals
-SULA,Chemicals
-BELDING,Capital Goods
-MATRIMONY,Information Technology
 BALAJITELE,Consumer Services
-BLKASHYAP,Construction
+SIGNPOST,Services
+ARMEE,Information Technology
+SAHANA,Information Technology
+WALCHANNAG,Capital Goods
+SHRIRAMPPS,Financial Services
+SUBEXLTD,Information Technology
+ASTEC,Chemicals
+SULA,Chemicals
+PLATIND,Chemicals
 TSFINV,Financial Services
+GPTHEALTH,Healthcare
+IRISDOREME,Fast Moving Consumer Goods
+ARROWGREEN,Chemicals
+DOLATALGO,Financial Services
 KARNIKA,Fast Moving Consumer Goods
+BELDING,Capital Goods
+INDPRUD,Financial Services
+BLKASHYAP,Construction
+SWARAJ,Chemicals
+DBOL,Chemicals
+ASTAR,Services
+EKC,Capital Goods
 ULTRAMAR,Chemicals
 FEDDERSHOL,Financial Services
-ARMEE,Information Technology
-KAMDHENU,Metals & Mining
-INDPRUD,Financial Services
-DBOL,Chemicals
-EKC,Capital Goods
-MASTERTR,Financial Services
-SAHANA,Information Technology
-IRISDOREME,Fast Moving Consumer Goods
-BOROSCI,Chemicals
 ANDHRSUGAR,Chemicals
-KPEL,Power
-ASIANTILES,Capital Goods
-VHLTD,Consumer Services
-PRIMESECU,Financial Services
-COMSYN,Chemicals
-IGARASHI,Capital Goods
-GANDHITUBE,Metals & Mining
 AFSL,Financial Services
-ABINFRA,Construction
-UNITECH,Construction
-CENTENKA,Chemicals
-ARYAMAN,Financial Services
-TEMBO,Capital Goods
 CONSOFINVT,Financial Services
-GKSL,Healthcare
-BUTTERFLY,Consumer Durables
-DVL,Fast Moving Consumer Goods
-REGAAL,Chemicals
+SACHEEROME,Fast Moving Consumer Goods
+KAMDHENU,Metals & Mining
+IGARASHI,Capital Goods
+VHLTD,Consumer Services
+ARYAMAN,Financial Services
+PRIMESECU,Financial Services
+KPEL,Power
 BNAGROCHEM,Chemicals
+BOROSCI,Chemicals
+UNITECH,Construction
 ZSARACOM,Financial Services
-PRECAM,Capital Goods
+GANDHITUBE,Metals & Mining
+SHANKESH,Consumer Durables
+TEMBO,Capital Goods
+BUTTERFLY,Consumer Durables
+CENTENKA,Chemicals
+REGAAL,Chemicals
+MASTERTR,Financial Services
+DVL,Fast Moving Consumer Goods
+GKSL,Healthcare
+TANKUP,Capital Goods
+ASIANTILES,Capital Goods
 ACGL,Capital Goods
 GENESYS,Information Technology
-SACHEEROME,Fast Moving Consumer Goods
 RIIL,Construction
-TCC,Services
 ATULAUTO,Consumer Durables
-SHANKESH,Consumer Durables
-UNIHEALTH,Healthcare
 HARIOMPIPE,Metals & Mining
-ASTAR,Services
-GRPLTD,Capital Goods
-MICEL,Healthcare
-MADRASFERT,Chemicals
-PERMAGN,Capital Goods
+PRECAM,Capital Goods
+TCC,Services
 CONTROLPR,Capital Goods
-TANKUP,Capital Goods
-RAJOOENG,Capital Goods
-CREST,Financial Services
-RIR,Capital Goods
-NIITLTD,Services
-CENTRUM,Financial Services
-SRM,Construction
-ANAWIL,Capital Goods
-DAMCAPITAL,Financial Services
 PVP,Information Technology
-MONTECARLO,Fast Moving Consumer Goods
-NAHARSPING,Chemicals
-MKJEWELS,Consumer Durables
-FLYSBS,Services
-MODISONLTD,Construction
-PROZONER,Financial Services
-SEKURITIND,Consumer Durables
-MUNJALAU,Capital Goods
-RSWM,Chemicals
-REMUS,Healthcare
-SUNSHIEL,Chemicals
-UNIECOM,Information Technology
-GREENPOWER,Power
-BHARATWIRE,Capital Goods
-PRADPME,Capital Goods
-IRMENERGY,"Oil, Gas & Consumable Fuels"
-SEJALLTD,Chemicals
-TNPL,Chemicals
-FINOPB,Financial Services
-PRANAV,Financial Services
+UNIHEALTH,Healthcare
+MADRASFERT,Chemicals
 AWHCL,Services
-WCIL,Services
-DHARMAJ,Chemicals
-MODIS,Financial Services
-SALZERELEC,Capital Goods
-PCCL,Chemicals
-TNPETRO,Chemicals
-ORICONENT,Capital Goods
-SOLARWORLD,Construction
-ARIHANT,Financial Services
-RUPA,Fast Moving Consumer Goods
-PUNJABCHEM,Chemicals
-ASALCBR,Fast Moving Consumer Goods
-VALIANTORG,Chemicals
+RAJOOENG,Capital Goods
 HALDYNGL,Chemicals
-KRISHIVAL,Chemicals
-GLOBAL,Services
-GULPOLY,Fast Moving Consumer Goods
-JARO,Information Technology
-TEJASCARGO,Services
-VINSYS,Services
-BIRLANU,Metals & Mining
-DCMSRIND,Chemicals
-ARIHANTCAP,Financial Services
+PRADPME,Capital Goods
+NIITLTD,Services
+DAMCAPITAL,Financial Services
+REMUS,Healthcare
+ANAWIL,Capital Goods
+MODIS,Financial Services
+SRM,Construction
+MICEL,Healthcare
+MONTECARLO,Fast Moving Consumer Goods
+SEKURITIND,Consumer Durables
+GRPLTD,Capital Goods
+MKJEWELS,Consumer Durables
+PERMAGN,Capital Goods
+FLYSBS,Services
+TNPL,Chemicals
+PROZONER,Financial Services
+RIR,Capital Goods
+RSWM,Chemicals
+MUNJALAU,Capital Goods
+NAHARSPING,Chemicals
+CENTRUM,Financial Services
+CREST,Financial Services
+GREENPOWER,Power
+SEJALLTD,Chemicals
+FINOPB,Financial Services
+DHARMAJ,Chemicals
+IRMENERGY,"Oil, Gas & Consumable Fuels"
+PRANAV,Financial Services
+UNIECOM,Information Technology
+BHARATWIRE,Capital Goods
 HEXATRADEX,Services
-ACEVECTOR,Consumer Services
-FINKURVE,Financial Services
-FRESHARA,Fast Moving Consumer Goods
-RHETAN,Metals & Mining
-WEALTH,Financial Services
-HIMATSEIDE,Chemicals
-VEEFIN,Information Technology
-VIESL,Financial Services
+GLOBAL,Services
+TEJASCARGO,Services
+ORICONENT,Capital Goods
+SUNSHIEL,Chemicals
+PCCL,Chemicals
+MODISONLTD,Construction
+TNPETRO,Chemicals
+ABINFRA,Construction
+PUNJABCHEM,Chemicals
+SALZERELEC,Capital Goods
+ARIHANT,Financial Services
+DCMSRIND,Chemicals
 ORIENTTECH,Information Technology
-DIGITIDE,Services
-TIRUPATIFL,Capital Goods
-HEALTHX,Consumer Services
-SCPL,Fast Moving Consumer Goods
-KRYSTAL,Services
-SAFEENTP,Capital Goods
-DWARKESH,Chemicals
-MONOMARK,Consumer Services
-PATELRMART,Consumer Services
-ESTER,Chemicals
-ZIMLAB,Healthcare
+WCIL,Services
+RUPA,Fast Moving Consumer Goods
+KRISHIVAL,Chemicals
+WEALTH,Financial Services
+VALIANTORG,Chemicals
+ASALCBR,Fast Moving Consumer Goods
+GULPOLY,Fast Moving Consumer Goods
+SOLARWORLD,Construction
+FRESHARA,Fast Moving Consumer Goods
+BIRLANU,Metals & Mining
 GODAVARIB,Chemicals
-SVLL,Services
-HPTL,Services
-SRHHYPOLTD,Chemicals
-AMBIKCO,Chemicals
-HITECHGEAR,Capital Goods
-MAXIND,Healthcare
-EXCELSOFT,Information Technology
-SUDARSHAN,Healthcare
-UPHOT,Consumer Services
+KRYSTAL,Services
+MONOMARK,Consumer Services
+ACEVECTOR,Consumer Services
+HEALTHX,Consumer Services
+SAFEENTP,Capital Goods
+TIRUPATIFL,Capital Goods
+SCPL,Fast Moving Consumer Goods
+VEEFIN,Information Technology
 VELJAN,Capital Goods
-SURAJEST,Construction
-MAMATA,Capital Goods
-BAHETI,Capital Goods
-SSEGL,Construction
+ZIMLAB,Healthcare
+MAXIND,Healthcare
 SWELECTES,Capital Goods
+SUDARSHAN,Healthcare
+DIGITIDE,Services
+HITECHGEAR,Capital Goods
+COMSYN,Chemicals
+RHETAN,Metals & Mining
+DWARKESH,Chemicals
+SVLL,Services
+PATELRMART,Consumer Services
+SRHHYPOLTD,Chemicals
+GERMAN,Metals & Mining
+HIMATSEIDE,Chemicals
+ESTER,Chemicals
+UPHOT,Consumer Services
+AMBIKCO,Chemicals
+MAMATA,Capital Goods
+SSEGL,Construction
 SUDARCOLOR,Chemicals
-RMDRIP,Capital Goods
-CELLECOR,Consumer Durables
+SAHASRA,Capital Goods
+EXCELSOFT,Information Technology
 INDOAMIN,Chemicals
+VIESL,Financial Services
+BAHETI,Capital Goods
+SURAJEST,Construction
 KECL,Capital Goods
-ROHLTD,Consumer Services
-THEMISMED,Healthcare
-QLINE,Healthcare
-IFBAGRO,Fast Moving Consumer Goods
+MAFATIND,Chemicals
+JARO,Information Technology
 ELDEHSG,Financial Services
+HPTL,Services
+PRECOT,Chemicals
+RMDRIP,Capital Goods
+AMAL,Chemicals
+QLINE,Healthcare
+FINKURVE,Financial Services
+BCLIND,Fast Moving Consumer Goods
+FAIRCHEMOR,Chemicals
+BIRLACABLE,Capital Goods
+MCCHRLS_B,Financial Services
+WELINV,Financial Services
+ROHLTD,Consumer Services
+GEECEE,Financial Services
+AMNPLST,Chemicals
+LOKESHMACH,Information Technology
+IFBAGRO,Fast Moving Consumer Goods
+SHREDIGCEM,Metals & Mining
+ANUHPHR,Healthcare
 JSIPL,Metals & Mining
 SGIL,Metals & Mining
-SAHASRA,Capital Goods
-GERMAN,Metals & Mining
-BCLIND,Fast Moving Consumer Goods
-GAYAPROJ,Construction
-MAFATIND,Chemicals
-ANUHPHR,Healthcare
-SHREDIGCEM,Metals & Mining
-LOKESHMACH,Information Technology
-GFLLIMITED,Consumer Services
-VADILENT,Fast Moving Consumer Goods
-FAIRCHEMOR,Chemicals
-CREDENT,Services
 SALASAR,Capital Goods
-AMAL,Chemicals
-GEECEE,Financial Services
-BIRLACABLE,Capital Goods
-MAGADSUGAR,Chemicals
-VIVIDEL,Capital Goods
 BSHSL,Chemicals
-MCCHRLS_B,Financial Services
-PREMIERPOL,Metals & Mining
-WELINV,Financial Services
-PROSTARM,Capital Goods
-AMANTA,Healthcare
-PRECOT,Chemicals
-MUKKA,Fast Moving Consumer Goods
-HMVL,Consumer Services
-ORIRAIL,Capital Goods
-NCLIND,Metals & Mining
-ONIDA,Capital Goods
-SHIVAUM,Capital Goods
-ZUARI,Chemicals
-AMNPLST,Chemicals
-ONEGLOBAL,Services
-TRANSPEK,Chemicals
-PARIN,Consumer Durables
-SONA,Chemicals
-ONWARDTEC,Information Technology
-HTEL,Capital Goods
-RNFI,Financial Services
-EMKAY,Financial Services
-PROV,Services
-SAAKSHI,Capital Goods
-SANDESH,Consumer Services
-HITECHCORP,Capital Goods
-IIRM,Capital Goods
-ADVANCE,Chemicals
-LIKHITHA,Construction
-UNIVPHOTO,Consumer Durables
-MVGJL,Consumer Services
-BEEKAY,Metals & Mining
-DENTALKART,Consumer Services
-ECORECO,Construction
-PDMJEPAPER,Chemicals
-TREL,Financial Services
-PARTH,Capital Goods
-JAYAGROGN,Chemicals
-BRIGHTOUTD,Services
-TANAA,Capital Goods
-LOTUSCHO,Fast Moving Consumer Goods
-UNIENTER,Capital Goods
-ENKEIWHEL,Capital Goods
-HEXAGON,Healthcare
-SARLAPOLY,Chemicals
 ARIHANTSUP,Financial Services
-VASCONEQ,Construction
+CELLECOR,Consumer Durables
+HMVL,Consumer Services
+CREDENT,Services
+GAYAPROJ,Construction
+MAGADSUGAR,Chemicals
+ONWARDTEC,Information Technology
+PREMIERPOL,Metals & Mining
+THEMISMED,Healthcare
+GFLLIMITED,Consumer Services
+MUKKA,Fast Moving Consumer Goods
+HTEL,Capital Goods
+ONIDA,Capital Goods
+ZUARI,Chemicals
+PROSTARM,Capital Goods
+IIRM,Capital Goods
+ORIRAIL,Capital Goods
+SANDESH,Consumer Services
+VINSYS,Services
+TRANSPEK,Chemicals
+NCLIND,Metals & Mining
 YOGI,Financial Services
-MGEL,Chemicals
-VILAS,Capital Goods
-VEEGALAND,Financial Services
-SHRADDHA,Capital Goods
-ADROITIND,Capital Goods
-OCCLLTD,Chemicals
-WAAREEINDO,Capital Goods
-NEUEON,Construction
-KILITCH,Healthcare
-UDAYJEW,Consumer Durables
-KELLTONTEC,Information Technology
+AMANTA,Healthcare
+SAAKSHI,Capital Goods
+VADILENT,Fast Moving Consumer Goods
+PROV,Services
 ATL,Services
 ATLPP.E1,Services
-EFFWA,Construction
-SHETHJI,Fast Moving Consumer Goods
-KRONOX,Chemicals
-VIVIANA,Construction
-STERTOOLS,Capital Goods
-VISAKAIND,Chemicals
-ORBTEXP,Chemicals
-CIFL,Financial Services
-ELECTHERM,Metals & Mining
-ACSTECH,Chemicals
+VIVIDEL,Capital Goods
+HITECHCORP,Capital Goods
+PARIN,Consumer Durables
+SONA,Chemicals
+LIKHITHA,Construction
+ARIHANTCAP,Financial Services
+BEEKAY,Metals & Mining
+UNIVPHOTO,Consumer Durables
+UNIENTER,Capital Goods
+TREL,Financial Services
+EMKAY,Financial Services
+ADROITIND,Capital Goods
+PDMJEPAPER,Chemicals
+VASCONEQ,Construction
+RNFI,Financial Services
+MVGJL,Consumer Services
+PARTH,Capital Goods
+SARLAPOLY,Chemicals
+BRIGHTOUTD,Services
+DENTALKART,Consumer Services
+HEXAGON,Healthcare
+VEEGALAND,Financial Services
+SHRADDHA,Capital Goods
+ENKEIWHEL,Capital Goods
+ECORECO,Construction
+MGEL,Chemicals
+ONEGLOBAL,Services
+JAYAGROGN,Chemicals
+UDAYJEW,Consumer Durables
+TANAA,Capital Goods
 KOKUYOCMLN,Consumer Durables
-TVSELECT,Capital Goods
+OCCLLTD,Chemicals
+SHETHJI,Fast Moving Consumer Goods
 DPSCLTD,Power
-NDTV,Consumer Services
-RADHIKAJWE,Consumer Durables
+KRONOX,Chemicals
+KILITCH,Healthcare
+VILAS,Capital Goods
 ISTLTD,Capital Goods
-SADHNANIQ,Chemicals
-ARIES,Chemicals
-RAJPALAYAM,Chemicals
+TAURIAN,Capital Goods
+STERTOOLS,Capital Goods
+CIFL,Financial Services
+ADVANCE,Chemicals
+ORBTEXP,Chemicals
+LOTUSCHO,Fast Moving Consumer Goods
+VISAKAIND,Chemicals
+KELLTONTEC,Information Technology
+EFFWA,Construction
+WAAREEINDO,Capital Goods
+RADHIKAJWE,Consumer Durables
+NEUEON,Construction
+VIVIANA,Construction
+NDTV,Consumer Services
+ELECTHERM,Metals & Mining
 DECCANCE,Metals & Mining
-BORANA,Chemicals
-PATILAUTOM,Capital Goods
+BLAL,Financial Services
+KOTHARIPET,Chemicals
 GICHSGFIN,Financial Services
 SRIT,Information Technology
-BLAL,Financial Services
+PATILAUTOM,Capital Goods
 ZUARIIND,Chemicals
 SUMEETINDS,Chemicals
-TAURIAN,Capital Goods
-EMAMIPAP,Chemicals
 MANBA,Financial Services
-SUYOG,Construction
-SWASTIKAIN,Construction
-GEMAROMA,Chemicals
-GANESHCP,Chemicals
-OMINFRAL,Construction
 STANLEY,Consumer Durables
-ASAL,Capital Goods
-ZFSTEERING,Capital Goods
-RITCO,Services
-PASHUPATI,Chemicals
+ARIES,Chemicals
+TVSELECT,Capital Goods
+SADHNANIQ,Chemicals
 GAUDIUMIVF,Healthcare
+SUYOG,Construction
+RAJPALAYAM,Chemicals
 VLSFINANCE,Financial Services
-BRAHMVIRAT,Fast Moving Consumer Goods
-ECOSMOBLTY,Financial Services
+SWASTIKAIN,Construction
+EMAMIPAP,Chemicals
+ACSTECH,Chemicals
+GANESHCP,Chemicals
+ASAL,Capital Goods
+BORANA,Chemicals
+GEMAROMA,Chemicals
 SUPREMEPWR,Capital Goods
-KOTHARIPET,Chemicals
-CHEMBONDCH,Chemicals
-SHRJAGP,Chemicals
-ADVENTHTL,Consumer Services
-INFLUX,Healthcare
-MANAKSIA,Metals & Mining
 MAWANASUG,Fast Moving Consumer Goods
+ECOSMOBLTY,Financial Services
+ZFSTEERING,Capital Goods
+INFLUX,Healthcare
+BRAHMVIRAT,Fast Moving Consumer Goods
+SHRJAGP,Chemicals
+OMINFRAL,Construction
+TAC,Information Technology
+SHINDL,Chemicals
+ADVENTHTL,Consumer Services
+RITCO,Services
 XCHANGING,Information Technology
+SPECIALITY,Consumer Services
+MEIL,Capital Goods
+BIRLAMONEY,Financial Services
 CHEMCON,Chemicals
+STCINDIA,Services
+SOFTTECH,Information Technology
+ELITECON,Fast Moving Consumer Goods
+KAMATHOTEL,Consumer Services
+RAMASTEEL,Metals & Mining
+CHEVIOT,Chemicals
+PASHUPATI,Chemicals
+AGARIND,Chemicals
+GANESHBE,Chemicals
 SOLEX,Capital Goods
 ABSMARINE,Services
-MANCREDIT,Financial Services
-MEIL,Capital Goods
-SHINDL,Chemicals
-MOMSBELIEF,Healthcare
+SHIVAUM,Capital Goods
 FABTECH,Healthcare
-CHEVIOT,Chemicals
-KAMATHOTEL,Consumer Services
-GANESHBE,Chemicals
-STCINDIA,Services
-RAMASTEEL,Metals & Mining
 BAJAJINDEF,Capital Goods
+MANCREDIT,Financial Services
+CHEMBONDCH,Chemicals
+KIRANVYPAR,Financial Services
 TPLPLASTEH,Chemicals
-BIRLAMONEY,Financial Services
-SPECIALITY,Consumer Services
+GTPL,Telecommunication
+SIMCA,Services
 SICALLOG,Services
-AGARIND,Chemicals
 SHREERAMA,Chemicals
 KNAGRI,Chemicals
-TAC,Information Technology
-LAKSHMIMIL,Chemicals
-RBZJEWEL,Consumer Durables
-KANORICHEM,Chemicals
-PVSL,Consumer Services
-HILINFRA,Services
-ANLON,Services
-DENTA,Construction
-SIMCA,Services
 EMPIND,Services
-KIRANVYPAR,Financial Services
-20MICRONS,Chemicals
-HARDWYN,Services
-ELITECON,Fast Moving Consumer Goods
-GTPL,Telecommunication
-JITFINFRA,Services
-MERCURYEV,Services
 NAMOEWASTE,Construction
-GLOSTERLTD,Chemicals
-TVTODAY,Consumer Services
-SOFTTECH,Information Technology
 TRITONV,Consumer Durables
-SUTLEJTEX,Chemicals
-VOITHPAPR,Chemicals
-HALEOSLABS,Healthcare
-VINYLINDIA,Services
-DHUNINV,Chemicals
-AXTEL,Capital Goods
-AHLWEST,Consumer Services
-TEAMTECH,Capital Goods
-HTMEDIA,Consumer Services
+20MICRONS,Chemicals
+PVSL,Consumer Services
 SUPREMEINF,Construction
-ADSL,Information Technology
-SREEL,Consumer Services
-WANBURY,Healthcare
-COFFEEDAY,Consumer Services
+HALEOSLABS,Healthcare
+MERCURYEV,Services
+DENTA,Construction
+HARDWYN,Services
+HILINFRA,Services
+RBZJEWEL,Consumer Durables
+ANLON,Services
+GLOSTERLTD,Chemicals
 UYFINCORP,Financial Services
-MAZDA,Capital Goods
+LAKSHMIMIL,Chemicals
 ZTECH,Construction
 SATIA,Chemicals
-MEHTAHITEC,Capital Goods
-EVERESTIND,Services
-RUSHIL,Metals & Mining
-NAHARINDUS,Chemicals
-EIFFL,Fast Moving Consumer Goods
-BAJAJST,Chemicals
-SNOWMAN,Services
-ALUFLUOR,Metals & Mining
-TUTIALKA,Chemicals
+MANAKSIA,Metals & Mining
+WANBURY,Healthcare
+TVTODAY,Consumer Services
+HTMEDIA,Consumer Services
+JITFINFRA,Services
+AHLWEST,Consumer Services
+VOITHPAPR,Chemicals
+AXTEL,Capital Goods
+COFFEEDAY,Consumer Services
+ADSL,Information Technology
 DHABRIYA,Capital Goods
-MANOMAY,Chemicals
-DMCC,Chemicals
-KUANTUM,Chemicals
+EIFFL,Fast Moving Consumer Goods
+NAHARINDUS,Chemicals
+SREEL,Consumer Services
+DHUNINV,Chemicals
 BLUEWATER,Services
-MAANALU,Metals & Mining
-THOMASCOTT,Fast Moving Consumer Goods
-PASUPTAC,Chemicals
-SHEETAL,Fast Moving Consumer Goods
-PYRAMID,Capital Goods
-VAKRANGEE,Consumer Services
-DCI,Capital Goods
-KANPRPLA,Capital Goods
-CHANDAN,Healthcare
-BLACKROSE,Services
+MAZDA,Capital Goods
+TEAMTECH,Capital Goods
+KANORICHEM,Chemicals
+MEHTAHITEC,Capital Goods
+KUANTUM,Chemicals
+RUSHIL,Metals & Mining
+TUTIALKA,Chemicals
+VINYLINDIA,Services
+DMCC,Chemicals
+EVERESTIND,Services
+ALUFLUOR,Metals & Mining
+SUTLEJTEX,Chemicals
 NAHARPOLY,Chemicals
+MOMSBELIEF,Healthcare
+MANOMAY,Chemicals
+SHEETAL,Fast Moving Consumer Goods
 SAYAJIHOTL,Consumer Services
-BCSSL,Metals & Mining
-SJLOGISTIC,Services
-HINDCOMPOS,Capital Goods
+PYRAMID,Capital Goods
 SEPC,Construction
-HERANBA,Chemicals
-SUKHJITS,Fast Moving Consumer Goods
+DCI,Capital Goods
+SNOWMAN,Services
+BAJAJST,Chemicals
+KANPRPLA,Capital Goods
+MAANALU,Metals & Mining
+PASUPTAC,Chemicals
 MALLCOM,Fast Moving Consumer Goods
-SAURASHCEM,Metals & Mining
+BCSSL,Metals & Mining
+CHANDAN,Healthcare
+VAKRANGEE,Consumer Services
 MANIKA,Chemicals
-INDOFARM,Capital Goods
-INNOVISION,Services
+KDGREEN,Fast Moving Consumer Goods
+HERANBA,Chemicals
 PTL,Financial Services
-UNIVASTU,Construction
-PRAVEG,Healthcare
-INNOMET,Metals & Mining
-MEGATHERM,Capital Goods
-BMWVENTLTD,Services
+THOMASCOTT,Fast Moving Consumer Goods
 ONMOBILE,Telecommunication
-CSLFINANCE,Financial Services
-SOUTHWEST,"Oil, Gas & Consumable Fuels"
-AMCL,Metals & Mining
-INNOVANA,Information Technology
-LINC,Fast Moving Consumer Goods
-ORIENTBELL,Capital Goods
-OMPOWER,Power
-MUNJALSHOW,Capital Goods
-BESTAGRO,Chemicals
-WSI,Capital Goods
 TECHD,Information Technology
-CCCL,Construction
-BRAHMINFRA,Construction
-MIRZAINT,Fast Moving Consumer Goods
-PENINLAND,Financial Services
-SCODATUBES,Metals & Mining
-HALDER,Services
-AKIKO,Financial Services
-CKKRETAIL,Services
-PANSARI,Information Technology
-KSOLVES,Information Technology
-MUFTI,Consumer Services
-KRMAYURVED,Healthcare
-SINGERIND,Consumer Durables
-PPL,Capital Goods
-BIGBLOC,Metals & Mining
-INTLCONV,Capital Goods
-OSELDEVICE,Healthcare
+HINDCOMPOS,Capital Goods
+INDOFARM,Capital Goods
+BMWVENTLTD,Services
+SUKHJITS,Fast Moving Consumer Goods
+BLACKROSE,Services
+AMCL,Metals & Mining
+SJLOGISTIC,Services
+PRAVEG,Healthcare
 LAXMIINDIA,Financial Services
-ALBERTDAVD,Healthcare
+SAURASHCEM,Metals & Mining
+UNIVASTU,Construction
+AKIKO,Financial Services
+INNOVANA,Information Technology
+INNOVISION,Services
+LINC,Fast Moving Consumer Goods
+INNOMET,Metals & Mining
+CSLFINANCE,Financial Services
+MEGATHERM,Capital Goods
+SOUTHWEST,"Oil, Gas & Consumable Fuels"
+BRAHMINFRA,Construction
+ORIENTBELL,Capital Goods
+MUNJALSHOW,Capital Goods
 KAYA,Fast Moving Consumer Goods
-INFINIUM,Healthcare
-DONEAR,Chemicals
-CGRAPHICS,Services
-RAMANEWS,Chemicals
+BESTAGRO,Chemicals
+OMPOWER,Power
+SCODATUBES,Metals & Mining
+KSOLVES,Information Technology
+WSI,Capital Goods
+HALDER,Services
+SINGERIND,Consumer Durables
+BIGBLOC,Metals & Mining
+PPL,Capital Goods
+PENINLAND,Financial Services
+INTLCONV,Capital Goods
+CCCL,Construction
+MUFTI,Consumer Services
+OSELDEVICE,Healthcare
 KSE,Chemicals
+ALBERTDAVD,Healthcare
+DCMSIL,Chemicals
+CKKRETAIL,Services
+INFINIUM,Healthcare
+SILINV,Financial Services
 VTMLTD,Chemicals
 IL&FSENGG,Construction
-SILINV,Financial Services
-DCMSIL,Chemicals
-JENBURPH,Healthcare
-CHEMFAB,Chemicals
-UHTL,Capital Goods
-PANCHMAHQ,Metals & Mining
-NBIFIN,Financial Services
+KRMAYURVED,Healthcare
+RAMANEWS,Chemicals
 SUNLITE,Metals & Mining
+MIRZAINT,Fast Moving Consumer Goods
+PANSARI,Information Technology
+PANCHMAHQ,Metals & Mining
+CGRAPHICS,Services
+NBIFIN,Financial Services
+CHEMFAB,Chemicals
+EBIX,Services
+KHAICHEM,Chemicals
+OMFREIGHT,Services
+JENBURPH,Healthcare
 FROG,Capital Goods
 UGARSUGAR,Chemicals
-KHAICHEM,Chemicals
-AZADIND,Metals & Mining
-THEINVEST,Financial Services
-VALIANTLAB,Healthcare
+DONEAR,Chemicals
 DICIND,Chemicals
-KDGREEN,Fast Moving Consumer Goods
+UHTL,Capital Goods
 OMAXAUTO,Capital Goods
-GLOTTIS,Services
-VISACHROME,Metals & Mining
-VRAJ,Metals & Mining
-ADVANIHOTR,Consumer Services
-METALIC,Capital Goods
-OLIL,Services
-HAZOOR,Financial Services
-GUJAPOLLO,Capital Goods
-SCHAND,Consumer Services
-MOLDTECH,Construction
-SHREEDHAR,Chemicals
-PRIMO,Chemicals
-CONNPLEX,Consumer Services
-OSWALGREEN,Financial Services
-RAMAPHO,Chemicals
-PLASTIBLEN,Chemicals
-OMFREIGHT,Services
-ZEEMEDIA,Consumer Services
-SHERA,Capital Goods
-EBIX,Services
-PRIORITY,Consumer Durables
-KAVDEFENCE,Capital Goods
-SHIVALIK,Chemicals
+THEINVEST,Financial Services
 KKJEWELS,Consumer Services
-ORIENTCER,Metals & Mining
-SHREEKARNI,Chemicals
-APTECHT,Services
-OPTIVALUE,Information Technology
-CYBERTECH,Information Technology
-REPRO,Services
-MINDTECK,Information Technology
+VISACHROME,Metals & Mining
+AZADIND,Metals & Mining
+OSWALGREEN,Financial Services
+SHREEDHAR,Chemicals
+OLIL,Services
+VRAJ,Metals & Mining
+SCHAND,Consumer Services
+GUJAPOLLO,Capital Goods
+ADVANIHOTR,Consumer Services
+GLOTTIS,Services
+VALIANTLAB,Healthcare
+PLASTIBLEN,Chemicals
+MOLDTECH,Construction
+RAMAPHO,Chemicals
 IRIS,Information Technology
-NEPTUNE,Metals & Mining
-ADISOFT,Capital Goods
-MENNPIS,Capital Goods
-SIGMA,Information Technology
-QUINT,Capital Goods
-ELIN,Capital Goods
-BBTCL,Chemicals
-MATANGI,Consumer Durables
-CEWATER,Construction
-AARTISURF,Chemicals
-NDLVENTURE,Consumer Services
-AFIL,Information Technology
+PRIMO,Chemicals
+SHERA,Capital Goods
+ZEEMEDIA,Consumer Services
+METALIC,Capital Goods
 E2ERAIL,Construction
-LIBERTSHOE,Fast Moving Consumer Goods
-CSM,Information Technology
-MODINATUR,Chemicals
-SARVESHWAR,Chemicals
-ASAHISONG,Chemicals
-KATARIA,Capital Goods
-DIGISPICE,Information Technology
-LANCER,Services
-LORDSCHLO,Chemicals
-MCLEODRUSS,Fast Moving Consumer Goods
+QUINT,Capital Goods
+APTECHT,Services
+SHREEKARNI,Chemicals
+SHIVALIK,Chemicals
+OPTIVALUE,Information Technology
+MATANGI,Consumer Durables
+ORIENTCER,Metals & Mining
+REPRO,Services
+NEPTUNE,Metals & Mining
+PRIORITY,Consumer Durables
+CEWATER,Construction
+CYBERTECH,Information Technology
+CONNPLEX,Consumer Services
+ELIN,Capital Goods
 MANORG,Chemicals
-SHARDUL,Financial Services
+KAVDEFENCE,Capital Goods
+HAZOOR,Financial Services
+MODINATUR,Chemicals
+MENNPIS,Capital Goods
+KATARIA,Capital Goods
+CSM,Information Technology
+AARTISURF,Chemicals
+SIGMA,Information Technology
+MINDTECK,Information Technology
+ADISOFT,Capital Goods
+DIGISPICE,Information Technology
+SARVESHWAR,Chemicals
+LIBERTSHOE,Fast Moving Consumer Goods
+NDLVENTURE,Consumer Services
 SHIVACEM,Metals & Mining
 SINCLAIR,Consumer Services
 NAHARCAP,Financial Services
-BANSWRAS,Chemicals
-MARKOLINES,Construction
+LANCER,Services
+DEVX,Financial Services
+BBTCL,Chemicals
+GICL,Services
+AFIL,Information Technology
+VISHAL,Chemicals
 ECOLINE,Consumer Durables
+EMAMIREAL,Financial Services
 BATLIBOI,Capital Goods
 OPTIMYSTIX,Consumer Services
-VISHAL,Chemicals
-OSWALAGRO,Financial Services
-SBGLP,Financial Services
-MAJESAUT,Services
-KRISHCA,Capital Goods
-KESORAMIND,Metals & Mining
-MAXVOLT,Capital Goods
-APS,Capital Goods
-KOTYARK,Chemicals
-PELATRO,Information Technology
-WATRANA,Financial Services
-GICL,Services
-GRCL,Capital Goods
-JKIPL,Services
-TRANSWORLD,Services
-EMAMIREAL,Financial Services
-DEVX,Financial Services
-IGCL,Chemicals
-MADHUSUDAN,Fast Moving Consumer Goods
-IWARE,Services
-FOCUS,Capital Goods
-MBLINFRA,Construction
+MARKOLINES,Construction
+MCLEODRUSS,Fast Moving Consumer Goods
+ASAHISONG,Chemicals
+LORDSCHLO,Chemicals
 COMMITTED,Services
-NDL,Chemicals
-LEMERITE,Chemicals
-CORDSCABLE,Capital Goods
-AGARWALTUF,Chemicals
-CPL,Capital Goods
-RAVITA,Construction
+SHARDUL,Financial Services
+OSWALAGRO,Financial Services
+MAJESAUT,Services
+KOTYARK,Chemicals
+KRISHCA,Capital Goods
+MAXVOLT,Capital Goods
+PELATRO,Information Technology
+BANSWRAS,Chemicals
+KESORAMIND,Metals & Mining
 RKSWAMY,Services
-GOKUL,Chemicals
-XTGLOBAL,Information Technology
-TARACHAND,Financial Services
-HLVLTD,Consumer Services
-ESCONET,Information Technology
-MAHICKRA,Chemicals
-AAREYDRUGS,Healthcare
-GPECO,Services
-DANGEE,Fast Moving Consumer Goods
 USHAFIN,Financial Services
-SRD,Services
-MLKFOOD,Fast Moving Consumer Goods
-SURAJLTD,Metals & Mining
-URJA,Capital Goods
-C2C,Information Technology
-ACL,Metals & Mining
+TRANSWORLD,Services
+IWARE,Services
+JKIPL,Services
+GRCL,Capital Goods
+MADHUSUDAN,Fast Moving Consumer Goods
+FOCUS,Capital Goods
 POEL,Chemicals
-KOTHARIPRO,Services
-NICCOPAR,Consumer Services
-TIGERLOGS,Services
-GGBL,Capital Goods
-HOACFOODS,Chemicals
-NITYAS,Services
-DISHTV,Telecommunication
-AEPL,Capital Goods
+CPL,Capital Goods
+TARACHAND,Financial Services
+LEMERITE,Chemicals
+WATRANA,Financial Services
+IGCL,Chemicals
+APS,Capital Goods
 MEGASTAR,Chemicals
-BIRLAPREC,Capital Goods
-3IINFOLTD,Information Technology
-RADIANTCMS,Services
-NILE,Metals & Mining
-FOODSIN,Fast Moving Consumer Goods
-HCL_INSYS,Information Technology
-PAKKA,Chemicals
-MEDICAMEQ,Healthcare
-NIMBSPROJ,Financial Services
-INSPIRISYS,Information Technology
-BEDMUTHA,Metals & Mining
-GOACARBON,Chemicals
-CHAVDA,Consumer Durables
-RUBFILA,Chemicals
-FORCAS,Fast Moving Consumer Goods
-CPEDU,Services
-COOLCAPS,Capital Goods
-UNIDT,Construction
-ENIL,Consumer Services
-KALYANIFRG,Capital Goods
-SPECTRAA,Capital Goods
-AUTOIND,Capital Goods
-DENORA,Capital Goods
+RAVITA,Construction
+GPECO,Services
+NITYAS,Services
+CORDSCABLE,Capital Goods
+XTGLOBAL,Information Technology
+MBLINFRA,Construction
+ACL,Metals & Mining
+NDL,Chemicals
+DANGEE,Fast Moving Consumer Goods
+HLVLTD,Consumer Services
+SURAJLTD,Metals & Mining
+NICCOPAR,Consumer Services
+GOKUL,Chemicals
+SBGLP,Financial Services
+MAHICKRA,Chemicals
+SRD,Services
+AGARWALTUF,Chemicals
+MLKFOOD,Fast Moving Consumer Goods
 EUROBOND,Metals & Mining
-GOLDSTAR,Capital Goods
+AEPL,Capital Goods
+URJA,Capital Goods
+GOACARBON,Chemicals
+TIGERLOGS,Services
+RUBFILA,Chemicals
+BEDMUTHA,Metals & Mining
+KOTHARIPRO,Services
+ESCONET,Information Technology
+BIRLAPREC,Capital Goods
+AAREYDRUGS,Healthcare
+3IINFOLTD,Information Technology
+MEDICAMEQ,Healthcare
+DISHTV,Telecommunication
+NILE,Metals & Mining
+PAKKA,Chemicals
+INSPIRISYS,Information Technology
+SPECTRAA,Capital Goods
+COOLCAPS,Capital Goods
+GGBL,Capital Goods
+FORCAS,Fast Moving Consumer Goods
+HCL_INSYS,Information Technology
+C2C,Information Technology
+ENIL,Consumer Services
+NIMBSPROJ,Financial Services
+RADIANTCMS,Services
+CPEDU,Services
+DENORA,Capital Goods
+FOODSIN,Fast Moving Consumer Goods
+RRECL,Financial Services
 VOLERCAR,Services
+AUTOIND,Capital Goods
+UNIDT,Construction
 KRITINUT,Chemicals
-BALAJIPHOS,Chemicals
+PPAP,Capital Goods
+VARDHACRLC,Fast Moving Consumer Goods
+CHAVDA,Consumer Durables
 AMBALALSA,Healthcare
-GULFPETRO,"Oil, Gas & Consumable Fuels"
+HOACFOODS,Chemicals
+SILKFLEX,Services
+TREJHARA,Information Technology
+OILCOUNTUB,Construction
+ABMKNO,Information Technology
+BALAJIPHOS,Chemicals
+CLAYCRAFT,Consumer Durables
+DCMNVL,Chemicals
+GOLDSTAR,Capital Goods
+KALYANIFRG,Capital Goods
 TAMBOLIIN,Financial Services
 S&SPOWER,Capital Goods
-SILKFLEX,Services
-ALMONDZ,Financial Services
-RRECL,Financial Services
-PPAP,Capital Goods
 TOLINS,Consumer Durables
-VARDHACRLC,Fast Moving Consumer Goods
-PRIMECAB,Capital Goods
-SAHYADRI,Metals & Mining
-PURPLEUTED,Fast Moving Consumer Goods
-SPELS,Capital Goods
-NILASPACES,Consumer Durables
+GULFPETRO,"Oil, Gas & Consumable Fuels"
 VISHNUINFR,Metals & Mining
-CLAYCRAFT,Consumer Durables
-ESSARSHPNG,Services
-DCMNVL,Chemicals
-SAPPL,Chemicals
-EFACTOR,Services
-CUBEXTUB,Metals & Mining
-INDOTHAI,Financial Services
-ABMKNO,Information Technology
-APOLSINHOT,Consumer Services
-TERASOFT,Information Technology
-TCL,Capital Goods
-GINNIFILA,Chemicals
-VNL,Metals & Mining
-OILCOUNTUB,Construction
-WTICAB,Financial Services
-BASILIC,Consumer Services
-AVANA,Capital Goods
-KMSUGAR,Chemicals
 SCANSTL,Metals & Mining
-DREAMFOLKS,Services
-TREJHARA,Information Technology
-HIGREEN,Construction
-DAVANGERE,Chemicals
-CINELINE,Consumer Services
-KORE,Services
-MEGAFLEX,Chemicals
-GANESHIN,Construction
-VIJSOLX,Chemicals
-GVKPIL,Construction
-KCPSUGIND,Chemicals
-QMSMEDI,Services
 MUTHOOTCAP,Financial Services
-VPRPL,Construction
+VNL,Metals & Mining
 ABCIND,Fast Moving Consumer Goods
-ENCOMPAS,Consumer Durables
-YASHOPTICS,Healthcare
+WTICAB,Financial Services
+SAHYADRI,Metals & Mining
+ESSARSHPNG,Services
+PURPLEUTED,Fast Moving Consumer Goods
+NILASPACES,Consumer Durables
+ALMONDZ,Financial Services
+DREAMFOLKS,Services
 FELIX,Construction
+TERASOFT,Information Technology
+CINELINE,Consumer Services
+BASILIC,Consumer Services
+HIGREEN,Construction
+SPELS,Capital Goods
+GINNIFILA,Chemicals
+INDOTHAI,Financial Services
+GVKPIL,Construction
+KMSUGAR,Chemicals
+KORE,Services
+GANESHIN,Construction
+TCL,Capital Goods
+PRIMECAB,Capital Goods
+CUBEXTUB,Metals & Mining
 SAVY,Construction
-PUSHPA,Consumer Durables
-SHANTIINOR,Chemicals
-RUCHIRA,Chemicals
-DJML,Services
+EFACTOR,Services
+KCPSUGIND,Chemicals
+YASHOPTICS,Healthcare
+AVANA,Capital Goods
 UCAL,Capital Goods
-MODIRUBBER,Consumer Durables
+PRITIKA,Capital Goods
+VPRPL,Construction
+SAB,Construction
+PUSHPA,Consumer Durables
+RHL,Consumer Services
+RUCHIRA,Chemicals
+MEGAFLEX,Chemicals
+QMSMEDI,Services
+PONNIERODE,Chemicals
+SHANTIINOR,Chemicals
+VGL,Chemicals
+APOLSINHOT,Consumer Services
+ONELIFECAP,Financial Services
+SAPPL,Chemicals
 REMSONSIND,Capital Goods
 CHEMBOND,Chemicals
-PRITIKA,Capital Goods
-AARON,Capital Goods
-SAB,Construction
-ATMASTCO,Capital Goods
 AKANKSHA,Capital Goods
-ORIENTPPR,Chemicals
-DPWIRES,Capital Goods
-RHL,Consumer Services
 SWISSMLTRY,Services
-ONELIFECAP,Financial Services
+ENCOMPAS,Consumer Durables
 ROSSELLIND,Capital Goods
-VIJIFIN,Financial Services
-VGINFOTECH,Information Technology
+DPWIRES,Capital Goods
 AVG,Services
-ZODIAC,Capital Goods
-SHAHINVEST,Financial Services
-APEXECO,Power
+ORIENTPPR,Chemicals
 VERTOZ,Services
 AXITA,Chemicals
-ACCPL,Healthcare
 SKP,Capital Goods
-PONNIERODE,Chemicals
-AVONMORE,Financial Services
-HARRMALAYA,Chemicals
-LYKALABS,Healthcare
-ESFL,Capital Goods
-NECCLTD,Services
-NILAINFRA,Construction
-DYNPRO,Fast Moving Consumer Goods
-MVKAGRO,Chemicals
-HPAL,Metals & Mining
-VGL,Chemicals
-MANAKALUCO,Metals & Mining
-NURECA,Healthcare
-MAHEPC,Capital Goods
-AERONEU,Chemicals
-SONAMLTD,Consumer Durables
-DYNAMIC,Services
-MONEYBOXX,Financial Services
-BRANDMAN,Consumer Services
-AQYLON,Consumer Services
+VIJIFIN,Financial Services
+AARON,Capital Goods
 AKSHARCHEM,Chemicals
-GEEKAYWIRE,Metals & Mining
-NDGL,Financial Services
-SAKUMA,Services
-SIKKO,Chemicals
-CPCAP,Consumer Services
-ACTIVEINFR,Construction
-ELGIRUBCO,Capital Goods
-KHADIM,Fast Moving Consumer Goods
-SHANKARA,Consumer Services
-SAHLIBHFI,Financial Services
-EXXARO,Capital Goods
-IVC,Financial Services
-ATLANTAA,Construction
-SSDL,Services
-DIAMINESQ,Chemicals
-ASHUTOSH,Chemicals
-SPUNWEB,Chemicals
-RVHL,Consumer Durables
-SYSTANGO,Information Technology
-GOLDTECH,Information Technology
-BI,Chemicals
-JMA,Capital Goods
-CMNL,Metals & Mining
-DBEIL,Construction
-SAKHTISUG,Chemicals
-NATIONSTD,Financial Services
-AFFORDABLE,Capital Goods
+AQYLON,Consumer Services
+SHAHINVEST,Financial Services
+MODIRUBBER,Consumer Durables
+NURECA,Healthcare
+ESFL,Capital Goods
+DAVANGERE,Chemicals
+LYKALABS,Healthcare
+ACCPL,Healthcare
+ZODIAC,Capital Goods
+MVKAGRO,Chemicals
+AVONMORE,Financial Services
+APEXECO,Power
+MAHEPC,Capital Goods
+DJML,Services
+NILAINFRA,Construction
 SAYAJIIND,Chemicals
-COASTCORP,Services
+HARRMALAYA,Chemicals
+KHADIM,Fast Moving Consumer Goods
+HPAL,Metals & Mining
+SIKKO,Chemicals
+NECCLTD,Services
+SONAMLTD,Consumer Durables
+BRANDMAN,Consumer Services
+DYNPRO,Fast Moving Consumer Goods
+AERONEU,Chemicals
+VIJSOLX,Chemicals
+VGINFOTECH,Information Technology
+ACTIVEINFR,Construction
+SYSTANGO,Information Technology
+ATMASTCO,Capital Goods
+SAHLIBHFI,Financial Services
+GEEKAYWIRE,Metals & Mining
+CPCAP,Consumer Services
+NDGL,Financial Services
+MONEYBOXX,Financial Services
+ATLANTAA,Construction
+ELGIRUBCO,Capital Goods
 KRITI,Capital Goods
-TRACXN,Information Technology
+SHANKARA,Consumer Services
+SAKUMA,Services
+BELLACASA,Consumer Durables
+DYNAMIC,Services
+IVC,Financial Services
+MERCANTILE,Financial Services
+DIAMINESQ,Chemicals
+PKTEA,Chemicals
+JMA,Capital Goods
+GCHOTELS,Consumer Services
+EXXARO,Capital Goods
+SVGLOBAL,Financial Services
+SPUNWEB,Chemicals
+SSFL,Fast Moving Consumer Goods
+RVHL,Consumer Durables
+NATIONSTD,Financial Services
+SSDL,Services
+MANAKALUCO,Metals & Mining
 AHLEAST,Consumer Services
-SOMATEX,Chemicals
+DBEIL,Construction
+ASHUTOSH,Chemicals
+SHIVAMAUTO,Capital Goods
 GENUSPAPER,Chemicals
+A2ZINFRA,Construction
 EQUIPPP,Information Technology
 ANNU,Construction
-BELLACASA,Consumer Durables
-APCL,Metals & Mining
-MAGSON,Consumer Services
-SSFL,Fast Moving Consumer Goods
-BAGDIGITAL,Consumer Services
-PRITIKAUTO,Capital Goods
-PKTEA,Chemicals
-UFO,Consumer Services
-A2ZINFRA,Construction
-ASHIMASYN,Chemicals
-GCHOTELS,Consumer Services
-AJPACK,Chemicals
-NATHBIOGEN,Chemicals
-SHIVAMAUTO,Capital Goods
-SHRADHA,Construction
-STARTECK,Financial Services
-FIDEL,Information Technology
-BIMETAL,Capital Goods
-JAINIK,Metals & Mining
-RPPINFRA,Construction
-TRF,Capital Goods
-SVGLOBAL,Financial Services
-PODDARMENT,Chemicals
-DIVINEHIRA,Consumer Durables
 MITSU,Capital Goods
-SHAH,Metals & Mining
-VARDMNPOLY,Chemicals
-MARALOVER,Chemicals
+BI,Chemicals
+UFO,Consumer Services
+NATHBIOGEN,Chemicals
+TRACXN,Information Technology
+SAKHTISUG,Chemicals
 MAHESHWARI,Services
-MERCANTILE,Financial Services
-STARPAPER,Chemicals
-COMPEAU,Consumer Services
-JAINAM,Capital Goods
-FCSSOFT,Services
-SHEMAROO,Consumer Services
+BIMETAL,Capital Goods
+APCL,Metals & Mining
+DIVINEHIRA,Consumer Durables
+STARTECK,Financial Services
+SOMATEX,Chemicals
+FIDEL,Information Technology
+ASHIMASYN,Chemicals
+PRITIKAUTO,Capital Goods
+SHRADHA,Construction
+AFFORDABLE,Capital Goods
+GOLDTECH,Information Technology
+MAGSON,Consumer Services
+PODDARMENT,Chemicals
+CMNL,Metals & Mining
+COASTCORP,Services
 EMAPARTNER,Services
-VETO,Capital Goods
-ISFT,Consumer Services
-INDTONER,Capital Goods
-BIKEWO,Consumer Services
-WORTHPERI,Chemicals
-SUNDRMBRAK,Capital Goods
+TRF,Capital Goods
+RPPINFRA,Construction
+BAGDIGITAL,Consumer Services
+SHAH,Metals & Mining
+STARPAPER,Chemicals
 MASTER,Capital Goods
-ICELCO,Capital Goods
-INM,Capital Goods
-ALLETEC,Information Technology
-GRAVISSHO,Consumer Services
-NIPPOBATRY,Capital Goods
+AJPACK,Chemicals
+SHEMAROO,Consumer Services
+ADD,Services
+INDTONER,Capital Goods
+VARDMNPOLY,Chemicals
+JAINIK,Metals & Mining
+VETO,Capital Goods
 PROPEQUITY,Information Technology
-CLEDUCATE,Services
-JAYSREETEA,Chemicals
-SATKARTAR,Healthcare
-APRAMEYA,Services
-TRIGYN,Information Technology
-RANASUG,Chemicals
-BTTL,Chemicals
-EPWINDIA,Information Technology
-DUCOL,Chemicals
-ALANKIT,Information Technology
+MARALOVER,Chemicals
+ISFT,Consumer Services
 SICAGEN,Services
+FCSSOFT,Services
+COMPEAU,Consumer Services
+SUNDRMBRAK,Capital Goods
+ALLETEC,Information Technology
+APRAMEYA,Services
+JAINAM,Capital Goods
+WORTHPERI,Chemicals
 IWP,Fast Moving Consumer Goods
+BTTL,Chemicals
+JAYSREETEA,Chemicals
+BIKEWO,Consumer Services
+SILGO,Consumer Durables
+NIPPOBATRY,Capital Goods
 CPS,Fast Moving Consumer Goods
+ALANKIT,Information Technology
 GLOBECIVIL,Construction
-LANCORHOL,Financial Services
+INM,Capital Goods
+SATKARTAR,Healthcare
+TRIGYN,Information Technology
+CLEDUCATE,Services
+EPWINDIA,Information Technology
+RANASUG,Chemicals
+ICELCO,Capital Goods
 MOS,Information Technology
 DHARARAIL,Construction
-ASHWINI,Services
-MARC,Construction
+NEAGI,Fast Moving Consumer Goods
+GRAVISSHO,Consumer Services
 DAICHI,Chemicals
-TEAMGTY,Financial Services
-SILGO,Consumer Durables
-ARVEE,Chemicals
-ANNAPURNA,Fast Moving Consumer Goods
-RADIOCITY,Consumer Services
-PLAZACABLE,Capital Goods
+ASHWINI,Services
+LANCORHOL,Financial Services
+MARC,Construction
 FASCINATE,Fast Moving Consumer Goods
+PRAMODINI,Healthcare
+RADIOCITY,Consumer Services
+ANNAPURNA,Fast Moving Consumer Goods
+UNITEDTEA,Fast Moving Consumer Goods
+SMARTLINK,Capital Goods
+DUCOL,Chemicals
+SPCON,Construction
+SAWALIYA,Fast Moving Consumer Goods
 VIKASLIFE,Services
+POSITRON,Power
+ARVEE,Chemicals
+AMBANIORGO,Chemicals
 MADHAVIPL,Power
+RNBDENIMS,Chemicals
+DASRA,Healthcare
+LOTUSEYE,Healthcare
+NOVAAGRI,Chemicals
+ALFREDHE,Capital Goods
+TEAMGTY,Financial Services
+NTCIND,Fast Moving Consumer Goods
+DOLLEX,Chemicals
+SETCO,Capital Goods
+BHAGYANGR,Capital Goods
+RVTH,Construction
+SUMAX,Capital Goods
+GJL,Consumer Durables
+NITIRAJ,Capital Goods
+ZEELEARN,Consumer Services
+PLAZACABLE,Capital Goods
+TAINWALCHM,Chemicals
+VSTL,Metals & Mining
+IPSL,Services
+SUPERHOUSE,Fast Moving Consumer Goods
+EKI,Power
+MROTEK,Capital Goods
+ABANSENT,Services
 TRANSTEEL,Capital Goods
 SHIVASHRIT,Fast Moving Consumer Goods
-PRAMODINI,Healthcare
-LOTUSEYE,Healthcare
-SETCO,Capital Goods
-RNBDENIMS,Chemicals
-SUMAX,Capital Goods
-AMBANIORGO,Chemicals
-NTCIND,Fast Moving Consumer Goods
-BHAGYANGR,Capital Goods
-UNITEDTEA,Fast Moving Consumer Goods
-NOVAAGRI,Chemicals
-NEAGI,Fast Moving Consumer Goods
-ALFREDHE,Capital Goods
-DOLLEX,Chemicals
-RCOM,Telecommunication
-SPCON,Construction
-TECHERA,Capital Goods
-RVTH,Construction
-BHADORA,Capital Goods
-MODTHREAD,Chemicals
-POSITRON,Power
-SHIVATEX,Chemicals
-SMARTLINK,Capital Goods
-SAWALIYA,Fast Moving Consumer Goods
-SUPREMEENG,Metals & Mining
-MKEXIM,Chemicals
-VSTL,Metals & Mining
-SUPERHOUSE,Fast Moving Consumer Goods
-DUGLOBAL,Services
-EKI,Power
-ZEELEARN,Consumer Services
-GJL,Consumer Durables
-RRIL,Chemicals
-DSFCL,Chemicals
-GILLANDERS,Fast Moving Consumer Goods
-NITIRAJ,Capital Goods
-IITL,Financial Services
-ABANSENT,Services
-BROOKS,Healthcare
+SPEB,Chemicals
 MACOBSTECH,Consumer Services
-MADHAVBAUG,Healthcare
-AUSOMENT,Financial Services
+ACOL,Consumer Durables
+BHADORA,Capital Goods
+SUPREMEENG,Metals & Mining
+BROOKS,Healthcare
+RCOM,Telecommunication
+DSFCL,Chemicals
 NIKITA,Chemicals
-MROTEK,Capital Goods
-TAINWALCHM,Chemicals
-CCHHL,Consumer Services
-PRATHAM,Construction
-SPCENET,Services
+DUGLOBAL,Services
+TECHERA,Capital Goods
+AUSOMENT,Financial Services
+GILLANDERS,Fast Moving Consumer Goods
+MKEXIM,Chemicals
+SHIVATEX,Chemicals
+AASTHA,Chemicals
+RRIL,Chemicals
+VMSTMT,Metals & Mining
 SINTERCOM,Capital Goods
 MHLXMIRU,Chemicals
-WATERBASE,Chemicals
-AASTHA,Chemicals
-VMSTMT,Metals & Mining
-DENEERS,Services
-AARVI,Services
 AMBAAUTO,Consumer Services
-MASON,Construction
-IPSL,Services
-RMC,Capital Goods
-SPEB,Chemicals
-PIGL,Construction
+SPCENET,Services
+MODTHREAD,Chemicals
+DENEERS,Services
+MADHAVBAUG,Healthcare
+IITL,Financial Services
 HBESD,Consumer Services
-ACOL,Consumer Durables
+CURRENT,Construction
+PRATHAM,Construction
 FINBUD,Financial Services
 BPL,Capital Goods
-SURANAT&P,Services
-CURRENT,Construction
-DURLAX,Capital Goods
-SPENCERS,Consumer Services
-HAMPTON,Financial Services
-ASPINWALL,Services
+PIGL,Construction
+AARVI,Services
+RMC,Capital Goods
 AVATAR,Capital Goods
-PSRAJ,Metals & Mining
+ZODIACLOTH,Fast Moving Consumer Goods
+CCHHL,Consumer Services
 CENTEXT,Capital Goods
 CENTEXTPP.E1,Capital Goods
+HAMPTON,Financial Services
+DURLAX,Capital Goods
+SURANAT&P,Services
 SUBAHOTELS,Consumer Services
-BASML,Chemicals
 BNALTD,Chemicals
-RACE,Chemicals
-ZODIACLOTH,Fast Moving Consumer Goods
+WATERBASE,Chemicals
+ARCL,Chemicals
 AVPINFRA,Construction
-ARABIAN,Chemicals
+RACE,Chemicals
+POOJALOGIS,Services
 SUMIT,Financial Services
 ATALREAL,Consumer Durables
-ANYA,Chemicals
-RBS,Chemicals
-SMARTEN,Capital Goods
-ROYALARC,Capital Goods
-IPHL,Chemicals
-TTL,Chemicals
-NECLIFE,Healthcare
+BASML,Chemicals
+ASPINWALL,Services
 KOTARISUG,Chemicals
-PILITA,Capital Goods
+SECMARK,Information Technology
 VIAZ,Consumer Durables
+PILITA,Capital Goods
 TAKE,Information Technology
 SURYALA,Chemicals
-BALAXI,Services
+NECLIFE,Healthcare
+PSRAJ,Metals & Mining
+IPHL,Chemicals
+MASON,Construction
 SADHAV,Services
+ROYALARC,Capital Goods
+SPENCERS,Consumer Services
 AARADHYA,Chemicals
-QUALIANCE,Fast Moving Consumer Goods
-POOJALOGIS,Services
-AIRAN,Information Technology
-UCL,Chemicals
+TTL,Chemicals
+ARABIAN,Chemicals
+GREENASIA,Fast Moving Consumer Goods
+RBS,Chemicals
 IVP,Chemicals
-TIKONA,Metals & Mining
-IBLFL,Financial Services
+BALAXI,Services
+SMARTEN,Capital Goods
+AIRAN,Information Technology
+BALAJEE,Chemicals
+VALUE360,Services
 PHANTOMFX,Consumer Services
 RAJPUTANA,Chemicals
 TIPSFILMS,Consumer Services
-SECMARK,Information Technology
-SIGIND,Chemicals
 NRVANDANA,Fast Moving Consumer Goods
+QUALIANCE,Fast Moving Consumer Goods
+TIKONA,Metals & Mining
 YAAP,Information Technology
-ARCL,Chemicals
-VALUE360,Services
 GOYALSALT,Fast Moving Consumer Goods
+SIGIND,Chemicals
 DTIL,Chemicals
-BALAJEE,Chemicals
+ANYA,Chemicals
 SINGLON,Metals & Mining
-AARNAV,Financial Services
-VERANDA,Services
-MURUDCERA,Capital Goods
+COMFINTE,Services
+NIRAJ,Construction
 SRTL,Chemicals
+UCL,Chemicals
+AIROLAM,Metals & Mining
+MURUDCERA,Capital Goods
+ONDOOR,Consumer Services
 SAHAJSOLAR,Capital Goods
 RTL,Telecommunication
-ELGNZ,Construction
-NEOCHEM,Chemicals
-CUDML,Services
-COMFINTE,Services
-ONDOOR,Consumer Services
-AIROLAM,Metals & Mining
-AGOL,Consumer Durables
-MADHURKNIT,Consumer Durables
-GREENASIA,Fast Moving Consumer Goods
-BAIDFIN,Financial Services
-SHRITECH,Chemicals
-RAPPID,Capital Goods
-RAPIDFLEET,Services
-RUDRA,Metals & Mining
-HVAX,Capital Goods
-ESSENTIA,Fast Moving Consumer Goods
-DRCSYSTEMS,Information Technology
-NIRAJ,Construction
-INFOLLION,Services
-EXIMROUTES,Services
+IBLFL,Financial Services
 IPRINGLTD,Capital Goods
-METROGLOBL,Services
-ROLLT,Chemicals
-BHARATGEAR,Capital Goods
-CLSL,Chemicals
+RAPPID,Capital Goods
 HINDCON,Metals & Mining
-LAGNAM,Chemicals
-BEARDSELL,Chemicals
-ARCHIDPLY,Capital Goods
-KHERIAAUTO,Capital Goods
-KANCHI,Chemicals
-VIPCLOTHNG,Fast Moving Consumer Goods
-MONTEIL,Fast Moving Consumer Goods
-GLOBALVECT,Construction
-VIJAYPD,Services
-CSSL,Services
-MSL,Chemicals
-SHBAJRG,Metals & Mining
-SKCIL,Metals & Mining
-PAVNAIND,Capital Goods
-AXIOMGAS,Construction
+SHRITECH,Chemicals
+RAPIDFLEET,Services
+MADHURKNIT,Consumer Durables
+CUDML,Services
+BAIDFIN,Financial Services
+NEOCHEM,Chemicals
+AGOL,Consumer Durables
 GLOBALPET,Capital Goods
-SOTAC,Healthcare
-DELPHIFX,Services
+VERANDA,Services
+DRCSYSTEMS,Information Technology
+GLOBALVECT,Construction
+CLSL,Chemicals
+LAGNAM,Chemicals
+HVAX,Capital Goods
+EXIMROUTES,Services
+BEARDSELL,Chemicals
+ELGNZ,Construction
+AXIOMGAS,Construction
+KHERIAAUTO,Capital Goods
+SHBAJRG,Metals & Mining
 NATCAPSUQ,Healthcare
-MEDICO,Healthcare
+DELPHIFX,Services
+VIJAYPD,Services
+BHARATGEAR,Capital Goods
+ESSENTIA,Fast Moving Consumer Goods
+ROLLT,Chemicals
+INFOLLION,Services
+MONTEIL,Fast Moving Consumer Goods
+KANCHI,Chemicals
+ARCHIDPLY,Capital Goods
+RUDRA,Metals & Mining
+AARNAV,Financial Services
+SOTAC,Healthcare
 FILATFASH,Chemicals
-VIKASECO,Chemicals
-SHREYANIND,Chemicals
-ASSAMENT,Financial Services
-TECHLABS,Services
-ALPINETEX,Chemicals
-RPPL,Chemicals
-HINDADH,Chemicals
-RBMINFRA,Construction
-MAKERSL,Healthcare
-WIPL,Metals & Mining
+MEDICO,Healthcare
 SCML,Capital Goods
-ASMS,Capital Goods
-QUESTLAB,Healthcare
 PML,Services
-BYKE,Consumer Services
-AARTECH,Services
-GENXAI,Information Technology
-EEPL,Capital Goods
-TARMAT,Construction
-EMMBI,Chemicals
-FONEBOX,Consumer Services
-VIRINCHI,Information Technology
-GENCON,Construction
-TEJA,Construction
-INCREDIBLE,Metals & Mining
+ASSAMENT,Financial Services
+MSL,Chemicals
+SHREYANIND,Chemicals
+RPPL,Chemicals
+CSSL,Services
+MAKERSL,Healthcare
+VIKASECO,Chemicals
+VIPCLOTHNG,Fast Moving Consumer Goods
+ALPINETEX,Chemicals
 LOANFRONT,Financial Services
-AVIENCE,Healthcare
-DCM,Information Technology
-ALPHAGEO,Construction
-AVIANSH,Chemicals
-KAMOPAINTS,Chemicals
-RAJINDLTD,Metals & Mining
-MCL,Metals & Mining
-YOGIRAJ,Construction
-INDTERRAIN,Fast Moving Consumer Goods
-MAHAPEXLTD,Financial Services
-SHAHALLOYS,Metals & Mining
-SIDDHIKA,Construction
-HPIL,Chemicals
-BALPHARMA,Healthcare
-LLOYDS,Consumer Services
-JAYBEE,Metals & Mining
-VASWANI,Metals & Mining
-MKPL,Chemicals
-HOLMARC,Capital Goods
+QUESTLAB,Healthcare
+FONEBOX,Consumer Services
+PAVNAIND,Capital Goods
+AARTECH,Services
+METROGLOBL,Services
+SKCIL,Metals & Mining
 DIGJAMLMTD,Chemicals
+WIPL,Metals & Mining
+HINDADH,Chemicals
+WOL3D,Capital Goods
+ASMS,Capital Goods
+ALPHAGEO,Construction
+TOTAL,Services
+EEPL,Capital Goods
+TEJA,Construction
+INDTERRAIN,Fast Moving Consumer Goods
+INCREDIBLE,Metals & Mining
+TECHLABS,Services
+DCM,Information Technology
+KAMOPAINTS,Chemicals
+SHAHALLOYS,Metals & Mining
+BYKE,Consumer Services
+AVIANSH,Chemicals
+TARMAT,Construction
+VIRINCHI,Information Technology
+AVIENCE,Healthcare
+MAHAPEXLTD,Financial Services
+EMMBI,Chemicals
+HPIL,Chemicals
+VASWANI,Metals & Mining
+GENXAI,Information Technology
+RBMINFRA,Construction
+SIDDHIKA,Construction
 SALONA,Chemicals
 GREENCHEF,Consumer Durables
-SRGHFL,Financial Services
-LAMBODHARA,Chemicals
+BALPHARMA,Healthcare
 AMJLAND,Financial Services
-WOL3D,Capital Goods
 URBAN,Services
-TEXMOPIPES,Capital Goods
-FWSTC,Services
-TOTAL,Services
-PAR,Chemicals
-SDREAMS,Fast Moving Consumer Goods
-SHUBHSHREE,Chemicals
-BCONCEPTS,Consumer Durables
-CHEMCRUX,Chemicals
-HIMALAYAN,Capital Goods
-MUNISH,Capital Goods
+LAMBODHARA,Chemicals
+RAJINDLTD,Metals & Mining
+GENCON,Construction
 WHBRADY,Capital Goods
-ITL,Capital Goods
-KREBSBIO,Healthcare
-BRIGHTBR,Chemicals
-INDOWIND,Power
-AVANCE,Information Technology
-MAGNUM,Chemicals
-OBCL,Services
+MCL,Metals & Mining
 INDOUS,Chemicals
-KEN,Chemicals
-CANARYS,Information Technology
-RELIABLE,Information Technology
-STEELCITY,Financial Services
-BSL,Chemicals
-PRAMARA,Consumer Durables
-ETML,Consumer Durables
-AESTHETIK,Consumer Durables
-EMMIL,Capital Goods
-ESPRIT,Metals & Mining
-ZEAL,Services
-PREMCO,Chemicals
-BARFLEX,Chemicals
-GIRIRAJ,Construction
-KRITIKA,Capital Goods
-PARNAXLAB,Healthcare
-VITAL,Chemicals
-SONAL,Financial Services
-VGCL,Financial Services
-MRIL,Construction
-AERON,Capital Goods
+LLOYDS,Consumer Services
+MKPL,Chemicals
+SRGHFL,Financial Services
+FWSTC,Services
+SDREAMS,Fast Moving Consumer Goods
+PAR,Chemicals
+BRIGHTBR,Chemicals
+BCONCEPTS,Consumer Durables
+ITL,Capital Goods
+YOGIRAJ,Construction
 WINSOL,Construction
+JAYBEE,Metals & Mining
+VGCL,Financial Services
+MUNISH,Capital Goods
+TEXMOPIPES,Capital Goods
+ETML,Consumer Durables
+INDOWIND,Power
+AESTHETIK,Consumer Durables
+KEN,Chemicals
+BSL,Chemicals
+STEELCITY,Financial Services
+AVANCE,Information Technology
+RELIABLE,Information Technology
+PREMCO,Chemicals
+ZEAL,Services
+CHEMCRUX,Chemicals
+MAGNUM,Chemicals
+VITAL,Chemicals
+KREBSBIO,Healthcare
+GIRIRAJ,Construction
+SHUBHSHREE,Chemicals
+PARNAXLAB,Healthcare
 CURIS,Healthcare
-TUNWAL,Consumer Durables
-RICHA,Capital Goods
-KEYFINSERV,Financial Services
-SHIGAN,Capital Goods
-LKPSEC,Financial Services
+KRITIKA,Capital Goods
 SPECTSTM,Services
-JOCIL,Chemicals
-ROXHITECH,Information Technology
-LAHOTIOV,Chemicals
-PRAXIS,Consumer Services
-MUKTAARTS,Information Technology
-GOYALALUM,Services
-BRNL,Construction
-INDBANK,Financial Services
-SHEEL,Chemicals
-XELPMOC,Information Technology
-DGCONTENT,Services
-SHREESIDHI,Chemicals
-BRACEPORT,Services
-BTML,Consumer Services
-VISDEM,Capital Goods
-LOYALTEX,Chemicals
-BCPL,Construction
-PROFX,Services
-FORGEAUTO,Capital Goods
-AAATECH,Information Technology
+CANARYS,Information Technology
+ESPRIT,Metals & Mining
+OBCL,Services
+MRIL,Construction
+HOLMARC,Capital Goods
+BARFLEX,Chemicals
+PRAMARA,Consumer Durables
+TUNWAL,Consumer Durables
+HIMALAYAN,Capital Goods
+AERON,Capital Goods
 THAKDEV,Consumer Durables
-EMPOWER,Services
-CORALFINAC,Financial Services
-DBSTOCKBRO,Financial Services
-INTENTECH,Information Technology
+PRAXIS,Consumer Services
+JOCIL,Chemicals
+EMMIL,Capital Goods
+LAHOTIOV,Chemicals
+DGCONTENT,Services
+SHIGAN,Capital Goods
+SONAL,Financial Services
 PRAENG,Consumer Durables
-URAVIDEF,Capital Goods
+XELPMOC,Information Technology
+BRACEPORT,Services
+LKPSEC,Financial Services
+RICHA,Capital Goods
+SHEEL,Chemicals
+INTENTECH,Information Technology
+BRNL,Construction
+PROFX,Services
+AAATECH,Information Technology
+KHFM,Services
+KEYFINSERV,Financial Services
 PARTYCRUS,Consumer Services
-VEEKAYEM,Chemicals
+INDBANK,Financial Services
+SHYAMDHANI,Fast Moving Consumer Goods
+BTML,Consumer Services
+GOYALALUM,Services
 THACKER,Financial Services
-SAMPANN,Capital Goods
-GVPTECH,Services
+LOYALTEX,Chemicals
 DEEP,Chemicals
-ANIKINDS,Services
-ADROITINFO,Services
-VIPULLTD,Financial Services
+ROXHITECH,Information Technology
+VEEKAYEM,Chemicals
+BCPL,Construction
+RUCHINFRA,Services
 INDIANCARD,Capital Goods
 ALPA,Healthcare
-HECPROJECT,Construction
-RUCHINFRA,Services
-SADBHAV,Construction
-RSDFIN,Financial Services
+GROBTEA,Fast Moving Consumer Goods
+SHREESIDHI,Chemicals
+TBI,Chemicals
+DBSTOCKBRO,Financial Services
 SUPREME,Financial Services
 GANGESSECU,Fast Moving Consumer Goods
-SHYAMDHANI,Fast Moving Consumer Goods
-KHFM,Services
-KOHINOOR,Chemicals
-GROBTEA,Fast Moving Consumer Goods
-SAMBHAAV,Consumer Services
+MUKTAARTS,Information Technology
+VIPULLTD,Financial Services
+FORGEAUTO,Capital Goods
+EMPOWER,Services
+VISDEM,Capital Goods
 SURANASOL,Capital Goods
-TBI,Chemicals
-ENFUSE,Information Technology
-BONLON,Capital Goods
+GVPTECH,Services
+SADBHAV,Construction
+ANIKINDS,Services
+RSDFIN,Financial Services
+SAMPANN,Capital Goods
 OPTIFIN,Services
+HECPROJECT,Construction
 EMKAYTOOLS,Capital Goods
-NAVKARURB,Metals & Mining
-SUPTANERY,Chemicals
+CORALFINAC,Financial Services
+ADROITINFO,Services
+URAVIDEF,Capital Goods
+SAMBHAAV,Consumer Services
+KOHINOOR,Chemicals
+ENFUSE,Information Technology
+RCDL,Chemicals
 DHARAN,Financial Services
 CROWN,Financial Services
-SRIVASAVI,Chemicals
 COMPUSOFT,Information Technology
+PROPSHOP,Services
+BONLON,Capital Goods
+IEML,Chemicals
+ISHANCH,Services
 SURYALAXMI,Chemicals
 AMEYA,Capital Goods
 SPCL,Capital Goods
-AMARJOTHI,Chemicals
-GTL,Information Technology
-ROCKINGDCE,Services
-SMLT,Metals & Mining
-ISHANCH,Services
-OSWALSEEDS,Chemicals
-SHYAMCENT,Metals & Mining
-JAYESH,Services
-VAISHALI,Healthcare
 TOKYOPLAST,Capital Goods
 RELCHEMQ,Chemicals
-RCDL,Chemicals
-SGLRES,Information Technology
+OSWALSEEDS,Chemicals
 DELAPLEX,Information Technology
-AIRPRO,Capital Goods
-PROPSHOP,Services
+GTL,Information Technology
+SHYAMCENT,Metals & Mining
+SRIVASAVI,Chemicals
 USK,Construction
+SUPTANERY,Chemicals
 LOVABLE,Fast Moving Consumer Goods
-SYLVANPLY,Metals & Mining
-MITCON,Services
 MILTON,Metals & Mining
 ALUWIND,Capital Goods
-RAJSREESUG,Chemicals
-SIL,Chemicals
+AMARJOTHI,Chemicals
+NAVKARURB,Metals & Mining
+VAISHALI,Healthcare
 WEIZMANIND,Chemicals
-DIGIKORE,Consumer Services
-AKSHOPTFBR,Capital Goods
-ENVIRO,Capital Goods
-VISHWARAJ,Chemicals
-INVENTURE,Financial Services
-DEVIT,Information Technology
-LANDSMILL,Services
-SADBHIN,Services
-AMDIND,Capital Goods
-MARUSHIKA,Information Technology
-HILTON,Capital Goods
-DTL,Information Technology
-TICL,Construction
 ARTNIRMAN,Consumer Durables
-RTSPOWR,Capital Goods
+SIL,Chemicals
+MITCON,Services
+DIGIKORE,Consumer Services
+AIRPRO,Capital Goods
+SMLT,Metals & Mining
+ROCKINGDCE,Services
+VISHWARAJ,Chemicals
+RAJSREESUG,Chemicals
+SGLRES,Information Technology
+ENVIRO,Capital Goods
+INVENTURE,Financial Services
+SYLVANPLY,Metals & Mining
 MOTOGENFIN,Financial Services
-PREMIUM,Capital Goods
-WOMANCART,Consumer Services
+DEVIT,Information Technology
+DTL,Information Technology
+AKSHOPTFBR,Capital Goods
+LANDSMILL,Services
+TICL,Construction
+SADBHIN,Services
+JAYESH,Services
+DCG,Metals & Mining
 PATTECH,Capital Goods
+WOMANCART,Consumer Services
+PREMIUM,Capital Goods
+VPFL,Chemicals
 SHRIKRISH,Financial Services
 MUKESHB,Financial Services
-ARCOTECH,Capital Goods
+LRRPL,Chemicals
 GLOBE,Chemicals
+MARUSHIKA,Information Technology
+HILTON,Capital Goods
 ZENITHEXPO,Fast Moving Consumer Goods
-DCG,Metals & Mining
-SOMICONVEY,Capital Goods
-PARSVNATH,Financial Services
-GATECH,Financial Services
-GATECHDVR,Financial Services
+UTKAL,Chemicals
+AMDIND,Capital Goods
+BHANDARI,Fast Moving Consumer Goods
+RTSPOWR,Capital Goods
 WARDINMOBI,Financial Services
-TERAI,Fast Moving Consumer Goods
-PACIFICI,Metals & Mining
-CALSOFT,Information Technology
-SHREEOSFM,Services
 PURVFLEXI,Services
-HDIL,Financial Services
-LATTEYS,Capital Goods
-NGIL,Fast Moving Consumer Goods
 GSLSU,Metals & Mining
-VPFL,Chemicals
-CLASSICEIL,Capital Goods
+PARSVNATH,Financial Services
+DHARIWAL,Fast Moving Consumer Goods
+NGIL,Fast Moving Consumer Goods
+LATTEYS,Capital Goods
+TERAI,Fast Moving Consumer Goods
 SHERVANI,Financial Services
 VELS,Consumer Services
-JEYYAM,Fast Moving Consumer Goods
 NORBTEAEXP,Fast Moving Consumer Goods
-SHILGRAVQ,Capital Goods
-LRRPL,Chemicals
-PRLIND,Services
-DHARIWAL,Fast Moving Consumer Goods
-UTKAL,Chemicals
+HDIL,Financial Services
+SLONE,Services
+ARCOTECH,Capital Goods
+PACIFICI,Metals & Mining
 CRAVATEX,Consumer Services
-REXPIPES,Capital Goods
+GATECH,Financial Services
+GATECHDVR,Financial Services
+RKFAL,Consumer Durables
 AISL,Services
 NAGAFERT,Chemicals
-KAYTEX,Chemicals
+POLYSIL,Capital Goods
+SHREEOSFM,Services
 EXCELLENT,Capital Goods
 BAGFILMS,Consumer Services
-ASHALOG,Services
-KCEIL,Construction
+CALSOFT,Information Technology
+PIONRINV,Financial Services
 AAKAAR,Services
-RKFAL,Consumer Durables
-CFEL,Chemicals
+KAYTEX,Chemicals
+CLASSICEIL,Capital Goods
+KCEIL,Construction
+PRLIND,Services
+ASHALOG,Services
+SOMICONVEY,Capital Goods
+ZENITHDRUG,Healthcare
 HAPPY,Capital Goods
 PALASHSECU,Fast Moving Consumer Goods
-BHANDARI,Fast Moving Consumer Goods
-BVCL,Metals & Mining
-MYMUDRA,Financial Services
-LAKSHYA,Construction
-SANGANI,Healthcare
-SLONE,Services
+JEYYAM,Fast Moving Consumer Goods
+SHILGRAVQ,Capital Goods
+MAL,Metals & Mining
 UMAEXPORTS,Services
+CFEL,Chemicals
 SATTVAENGG,Construction
-ZENITHDRUG,Healthcare
-REPL,Construction
 CAPTRUST,Financial Services
-POLYSIL,Capital Goods
-REGENCERAM,Capital Goods
+REXPIPES,Capital Goods
 PARAGON,Chemicals
 SELLOWRAP,Capital Goods
-VR,Financial Services
-MAL,Metals & Mining
-MOBILISE,Information Technology
-CRSL,Information Technology
-VINEETLAB,Chemicals
-CHETANA,Consumer Services
-CINEVISTA,Consumer Services
-BANKA,Construction
-BANARBEADS,Consumer Durables
-ALKALI,Chemicals
-VASUPRADA,Fast Moving Consumer Goods
-VLEGOV,Information Technology
-MYSORPETRO,Services
-JYOTIGLOBL,Capital Goods
-ADDIND,Chemicals
-SPLIL,Fast Moving Consumer Goods
-KCK,Chemicals
-IDEALTECHO,Chemicals
-ORIENTLTD,Chemicals
-RSSOFTWARE,Information Technology
 JETFREIGHT,Services
-FIBERWEB,Capital Goods
-ABAN,Construction
-HISARMETAL,Metals & Mining
-MAITREYA,Healthcare
-LPDC,Financial Services
+REPL,Construction
+SANGANI,Healthcare
+BANKA,Construction
+MOBILISE,Information Technology
+KCK,Chemicals
+BANARBEADS,Consumer Durables
+BVCL,Metals & Mining
 USASEEDS,Chemicals
-RAJMET,Metals & Mining
-PIONRINV,Financial Services
-CRAYONS,Services
-KAKATCEM,Metals & Mining
-PULZ,Consumer Durables
-MINALIND,Consumer Durables
-PATINTLOG,Services
-CTE,Information Technology
+LAKSHYA,Construction
+CHETANA,Consumer Services
+MAITREYA,Healthcare
+RSSOFTWARE,Information Technology
+CRSL,Information Technology
 SBTAPES,Chemicals
-RNPL,Chemicals
-DUCON,Services
-OWAIS,Chemicals
-REFRACTORY,Metals & Mining
-SUNLOC,Healthcare
+VASUPRADA,Fast Moving Consumer Goods
+MYMUDRA,Financial Services
+ALKALI,Chemicals
+ADDIND,Chemicals
+FIBERWEB,Capital Goods
+MYSORPETRO,Services
+CINEVISTA,Consumer Services
+JYOTIGLOBL,Capital Goods
+HISARMETAL,Metals & Mining
+IDEALTECHO,Chemicals
+LPDC,Financial Services
+VINEETLAB,Chemicals
+VLEGOV,Information Technology
 KSHITIJPOL,Chemicals
-DRONE,Capital Goods
-AAKASH,"Oil, Gas & Consumable Fuels"
-BLBLIMITED,Financial Services
 CGVAK,Information Technology
-NIBL,Capital Goods
-TRANSCOR,Services
-VILINBIO,Healthcare
-NEWJAISA,Consumer Services
-KLL,Services
-MOKSH,Consumer Durables
+ORIENTLTD,Chemicals
+VR,Financial Services
+PULZ,Consumer Durables
 AVROIND,Consumer Durables
-SELMC,Chemicals
+REGENCERAM,Capital Goods
+RAJMET,Metals & Mining
+REFRACTORY,Metals & Mining
+RNPL,Chemicals
+SPLIL,Fast Moving Consumer Goods
+KAKATCEM,Metals & Mining
 KANDARP,Services
-SERVICE,Services
-PARAMATRIX,Information Technology
+ABAN,Construction
+AAKASH,"Oil, Gas & Consumable Fuels"
+DRONE,Capital Goods
 DHANSA,Chemicals
+BLBLIMITED,Financial Services
+TRANSCOR,Services
+CRAYONS,Services
+PATINTLOG,Services
+DUCON,Services
+SELMC,Chemicals
+KLL,Services
+CTE,Information Technology
+MOKSH,Consumer Durables
+SERVICE,Services
+MINALIND,Consumer Durables
+PARAMATRIX,Information Technology
+SUNLOC,Healthcare
 BMETRICS,Construction
-SAMAY,Construction
-NARMADA,Chemicals
-SIDDHICOTS,Chemicals
-MANILAM,Metals & Mining
-EVENTIONS,Services
-SWARNSAR,Consumer Durables
-RHFL,Financial Services
-NAGREEKEXP,Chemicals
-SHKSIL,Metals & Mining
-ZENITHSTL,Metals & Mining
-ONYX,Healthcare
-JHS,Fast Moving Consumer Goods
 DIVYADHAN,Chemicals
-RILINFRA,Construction
-AKI,Chemicals
-BALKRISHNA,Chemicals
-TOUCHWOOD,Services
-ANSALAPI,Financial Services
-ITTL,Consumer Durables
-ACCURACY,Services
-NOIDATOLL,Services
-KHAITANLTD,Consumer Durables
-PARASPETRO,Chemicals
-SEMAC,Capital Goods
-ADDICTIVE,Information Technology
-SUNTECH,Construction
-SEL,Capital Goods
-MARCO,Capital Goods
-HBPOR,Financial Services
+OWAIS,Chemicals
+SAMAY,Construction
+MANILAM,Metals & Mining
+SWARNSAR,Consumer Durables
+SIDDHICOTS,Chemicals
+NIBL,Capital Goods
+SHKSIL,Metals & Mining
+EVENTIONS,Services
+ZENITHSTL,Metals & Mining
+VILINBIO,Healthcare
+NARMADA,Chemicals
 TFL,Financial Services
+JHS,Fast Moving Consumer Goods
+ANSALAPI,Financial Services
+NEWJAISA,Consumer Services
+RHFL,Financial Services
+SUNTECH,Construction
+ITTL,Consumer Durables
+NAGREEKEXP,Chemicals
+ONYX,Healthcare
+TOUCHWOOD,Services
+RILINFRA,Construction
+PARASPETRO,Chemicals
+BALKRISHNA,Chemicals
+SEMAC,Capital Goods
+DELTIC,Consumer Durables
+NOIDATOLL,Services
+ACCURACY,Services
+AKI,Chemicals
+MARCO,Capital Goods
 MPEL,Chemicals
 PANACHE,Capital Goods
-SHEKHAWATI,Chemicals
-ANMOL,Services
-DIGIDRIVE,Consumer Services
-AATMAJ,Healthcare
-RAJCC,Chemicals
 LCCINFOTEC,Information Technology
-DAMODARIND,Chemicals
-VIGOR,Capital Goods
+KHAITANLTD,Consumer Durables
+HBPOR,Financial Services
 ENERGYDEV,Power
+SHIVAMILLS,Chemicals
+ANMOL,Services
+ADDICTIVE,Information Technology
+SEL,Capital Goods
+RAJCC,Chemicals
+VIGOR,Capital Goods
+DIGIDRIVE,Consumer Services
 CURAA,Information Technology
+AATMAJ,Healthcare
 ARVINDPORT,Services
-KSR,Fast Moving Consumer Goods
 ALCODIS,Fast Moving Consumer Goods
 PENTAGON,Capital Goods
-DELTIC,Consumer Durables
-BULKCORP,Chemicals
-ODIGMA,Information Technology
-ORCHASP,Information Technology
 SIGNORIA,Fast Moving Consumer Goods
 ODYCORP,Consumer Services
+BULKCORP,Chemicals
+KSR,Fast Moving Consumer Goods
 PHOENXINTL,Financial Services
 OMFURN,Capital Goods
-SHIVAMILLS,Chemicals
+DAMODARIND,Chemicals
+ANSALBU,Consumer Durables
 VIVIMEDLAB,Healthcare
-MAYASHEEL,Construction
 ATAM,Capital Goods
+21STCENMGM,Financial Services
+EASTSILK,Chemicals
+ODIGMA,Information Technology
+SHEKHAWATI,Chemicals
 IL&FSTRANS,Construction
 ATLASCYCLE,Consumer Durables
-TRU,Financial Services
+MAYASHEEL,Construction
 HINDALUMI,Metals & Mining
-3PLAND,Financial Services
-PRESSTONIC,Capital Goods
 UWCSL,Capital Goods
-MMEL,Financial Services
-PRAKASHSTL,Metals & Mining
-21STCENMGM,Financial Services
-DELTAMAGNT,Capital Goods
-SFML,Services
-ANSALBU,Consumer Durables
-EASTSILK,Chemicals
-MHHL,Healthcare
-DKEGL,Chemicals
-IEML,Chemicals
-GSMFOILS,Metals & Mining
-SYNOPTICS,Information Technology
-AUSL,Metals & Mining
+PRESSTONIC,Capital Goods
 CLCIND,Chemicals
+PRAKASHSTL,Metals & Mining
+ORCHASP,Information Technology
+DKEGL,Chemicals
+MHHL,Healthcare
+3PLAND,Financial Services
+TRU,Financial Services
+SFML,Services
+AUSL,Metals & Mining
+DELTAMAGNT,Capital Goods
+SYNOPTICS,Information Technology
 MALUPAPER,Chemicals
+MMEL,Financial Services
 PIONEEREMB,Fast Moving Consumer Goods
+VCL,Chemicals
 MAXPOSURE,Services
-AUSTENG,Capital Goods
+MGSL,Construction
+GSMFOILS,Metals & Mining
+NMSTEEL,Metals & Mining
 BIOPOL,Chemicals
 HRYNSHP,Services
-AGRITECH,Chemicals
-TPHQ,Construction
-MOHITE,Chemicals
-ICDSLTD,Financial Services
-VCL,Chemicals
+AUSTENG,Capital Goods
 RULKA,Construction
-JAIPURKURT,Fast Moving Consumer Goods
-PBMPOLY,Chemicals
+MOHITE,Chemicals
+AGRITECH,Chemicals
+ICDSLTD,Financial Services
 LAMOSAIC,Services
-AHLADA,Capital Goods
-DHRUV,Construction
-MGSL,Construction
-SATECH,Information Technology
-READYMIX,Capital Goods
 COUNCODOS,Financial Services
-SUNDARAM,Capital Goods
-NMSTEEL,Metals & Mining
+TPHQ,Construction
+AHLADA,Capital Goods
+JAIPURKURT,Fast Moving Consumer Goods
 FMNL,Services
-UNILEX,Chemicals
-LADDERUP,Financial Services
-KONSTELEC,Construction
-TROM,Construction
 ABHAPOWER,Metals & Mining
-TRUST,Information Technology
-AGROPHOS,Chemicals
+SUNDARAM,Capital Goods
+UNILEX,Chemicals
+READYMIX,Capital Goods
+TROM,Construction
+KONSTELEC,Construction
+LADDERUP,Financial Services
 HYBRIDFIN,Financial Services
+AGROPHOS,Chemicals
+PBMPOLY,Chemicals
+K2INFRA,Construction
 VINNY,Chemicals
 MANAV,Construction
-VEDAVAAG,Information Technology
-BIOFILCHEM,Healthcare
-K2INFRA,Construction
-BEWLTD,Capital Goods
-GRAPHISAD,Services
+SATECH,Information Technology
 SAGARDEEP,Metals & Mining
-TSC,Consumer Services
+VEDAVAAG,Information Technology
 RAJTV,Consumer Services
-DHANLAXMI,Chemicals
+GRAPHISAD,Services
+BIOFILCHEM,Healthcare
 SAJHOTELS,Consumer Services
-CHAMUNDA,Construction
-BAWEJA,Consumer Services
+TRUST,Information Technology
+BEWLTD,Capital Goods
 SITINET,Consumer Services
-TNTELE,Capital Goods
+DHRUV,Construction
 SAMBANDAM,Chemicals
 WEWIN,Services
-PAPADMALJI,Fast Moving Consumer Goods
-SVPGLOB,Services
-STUDIOLSD,Consumer Services
-BLUECOAST,Consumer Services
+MASKINVEST,Financial Services
+DHANLAXMI,Chemicals
 CELEBRITY,Fast Moving Consumer Goods
+CHAMUNDA,Construction
+TNTELE,Capital Goods
+BAWEJA,Consumer Services
 HGM,Information Technology
-PSFL,Capital Goods
-SOCL,Chemicals
-PALREDTEC,Services
-MANGALAM,Healthcare
 PRUDMOULI,Chemicals
+SOCL,Chemicals
+STUDIOLSD,Consumer Services
+TSC,Consumer Services
+PAPADMALJI,Fast Moving Consumer Goods
+PALREDTEC,Services
+CADSYS,Information Technology
+PSFL,Capital Goods
+MANGALAM,Healthcare
 AGUL,Metals & Mining
+GANGABATH,Capital Goods
+BLUECOAST,Consumer Services
 LEENEE,Information Technology
 DEEM,Metals & Mining
-AMBICAAGAR,Chemicals
-KARMAENG,Power
+SVPGLOB,Services
 ABMINTLLTD,Construction
-MASKINVEST,Financial Services
 MITTAL,Chemicals
-GANGABATH,Capital Goods
-CADSYS,Information Technology
-ADL,Services
+BANG,Fast Moving Consumer Goods
 VDEAL,Capital Goods
 RKEC,Construction
-NAMAN,Capital Goods
-SIEL,Chemicals
-ASPIRE,Services
-RKDL,Fast Moving Consumer Goods
-AKASH,Construction
+KARMAENG,Power
 VERA,Chemicals
 PRANIK,Services
-BANG,Fast Moving Consumer Goods
-SILKY,Chemicals
-EFORCE,Capital Goods
-MANUGRAPH,Capital Goods
-DCCL,Financial Services
-IMPEXFERRO,Metals & Mining
-DHATRE,Metals & Mining
-ARMOUR,Services
 GAYAHWS,Construction
-GANGAFORGE,Capital Goods
-AUROIMPEX,Capital Goods
-VINOD,Chemicals
-VISHWAS,Chemicals
-SANWARIA,Chemicals
+AKASH,Construction
+EFORCE,Capital Goods
+AMBICAAGAR,Chemicals
+DHATRE,Metals & Mining
+SIEL,Chemicals
+ASPIRE,Services
+SILKY,Chemicals
+NAMAN,Capital Goods
 MADHUCON,Construction
+RKDL,Fast Moving Consumer Goods
+ADL,Services
+DCCL,Financial Services
+ARMOUR,Services
+IMPEXFERRO,Metals & Mining
+MANUGRAPH,Capital Goods
+SANWARIA,Chemicals
 SNEHAA,Construction
-VMOBILE,Consumer Services
+VINOD,Chemicals
+AUROIMPEX,Capital Goods
+ABH,Healthcare
 AKSHAR,Chemicals
+GANGAFORGE,Capital Goods
+NKIND,Chemicals
 MEDIORG,Healthcare
+SONAMAC,Capital Goods
 VICTORYEV,Consumer Durables
+VISHWAS,Chemicals
+CYBERMEDIA,Consumer Services
 SUPERSPIN,Chemicals
 ARCHIES,Consumer Services
-ATCENERGY,Capital Goods
-VISAMAN,Services
-CYBERMEDIA,Consumer Services
-ABH,Healthcare
-PRITI,Consumer Durables
+VMOBILE,Consumer Services
 SIMPLXREA,Consumer Durables
-GENSOL,Construction
-SONAMAC,Capital Goods
-HOMESFY,Information Technology
-TOYAMSL,Financial Services
-NKIND,Chemicals
-SHIVAAGRO,Chemicals
-VIVOBIOT,Services
 SWASTIK,Capital Goods
-HBSL,Financial Services
-REXPRO,Capital Goods
+HOMESFY,Information Technology
+SECURKLOUD,Information Technology
+VISAMAN,Services
+PRITI,Consumer Durables
+SHIVAAGRO,Chemicals
+TOYAMSL,Financial Services
+GENSOL,Construction
 SHRIKANHA,Metals & Mining
+ATCENERGY,Capital Goods
 DECCANTRAN,Services
 HRHNEXT,Services
-LFIC,Financial Services
+SUVIDHAA,Services
 AROGRANITE,Metals & Mining
-ASHOKAMET,Capital Goods
-SUNREST,Healthcare
+LFIC,Financial Services
+VIVOBIOT,Services
+SONUINFRA,Construction
 WHITEFORCE,Services
-SECURKLOUD,Information Technology
+SUNREST,Healthcare
 CRESTO,Consumer Services
-VLINFRA,Construction
+REXPRO,Capital Goods
+HBSL,Financial Services
+ASHOKAMET,Capital Goods
+KANCOTEA,Chemicals
 FEL,Chemicals
 FELDVR,Chemicals
-GOLDENTOBC,Financial Services
-BABAFP,Chemicals
-TREEHOUSE,Consumer Services
-ORIENTALTL,Metals & Mining
-VIVO,Information Technology
-SEYAIND,Chemicals
 POLYSPIN,Chemicals
-SONUINFRA,Construction
-MADHAV,Metals & Mining
-KONTOR,Financial Services
-SUVIDHAA,Services
-GTECJAINX,Services
 RETAIL,Consumer Services
+BABAFP,Chemicals
+GTECJAINX,Services
+VIVO,Information Technology
+ORIENTALTL,Metals & Mining
+SEYAIND,Chemicals
+VLINFRA,Construction
+MADHAV,Metals & Mining
 NAGREEKCAP,Financial Services
 MCON,Metals & Mining
-TECILCHEM,Chemicals
-KANCOTEA,Chemicals
+GOLDENTOBC,Financial Services
+TREEHOUSE,Consumer Services
+KONTOR,Financial Services
 QFIL,Metals & Mining
 MIEL,Construction
-PROLIFE,Chemicals
 BLUEPEBBLE,Services
-PARAMOUNT,Chemicals
-EASTWEST,Services
-KAUSHALYA,Construction
 KANANIIND,Consumer Durables
-LIBAS,Fast Moving Consumer Goods
+PARAMOUNT,Chemicals
+CELLPOINT,Consumer Services
+KAUSHALYA,Construction
+PROLIFE,Chemicals
+TECILCHEM,Chemicals
+EASTWEST,Services
 PHOGLOBAL,Fast Moving Consumer Goods
 GML,Healthcare
+AKG,Services
 AGNI,Power
+LIBAS,Fast Moving Consumer Goods
 GKB,Healthcare
 MEDICAPQ,Healthcare
-AKG,Services
 AGSTRA,Services
-MOHITIND,Chemicals
 KALANA,Metals & Mining
-TGBHOTELS,Consumer Services
+MOHITIND,Chemicals
+INFOMEDIA,Consumer Services
 MICROPRO,Information Technology
 SIMBHALS,Chemicals
-CELLPOINT,Consumer Services
-INFOMEDIA,Consumer Services
-KAMANWALA,Financial Services
-TARAPUR,Capital Goods
 NFPSAMPOOR,Fast Moving Consumer Goods
+KAMANWALA,Financial Services
+TGBHOTELS,Consumer Services
 SGL,Chemicals
 ARCIIL,Metals & Mining
+DNAMEDIA,Consumer Services
+TARAPUR,Capital Goods
+KEEPLEARN,Services
+ARSHIYA,Services
+BOSS,Capital Goods
 KHANDSE,Financial Services
+MEDISTEP,Fast Moving Consumer Goods
+ANKITMETAL,Metals & Mining
 GSS,Information Technology
 QVCEL,Services
-MEDISTEP,Fast Moving Consumer Goods
-PEARLPOLY,Chemicals
-ANKITMETAL,Metals & Mining
-YUDIZ,Information Technology
-ARSHIYA,Services
 VIRTUALG,Consumer Services
-DNAMEDIA,Consumer Services
+ASIANTNE,Metals & Mining
+OSIAHYPER,Consumer Services
+PEARLPOLY,Chemicals
+YUDIZ,Information Technology
+ARUNAYA,Chemicals
 QUICKTOUCH,Information Technology
 ITALIANE,Fast Moving Consumer Goods
-BOSS,Capital Goods
-ARUNAYA,Chemicals
-OSIAHYPER,Consumer Services
-IDENTICAL,Consumer Services
-ASIANTNE,Metals & Mining
-GUJRAFFIA,Capital Goods
-KEEPLEARN,Services
-MPDL,Construction
-CEDAAR,Chemicals
 KRIDHANINF,Metals & Mining
-PRISMX,Services
-YCCL,Chemicals
-PNC,Consumer Services
+MPDL,Construction
+GUJRAFFIA,Capital Goods
+CEDAAR,Chemicals
 MARINETRAN,Services
+PNC,Consumer Services
+PRISMX,Services
+MFML,Chemicals
 LAXMICOT,Chemicals
 CMRSL,Information Technology
-NIRAJISPAT,Capital Goods
 MORARJEE,Chemicals
 SKIL,Construction
+YCCL,Chemicals
 LEXUS,Capital Goods
 CEREBRAINT,Capital Goods
-MFML,Chemicals
-HAVISHA,Services
-STLSTRINF,Financial Services
-FLFL,Consumer Services
-NEXTMEDIA,Consumer Services
-SKYTECH,Capital Goods
-NIRMAN,Chemicals
-MANDEEP,Capital Goods
+IDENTICAL,Consumer Services
 GSTL,Services
+SKYTECH,Capital Goods
+HAVISHA,Services
+NIRAJISPAT,Capital Goods
+STLSTRINF,Financial Services
+NEXTMEDIA,Consumer Services
+MANDEEP,Capital Goods
+FLFL,Consumer Services
+NEELAM,Consumer Durables
+NIRMAN,Chemicals
+QUINTEGRA,Information Technology
 LASA,Healthcare
 BURNPUR,Metals & Mining
-QUINTEGRA,Information Technology
-NEELAM,Consumer Durables
-AGARWALFT,Services
 NIDAN,Healthcare
-BOHRAIND,Chemicals
-GLFL,Financial Services
+TCIFINANCE,Financial Services
 SATIPOLY,Chemicals
 INSPIRE,Consumer Services
-TCIFINANCE,Financial Services
-TAPIFRUIT,Fast Moving Consumer Goods
+AGARWALFT,Services
 ACEINTEG,Information Technology
-SAROJA,Services
+TAPIFRUIT,Fast Moving Consumer Goods
 MONOPHARMA,Services
-SHUBHLAXMI,Consumer Durables
+GLFL,Financial Services
+BOHRAIND,Chemicals
+SAROJA,Services
 SHRENIK,Services
-SPPPOLY,Chemicals
-TIJARIA,Capital Goods
 CONTI,Metals & Mining
+SPPPOLY,Chemicals
+SHUBHLAXMI,Consumer Durables
 RADIOWALLA,Information Technology
+TIJARIA,Capital Goods
 CBAZAAR,Consumer Services
+VIVIDHA,Chemicals
 TRIDHYA,Information Technology
 GAJANAND,Chemicals
-VIVIDHA,Chemicals
+SABAR,Chemicals
 SHYAMTEL,Capital Goods
 RADAAN,Consumer Services
-SABAR,Chemicals
-UNIINFO,Telecommunication
-SMVD,Chemicals
 BILVYAPAR,Consumer Durables
-ORTINGLOBE,Healthcare
-CREATIVEYE,Consumer Services
+SMVD,Chemicals
 AURUS,Consumer Durables
-UMESLTD,Capital Goods
+ORTINGLOBE,Healthcare
 GRADIENTE,Services
+UNIINFO,Telecommunication
 PRECISION,Metals & Mining
-PLADAINFO,Services
 EDUCOMP,Services
+UMESLTD,Capital Goods
 RITEZONE,Chemicals
-MEP,Services
-ARENTERP,Metals & Mining
-MTEDUCARE,Consumer Services
-JIWANRAM,Fast Moving Consumer Goods
-ASTRON,Chemicals
 EUROTEXIND,Chemicals
-ANTGRAPHIC,Chemicals
-HEADSUP,Consumer Services
+MTEDUCARE,Consumer Services
+CREATIVEYE,Consumer Services
+ARENTERP,Metals & Mining
+MEP,Services
 GLOBALE,Chemicals
-PARAMPARA,Consumer Durables
+JIWANRAM,Fast Moving Consumer Goods
 THESL,Services
-MELSTAR,Information Technology
-DSKULKARNI,Financial Services
-TGL,Construction
+ASTRON,Chemicals
+PARAMPARA,Consumer Durables
+HEADSUP,Consumer Services
+ANTGRAPHIC,Chemicals
 FLEXITUFF,Chemicals
+DSKULKARNI,Financial Services
 DCMFINSERV,Financial Services
+TGL,Construction
+MELSTAR,Information Technology
 MAKS,Capital Goods
 BLUECHIP,Financial Services
 PREMIER,Capital Goods
 TRANSWIND,Construction
 DIRL,Financial Services
-SHANTHALA,Services
-PPSL,Consumer Services
 VERITAAS,Services
+PPSL,Consumer Services
+SHANTHALA,Services
 INDIFRA,Capital Goods
 BALCO,Capital Goods
 ACCORD,Construction
-FALCONTECH,Construction
 SHANTI,Chemicals
+FALCONTECH,Construction
 ORTEL,Consumer Services
 TVVISION,Consumer Services
 LAKPRE,Capital Goods
-DHTL,Information Technology
 BGLOBAL,Services
+DHTL,Information Technology
 SETUINFRA,Construction
-CMICABLES,Capital Goods
 JALAN,Services
+CMICABLES,Capital Goods
 PERFECT,Consumer Services
 VASA,Chemicals
 ACETEC,Services
@@ -3242,5 +3243,5 @@ TIMESCAN,Services
 TRIVENIPT,Capital Goods
 UMA,Chemicals
 WALPAR,Healthcare
-ADD,Services
-DASRA,Healthcare
+SILLVERTON,Chemicals
+SVATANTRA,Financial Services
