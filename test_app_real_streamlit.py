@@ -81,13 +81,15 @@ def test_nsdl_upload_then_save_works_in_real_streamlit(snap_env, monkeypatch):
     data = open(FIXTURE, "rb").read()
 
     def fake_uploader(*a, **k):
+        if not str(k.get("key", "")).endswith("_0"):      # the real uploader is emptied after a save
+            return None
         b = io.BytesIO(data)
         b.name = "oct31.xlsx"
         return b
     monkeypatch.setattr(st, "file_uploader", fake_uploader)
     at = _run(monkeypatch, nav="Sectors")
     assert not at.exception, [e.value for e in at.exception]
-    assert "Recognised the NSDL" in _texts(at)
+    assert "Saved " in _texts(at)       # saved on upload, no preview
     assert not at.exception, [e.value for e in at.exception]
     assert FN.fortnights(FN.load_history(snap_env)) == ["2026-10-15", "2026-10-31"]
     assert "from your uploaded file" in _texts(at)                 # the page switched to the Excel view by itself
@@ -114,10 +116,10 @@ def test_multi_file_upload_saves_all_fortnights(snap_env, monkeypatch):
         b = io.BytesIO(open(os.path.join(os.path.dirname(__file__), "data", n), "rb").read())
         b.name = n
         files.append(b)
-    monkeypatch.setattr(st, "file_uploader", lambda *a, **k: list(files))
+    monkeypatch.setattr(st, "file_uploader", lambda *a, **k: list(files) if str(k.get("key", "")).endswith("_0") else [])
     at = _run(monkeypatch, nav="Sectors")
     assert not at.exception, [e.value for e in at.exception]
-    assert "2 of 2 files read" in _texts(at)
+    assert "Saved " in _texts(at)
     assert not at.exception, [e.value for e in at.exception]
     assert len(FN.fortnights(FN.load_history(snap_env))) >= 4
 

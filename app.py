@@ -345,7 +345,7 @@ def _search_cb():
 
 
 # search | navigation | page-specific controls (category pills / "All screens" / market view) - one line
-bar_search, bar_nav, bar_extra = st.columns([2, 3, 5], vertical_alignment="center")
+bar_search, bar_nav, bar_extra, bar_up = st.columns([2, 3, 4, 1], vertical_alignment="center")
 with bar_search:
     st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="search_box",
                  on_change=_search_cb, label_visibility="collapsed",
@@ -355,6 +355,11 @@ with bar_nav:
                                key="nav", label_visibility="collapsed") or "Screens"
 
 regime = stats.get("regime", "-")       # the regime the signals were actually built with
+with bar_up:
+    _, _ic = st.columns([1, 1])
+    up_slot = _ic.container()
+msg_slot = st.container()
+
 chip_items = [("Market regime", regime, "Used by the signal engine",
                "g" if regime == "Bullish" else "r" if regime == "Bearish" else "y")]
 if nifty_snap:
@@ -1342,19 +1347,27 @@ def _commit_history(long, hist_):
 
 
 def _fortnight_table():
-    """Always on screen: every saved fortnight, sector-wise, newest first."""
+    """Always on screen: every saved fortnight, sector-wise, newest first. Sectors whose inflow rose
+    in each of the last 3 fortnights are highlighted."""
     m = FN.flows_table(fn_history())
     if m.empty:
-        c_note("No fortnight saved yet. Use the reload button at the top right to add the NSDL file.")
+        c_note("No fortnight saved yet. Use the ⟳ button at the top right to add the NSDL file.")
         return
     m = m.drop(["Sovereign", "Others"], errors="ignore")    # not stock sectors
+    last = m.iloc[:, -3:]
+    rising = (last.notna().all(axis=1) & (last.iloc[:, 0] < last.iloc[:, 1]) & (last.iloc[:, 1] < last.iloc[:, 2])) \
+        if m.shape[1] >= 3 else pd.Series(False, index=m.index)
     m = m[m.columns[::-1]]
     m.columns = [pd.Timestamp(c).strftime("%d %b %y") for c in m.columns]
-    st.markdown('<div class="sec">FPI equity net flow by fortnight (₹ Cr)</div>', unsafe_allow_html=True)
-    v = m.reset_index()
-    st.dataframe(v, hide_index=True, width="stretch", height=U.table_height(len(v), max_px=640),
-                 column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True),
-                                **{c: st.column_config.NumberColumn(c, format="%,.0f") for c in m.columns}})
+    m.insert(0, "3 fortnights up", rising.map({True: "▲ rising", False: ""}))
+    m = m.sort_values("3 fortnights up", ascending=False, kind="stable")
+    st.markdown('<div class="sec">FPI equity net flow by fortnight (₹ Cr) · green = rose in each of the last 3 fortnights</div>',
+                unsafe_allow_html=True)
+    num = [c for c in m.columns if c != "3 fortnights up"]
+    sty = (m.style.format({c: "{:,.0f}" for c in num}, na_rep="")
+           .apply(lambda r: ["background-color: rgba(34,160,90,0.28); font-weight: 600" if r["3 fortnights up"] else ""
+                             for _ in r], axis=1))
+    st.dataframe(sty, width="stretch", height=U.table_height(len(m), max_px=640))
 
 
 def _sector_history(u):
@@ -1374,18 +1387,13 @@ def _sector_history(u):
 
 
 def _fortnight_save_ui(long, hist_, auto=True):
-    """Save as soon as the file is read. Hand-picked columns (auto=False) need one click to confirm."""
-    if auto:
-        sig = str((st.session_state.get("fn_cat"), long.to_csv(index=False)))
-        if st.session_state.get("fn_done") == sig:
-            return
-    elif not st.button("Save", key="fn_save"):
+    """Save as soon as the file is read; hand-picked columns (auto=False) need one click. The uploader is then emptied."""
+    if not auto and not st.button("Save", key="fn_save"):
         return
     done = _commit_history(long, hist_)
-    if auto:
-        st.session_state["fn_done"] = sig
     st.session_state["fn_msg"] = (f"Saved {len(done)} rows. {len(long) - len(done)} rows skipped because "
                                   "their fortnight is locked.")
+    st.session_state["fn_up_n"] = st.session_state.get("fn_up_n", 0) + 1
     st.session_state["_rot_src_next"] = SRC_EXCEL
     st.rerun()
 
@@ -1491,10 +1499,8 @@ def _fortnight_batch(ups, hist_):
     _fortnight_save_ui(long, hist_)
 
 
-def _fortnight_panel():
-    """Upload box + saved-fortnight manager (remove / download)."""
-    hist_ = fn_history()
-    fns = FN.fortnights(hist_)
+def _fortnight_msgs():
+    """Save result and GitHub warnings, shown full width under the top bar."""
     _msg = st.session_state.pop("fn_msg", None)
     if _msg:
         c_ok(_msg)
@@ -1502,12 +1508,18 @@ def _fortnight_panel():
                                                   "GitHub save is not set up: uploads are lost on restart.")
     if _gh:
         c_warn(_gh)
+
+
+def _fortnight_panel():
+    """Upload box + saved-fortnight manager (remove / download)."""
+    hist_ = fn_history()
+    fns = FN.fortnights(hist_)
     with st.popover("", icon=":material/sync:", help="Upload fortnightly NSDL file"):
         st.caption("Upload the file every fortnight. Each upload is added to the history and the sector rotation above is "
                    "rebuilt from all saved fortnights. The app guesses the sector and value columns and the date; "
                    "NSDL reports are saved automatically.")
         up = st.file_uploader("Fortnightly file(s) - you can select several at once", type=["xlsx", "xlsm", "xls", "csv"],
-                              key="fn_file", accept_multiple_files=True)
+                              key=f"fn_file_{st.session_state.get('fn_up_n', 0)}", accept_multiple_files=True)
         ups = [u for u in (up if isinstance(up, (list, tuple)) else [up]) if u is not None]
         if len(ups) == 1:
             _fortnight_import(ups[0], hist_)
@@ -1525,7 +1537,7 @@ def _fortnight_panel():
                 if c1.button("Remove selected", key="fn_remove") and drop:
                     FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
                     FN.save_stamps(E.DATA_DIR, {k: v for k, v in stamps.items() if k not in drop})
-                    st.session_state.pop("fn_done", None)
+                    st.session_state["fn_up_n"] = st.session_state.get("fn_up_n", 0) + 1
                     _gh_store()
                     st.rerun()
             c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
@@ -1535,14 +1547,10 @@ def _fortnight_panel():
 
 
 def page_sectors(slot):
-    _gh_load()
     _next = st.session_state.pop("_rot_src_next", None)
     if _next:
         st.session_state["rot_src"] = _next
     has_fn = len(fn_history()) > 0
-    _, right = st.columns([9, 1])
-    with right:
-        _fortnight_panel()
     _fortnight_table()
     with slot:
         src = st.segmented_control("Rotation source", [SRC_EXCEL, SRC_DELIV], default=rotation_source(),
@@ -1757,6 +1765,11 @@ def _track_record():
 
 
 # --------------------------------------------------------------------------- run
+_gh_load()
+with up_slot:
+    _fortnight_panel()
+with msg_slot:
+    _fortnight_msgs()
 if nav == "Screens":
     page_screens(bar_extra)
 elif nav == "Sectors":
