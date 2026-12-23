@@ -56,7 +56,9 @@ def parse_screener(page: str) -> dict:
     pros, cons = bullets("pros"), bullets("cons")
     if not (ratios or pros or cons):
         return {}
-    return {"ratios": ratios, "pros": [p for p in pros if p], "cons": [c for c in cons if c]}
+    ab = re.search(r'class="sub show-more-box about"[^>]*>(.*?)</div>', page or "", re.S)
+    about = _text(ab.group(1)) if ab else ""
+    return {"ratios": ratios, "pros": [p for p in pros if p], "cons": [c for c in cons if c], "about": about}
 
 
 def fetch_screener(symbol: str) -> dict:

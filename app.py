@@ -19,6 +19,7 @@ import os
 import time
 
 import numpy as np
+import requests
 import pandas as pd
 from datetime import date
 import plotly.graph_objects as go
@@ -664,6 +665,48 @@ def _outside_view(ext, r):
                "It can be missing or delayed. Screener's pros and cons are machine generated.")
 
 
+def _trim_words(text, limit=100):
+    w = str(text).split()
+    if len(w) <= limit:
+        return " ".join(w)
+    cut = " ".join(w[:limit])
+    i = cut.rfind(". ")
+    return cut[:i + 1] if i > len(cut) * 0.5 else cut.rstrip(",;") + "…"
+
+
+@st.cache_data(ttl=7 * 86400, show_spinner=False)
+def _about_text(sym, company, sector, about, key_set):
+    """80-100 words on what the company does. With an ANTHROPIC_API_KEY secret, Claude (Haiku) writes it from the
+    Screener description; without one, the Screener description itself is shortened to about 100 words."""
+    if not about:
+        return "", ""
+    key = _secret("ANTHROPIC_API_KEY") if key_set else ""
+    if key:
+        try:
+            r = requests.post("https://api.anthropic.com/v1/messages", timeout=25,
+                              headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                              json={"model": "claude-haiku-5-5", "max_tokens": 300, "messages": [{"role": "user", "content":
+                                    f"Company: {company} ({sym}), sector: {sector}.\nDescription from Screener.in:\n{about}\n\n"
+                                    "Write 80 to 100 words, plain English, on what this company does: products or services, "
+                                    "main customers or markets, how it earns. Use only facts in the description. No numbers "
+                                    "that are not in it, no opinion, no advice. Output only the paragraph."}]})
+            t = r.json()["content"][0]["text"].strip()
+            if 40 <= len(t.split()) <= 140:
+                return t, "Summary written by Claude from the Screener.in description"
+        except Exception:
+            pass
+    return _trim_words(about), "Screener.in company description, shortened"
+
+
+def _about_block(sym, company, sector, ext):
+    ab = (ext.get("screener") or {}).get("about", "")
+    t, src = _about_text(sym, company, sector, ab, bool(_secret("ANTHROPIC_API_KEY")))
+    if t:
+        st.markdown('<div class="sec">What the company does</div>', unsafe_allow_html=True)
+        st.write(t)
+        st.caption(src)
+
+
 def _volume_section(sym):
     """Last-day and 20-day average volume (shares and Rs Cr), then month by month."""
     try:
@@ -723,6 +766,7 @@ def render_detail(sym, k):
         st.link_button("Screener.in", ext.get("screener", {}).get("url") or U.screener_url(sym), use_container_width=True)
     with lk3:
         st.link_button("Tickertape", tt_url, use_container_width=True)
+    _about_block(sym, _co, str(G("Sector", "")), ext)
     if G("Is_New_Listing", False):
         c_warn(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
     if G("Has_Split_Adjust", False):
@@ -1240,14 +1284,25 @@ def _continuous_block(groups):
         c_ok(f"{len(long_)} sector(s) with 3+ months of continuous FPI buying.")
     v = top.rename(columns={"Streak": "Fortnights", "Total_Cr": "Net buy (₹ Cr)", "Since": "Buying since"})
     v["Stocks here"] = [int(pool.Sector.isin(groups[u]).sum()) if u in groups else 0 for u in v.Sector]
-    cols_ = ["Sector", "Fortnights", "Months", "Net buy (₹ Cr)", "Buying since", "Stocks here"]
+    _fp = footprint_table()
+
+    def _sector_deliv(u):
+        try:
+            return float(FP.sector_drilldown(_fp, groups[u])["table"]["Net_Deliv_Cr"].sum()) if u in groups else np.nan
+        except Exception:
+            return np.nan
+    v["Stock delivery 1M"] = [_sector_deliv(u) for u in v.Sector]
+    cols_ = ["Sector", "Fortnights", "Months", "Net buy (₹ Cr)", "Buying since", "Stocks here", "Stock delivery 1M"]
     ev = st.dataframe(v[cols_], hide_index=True, width="stretch", height=U.table_height(len(v), max_px=420),
                       on_select="rerun", selection_mode="single-cell", key="cb_tbl",
                       column_config={"Sector": st.column_config.TextColumn("Sector", pinned=True, width="large"),
                                      "Fortnights": st.column_config.NumberColumn("Fortnights in a row", format="%d"),
                                      "Months": st.column_config.NumberColumn("Months", format="%.1f"),
                                      "Net buy (₹ Cr)": st.column_config.NumberColumn("Net buy (₹ Cr)", format="%,.0f"),
-                                     "Stocks here": st.column_config.NumberColumn("Stocks here", format="%d")})
+                                     "Stocks here": st.column_config.NumberColumn("Stocks here", format="%d"),
+                                     "Stock delivery 1M": st.column_config.NumberColumn(
+                                         "Stocks' net delivery 1M (₹ Cr)", format="%,.0f",
+                                         help="Sum over this sector's stocks of delivered value on up days minus down days, last month")})
     st.caption("Tap a sector row to see which of its stocks carry the money.")
     r_ = U.clicked_row(ev)
     if r_ is not None and 0 <= r_ < len(v):
@@ -1417,20 +1472,35 @@ def _fortnight_table():
 
 
 def _sector_history(u):
-    """One sector: every fortnight in ₹ Cr with its month total, to match against the NSDL Excel."""
+    """One sector: every fortnight in ₹ Cr. Month and month total are merged cells, to match against the NSDL Excel."""
     m = FN.flows_table(fn_history())
     if u not in m.index:
         return
-    s = m.loc[u].dropna()
-    d = pd.to_datetime(s.index)
-    month = pd.Series(s.values).groupby(d.to_period("M")).transform("sum")
-    month[pd.Series(d.to_period("M")).duplicated(keep="last").values] = float("nan")      # shown once, on the month's last fortnight
-    t = pd.DataFrame({"Fortnight ending": d.strftime("%d %b %Y"), "Net flow (₹ Cr)": s.values,
-                      "Month": d.strftime("%b %Y"), "Month total (₹ Cr)": month.values}).iloc[::-1]
-    st.markdown(f"**{u}: fortnight by fortnight**")
-    st.dataframe(t, hide_index=True, width="stretch", height=U.table_height(len(t), max_px=420),
-                 column_config={c: st.column_config.NumberColumn(c, format="%,.0f")
-                                for c in ("Net flow (₹ Cr)", "Month total (₹ Cr)")})
+    sr = m.loc[u].dropna()
+    d = pd.to_datetime(sr.index)
+    df = pd.DataFrame({"d": d, "v": sr.values, "mo": d.to_period("M")}).iloc[::-1].reset_index(drop=True)
+    tot = df.groupby("mo").v.sum()
+    css = ("border:1px solid #f3d3b0;padding:6px 10px;")
+    rows, i = [], 0
+    while i < len(df):
+        n = int((df.mo == df.mo[i]).sum())
+        for j in range(i, i + n):
+            c = "#0a7a3b" if df.v[j] > 0 else "#b42318" if df.v[j] < 0 else "#000"
+            cells = (f'<td style="{css}">{df.d[j]:%d %b %Y}</td>'
+                     f'<td style="{css}text-align:right;color:{c}">{df.v[j]:,.0f}</td>')
+            if j == i:
+                t = tot[df.mo[i]]
+                cells += (f'<td rowspan="{n}" style="{css}vertical-align:middle;font-weight:600">{df.mo[i].strftime("%b %Y")}</td>'
+                          f'<td rowspan="{n}" style="{css}vertical-align:middle;text-align:right;font-weight:700;'
+                          f'background:#fff1e0;color:{"#0a7a3b" if t > 0 else "#b42318"}">{t:,.0f}</td>')
+            rows.append(f"<tr>{cells}</tr>")
+        i += n
+    hd = "".join(f'<th style="{css}background:#fed7aa;color:#000;text-align:left">{h}</th>'
+                 for h in ("Fortnight ending", "Net flow (₹ Cr)", "Month", "Month total (₹ Cr)"))
+    st.markdown(f"**{esc(u)}: fortnight by fortnight**")
+    st.markdown(f'<div style="max-height:430px;overflow:auto"><table style="border-collapse:collapse;width:100%;'
+                f'font-size:0.92rem"><thead><tr>{hd}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>',
+                unsafe_allow_html=True)
 
 
 def _fortnight_save_ui(long, hist_, auto=True):
