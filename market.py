@@ -105,7 +105,59 @@ INDEXES = [
 ]
 
 
-def fetch_index_closes(symbols, period: str = "1y") -> pd.DataFrame:
+# TradingView chart symbols for the Chart link (the link opens the chart for this symbol)
+TV_SYMBOLS = {
+    "Nifty 50": "NSE:NIFTY", "Sensex": "BSE:SENSEX", "Nifty Next 50": "NSE:NIFTYJR", "Nifty Midcap 100": "NSE:CNXMIDCAP",
+    "Nifty Smallcap 100": "NSE:CNXSMALLCAP", "Bank Nifty": "NSE:BANKNIFTY", "Nifty Fin Service": "NSE:CNXFINANCE",
+    "Nifty PSU Bank": "NSE:CNXPSUBANK", "Nifty IT": "NSE:CNXIT", "Nifty Auto": "NSE:CNXAUTO", "Nifty Pharma": "NSE:CNXPHARMA",
+    "Nifty FMCG": "NSE:CNXFMCG", "Nifty Metal": "NSE:CNXMETAL", "Nifty Realty": "NSE:CNXREALTY", "Nifty Energy": "NSE:CNXENERGY",
+    "Nifty Media": "NSE:CNXMEDIA", "Nifty Infra": "NSE:CNXINFRA", "Nifty PSE": "NSE:CNXPSE", "Nifty Consumption": "NSE:CNXCONSUM",
+}
+
+
+def tv_url(name: str) -> str:
+    from urllib.parse import quote
+    return f"https://www.tradingview.com/chart/?symbol={quote(TV_SYMBOLS.get(name, name), safe='')}"
+
+
+def dma_state(c, fresh: int = 60) -> str:
+    """50 DMA against 200 DMA. A cross in the last `fresh` sessions is named with its age; otherwise just the side."""
+    c = np.asarray(c, dtype=float)
+    if len(c) < 200:
+        return ""
+    s = pd.Series(c)
+    d = (s.rolling(50).mean() - s.rolling(200).mean()).dropna()
+    if d.empty:
+        return ""
+    sign = np.sign(d.values)
+    chg = np.where(sign[1:] != sign[:-1])[0]
+    up = d.iloc[-1] > 0
+    if len(chg):
+        ago = len(d) - 1 - (chg[-1] + 1)
+        if ago <= fresh:
+            when = "today" if ago == 0 else f"{ago} sessions ago"
+            return f"Golden cross {when} (bullish)" if up else f"Death cross {when} (bearish)"
+    return "Bullish: 50 DMA above 200 DMA" if up else "Bearish: 50 DMA below 200 DMA"
+
+
+def live_quotes(symbols=(("Nifty 50", "^NSEI"), ("Sensex", "^BSESN"), ("Bank Nifty", "^NSEBANK"))) -> list:
+    """[(name, last, change %)] from Yahoo's quote feed. Not an exchange feed: can be late. Raises if nothing came back."""
+    import yfinance as yf
+    out = []
+    for name, sym in symbols:
+        try:
+            fi = yf.Ticker(sym).fast_info
+            last, prev = float(fi["last_price"]), float(fi["previous_close"])
+            if np.isfinite(last) and np.isfinite(prev) and prev:
+                out.append((name, last, (last / prev - 1) * 100))
+        except Exception:
+            continue
+    if not out:
+        raise RuntimeError("no live quote")
+    return out
+
+
+def fetch_index_closes(symbols, period: str = "2y") -> pd.DataFrame:
     """Daily closes of several indices in one download: columns = Yahoo symbols. Missing ones are simply absent."""
     try:
         import yfinance as yf
@@ -122,7 +174,7 @@ def fetch_index_closes(symbols, period: str = "1y") -> pd.DataFrame:
 def index_table(closes: pd.DataFrame, asof=None) -> pd.DataFrame:
     """Return table per index: Last, 1D / 1W / 1M / 3M %, vs 50 DMA %, 1M relative to Nifty 50. Indices with too little
     data are left out. `asof` cuts bars after the bhavcopy date so every row refers to the same session."""
-    cols = ["Index", "Group", "Sector", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "vs_50DMA", "RS_1M", "Trend"]
+    cols = ["Index", "Group", "Sector", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "vs_50DMA", "vs_200DMA", "DMA_Cross", "RS_1M", "Trend", "Chart"]
     if closes is None or closes.empty:
         return pd.DataFrame(columns=cols)
     if asof is not None:
@@ -137,9 +189,12 @@ def index_table(closes: pd.DataFrame, asof=None) -> pd.DataFrame:
             continue
         r = lambda k: (c[-1] / c[-1 - k] - 1) * 100 if n > k else np.nan
         d50 = float(c[-50:].mean()) if n >= 50 else np.nan
+        d200 = float(c[-200:].mean()) if n >= 200 else np.nan
         rows.append({"Index": name, "Group": grp, "Sector": sec, "Last": round(float(c[-1]), 2), "Ret_1D": round(r(1), 2),
                      "Ret_1W": round(r(5), 2), "Ret_1M": round(r(21), 2), "Ret_3M": round(r(63), 2),
-                     "vs_50DMA": round((c[-1] / d50 - 1) * 100, 2) if np.isfinite(d50) else np.nan})
+                     "vs_50DMA": round((c[-1] / d50 - 1) * 100, 2) if np.isfinite(d50) else np.nan,
+                     "vs_200DMA": round((c[-1] / d200 - 1) * 100, 2) if np.isfinite(d200) else np.nan,
+                     "DMA_Cross": dma_state(c), "Chart": tv_url(name)})
     out = pd.DataFrame(rows, columns=[c for c in cols if c not in ("RS_1M", "Trend")])
     if out.empty:
         return pd.DataFrame(columns=cols)

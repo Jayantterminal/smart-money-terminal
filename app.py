@@ -21,7 +21,7 @@ import time
 import numpy as np
 import requests
 import pandas as pd
-from datetime import date
+from datetime import date, datetime
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -1708,7 +1708,27 @@ def _index_closes():
     return c
 
 
+@st.cache_data(ttl=30, show_spinner=False)
+def _live_quotes():
+    return M.live_quotes()
+
+
+@st.fragment(run_every=60)
+def _live_strip():
+    """Nifty, Sensex and Bank Nifty from Yahoo, refreshed every minute while the page is open."""
+    try:
+        q = _live_quotes()
+    except Exception:
+        c_note("Live quotes are not available right now. The table below is the last close.")
+        return
+    chips([(n, f"{v:,.0f}", f"{ch:+.2f}%", "g" if ch >= 0 else "r") for n, v, ch in q])
+    from zoneinfo import ZoneInfo
+    st.caption(f"Live prices from Yahoo Finance, refreshed every minute (last at {datetime.now(ZoneInfo('Asia/Kolkata')):%H:%M:%S} IST). "
+               "Yahoo is not an exchange feed and can run late. The table below uses the last close.")
+
+
 def _indices_view():
+    _live_strip()
     try:
         tab = M.index_table(_index_closes(), asof)
     except Exception:
@@ -1729,6 +1749,7 @@ def _indices_view():
     nd = {FN.norm_sector(k): k for k in dr.index} if not dr.empty else {}
     fq = {FN.norm_sector(u): q for u, q in zip(fr.Sector, fr.Quadrant)} if not fr.empty else {}
     flow, fpi, verdict = [], [], []
+    _first_idx = {}
     for _, r in tab.iterrows():
         k = FN.norm_sector(r.Sector) if r.Sector else ""
         f = float(dr.loc[nd[k], "Flow_1M"]) if k in nd else np.nan
@@ -1738,6 +1759,10 @@ def _indices_view():
         if r.Group != "Sector" or not np.isfinite(r.Ret_1M):
             verdict.append("")
             continue
+        if k in _first_idx:                      # several indices stand for one NSDL sector: the flow is the same number
+            verdict.append(f"Same sector data as {_first_idx[k]}")
+            continue
+        _first_idx[k] = r.Index
         votes = [r.Ret_1M > 0]
         if np.isfinite(f):
             votes.append(f > 0)
@@ -1750,33 +1775,43 @@ def _indices_view():
     if not best.empty:
         chips([("Strongest sector index (1M)", best.iloc[0].Index, f"{best.iloc[0].Ret_1M:+.1f}%", "g"),
                ("Weakest sector index (1M)", best.iloc[-1].Index, f"{best.iloc[-1].Ret_1M:+.1f}%", "r"),
-               ("Indices above 50 DMA", f"{int((tab.vs_50DMA > 0).sum())} of {len(tab)}", "", "")])
-    st.markdown('<div class="hint">One table to compare every index. <b>vs Nifty 1M</b> = how much better or worse than Nifty 50 over a month. '
+               ("Indices above 50 DMA", f"{int((tab.vs_50DMA > 0).sum())} of {len(tab)}", "", ""),
+               ("Indices above 200 DMA", f"{int((tab.vs_200DMA > 0).sum())} of {int(tab.vs_200DMA.notna().sum())}", "", ""),
+               ("50 DMA above 200 DMA", f"{int(tab.DMA_Cross.str.startswith(('Bullish', 'Golden')).sum())} of {int((tab.DMA_Cross != '').sum())}",
+                "bullish crossover state", "")])
+    st.markdown('<div class="hint">One table to compare every index. <b>vs Nifty 1M</b> = the index 1-month return minus the Nifty 50 1-month return, in percentage points (Nifty is the market benchmark). <b>50 / 200 DMA</b>: bullish = 50 DMA above 200 DMA; a golden cross is the 50 crossing above (death cross is the opposite). It is a slow signal. '
                 'For sector indices the last three columns check the same sector three ways: the index price, the stocks\' delivery '
                 'flow, and the FPI quadrant from your NSDL upload. "All agree" is the double verification.</div>', unsafe_allow_html=True)
     tab = tick_filter(tab.sort_values(["Group", "Ret_1M"], ascending=[True, False]).reset_index(drop=True),
                       ["Group", "Verdict", "FPI_Quadrant"], "idx").reset_index(drop=True)
-    show = ["Index", "Group", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "Delivery_Flow_1M",
-            "FPI_Quadrant", "Verdict"]
+    tab["Delivery_Flow_1M"] = [f"{v:+.1f}%" if pd.notna(v) else "-" for v in tab["Delivery_Flow_1M"]]   # text: no "None" cells
+    show = ["Index", "Chart", "Group", "Last", "Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "vs_200DMA", "DMA_Cross",
+            "Delivery_Flow_1M", "FPI_Quadrant", "Verdict"]
     fm = {"Ret_1D": "{:+.2f}%", "Ret_1W": "{:+.2f}%", "Ret_1M": "{:+.2f}%", "Ret_3M": "{:+.2f}%", "RS_1M": "{:+.2f}",
-          "vs_50DMA": "{:+.2f}%", "Delivery_Flow_1M": "{:+.1f}%", "Last": "{:,.0f}"}
+          "vs_50DMA": "{:+.2f}%", "vs_200DMA": "{:+.2f}%", "Last": "{:,.0f}"}
     cfg = {"Index": st.column_config.TextColumn("Index", pinned=True, width="medium"),
            "Group": st.column_config.TextColumn("Group"), "Last": st.column_config.NumberColumn("Last"),
            "Ret_1D": st.column_config.NumberColumn("1D %"), "Ret_1W": st.column_config.NumberColumn("1W %"),
            "Ret_1M": st.column_config.NumberColumn("1M %"), "Ret_3M": st.column_config.NumberColumn("3M %"),
-           "RS_1M": st.column_config.NumberColumn("vs Nifty 1M"), "vs_50DMA": st.column_config.NumberColumn("vs 50 DMA"),
-           "Delivery_Flow_1M": st.column_config.NumberColumn("Stock delivery flow 1M"),
+           "RS_1M": st.column_config.NumberColumn("vs Nifty 1M (pts)"), "vs_50DMA": st.column_config.NumberColumn("vs 50 DMA"),
+           "vs_200DMA": st.column_config.NumberColumn("vs 200 DMA"),
+           "DMA_Cross": st.column_config.TextColumn("50 / 200 DMA", width="medium"),
+           "Chart": st.column_config.LinkColumn("Chart", display_text="TradingView"),
+           "Delivery_Flow_1M": st.column_config.TextColumn(
+               "Stock delivery flow 1M", help="Average, over the sector's stocks, of net delivered value as % of delivered value in the last month. Simple average: a small stock counts the same as a large one."),
            "FPI_Quadrant": st.column_config.TextColumn("FPI quadrant"), "Verdict": st.column_config.TextColumn("Verdict", width="medium")}
     sty = None
     try:
-        sty = U.style_table(tab[show], fm, ["Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "Delivery_Flow_1M"],
+        sty = U.style_table(tab[show], fm, ["Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "RS_1M", "vs_50DMA", "vs_200DMA"],
                             signal_col="_", zone_col="_")
+        sty = sty.map(lambda v: "color: #0a7a3b" if str(v).startswith("+") else "color: #b42318" if str(v).startswith("-") and len(str(v)) > 1
+                      else "", subset=["Delivery_Flow_1M"])
     except Exception:
         for c_ in ("Ret_1D", "Ret_1W", "Ret_1M", "Ret_3M", "vs_50DMA"):
             cfg[c_] = st.column_config.NumberColumn(cfg[c_].label if hasattr(cfg[c_], "label") else c_, format="%+.2f%%")
     st.dataframe(sty if sty is not None else tab[show], hide_index=True, width="stretch",
                  height=U.table_height(len(tab), max_px=760), column_config=cfg)
-    st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. An index Yahoo does not provide is simply left out.")
+    st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. 50 / 200 DMA use 2 years of closes. An index Yahoo does not provide is simply left out.")
 
 
 # What to search for, and which words a headline must contain, for each NSDL sector. NSDL's own names are too
