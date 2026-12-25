@@ -228,7 +228,7 @@ def load_live():
     if hist.empty:
         return out
     asof = pd.Timestamp(hist.Date.max())
-    nifty_df = nifty_daily()
+    nifty_df = M.fill_from_nse(nifty_daily(), hist.Date.unique())
     out["nifty"] = nifty_df
     out["nifty_snap"] = M.snapshot(nifty_df[nifty_df["Date"] <= asof] if not nifty_df.empty else nifty_df)
     sector_map = E.fetch_sector_map()
@@ -298,6 +298,8 @@ pool = scr                                  # one universe: all liquid NSE stock
 DEALS_STALE = bool(stats.get("deals_stale", False))
 DEALS_DATE = stats.get("deals_date")
 ACC = ["Strong Accumulation", "Accumulation"]
+NIFTY_DAY = pd.Timestamp(nifty_snap["asof"]) if nifty_snap.get("asof") else None
+NIFTY_STALE = NIFTY_DAY is not None and NIFTY_DAY.normalize() < asof.normalize()
 FRESH = list(E.FRESH_SET)
 COMPANY = dict(zip(scr.Symbol, scr["Company"])) if "Company" in scr.columns else {}
 
@@ -325,7 +327,7 @@ try:
     _age = (pd.Timestamp(E.now_ist()).tz_localize(None).normalize() - pd.Timestamp(asof).normalize()).days
 except Exception:
     _age = 0
-_healthy = info.get("errors", 0) <= 2 and float(info.get("delivery_cov", 0) or 0) >= 85 and _age <= 4
+_healthy = info.get("errors", 0) <= 2 and float(info.get("delivery_cov", 0) or 0) >= 85 and _age <= 4 and not NIFTY_STALE
 
 h1, h2 = st.columns([8, 1], vertical_alignment="center")
 with h1:
@@ -362,14 +364,17 @@ with bar_up:
     up_slot = _ic.container()
 msg_slot = st.container()
 
-chip_items = [("Market regime", regime, "Used by the signal engine",
+_b_eng = stats.get("breadth50")
+chip_items = [("Market regime", regime,
+               f"{_b_eng:.0f}% of liquid stocks above 50 DMA" if _b_eng is not None else "Used by the signal engine",
                "g" if regime == "Bullish" else "r" if regime == "Bearish" else "y")]
 if nifty_snap:
-    chip_items.append(("Nifty 50", f"{nifty_snap['price']:,.0f}", f"{nifty_snap.get('chg_1d', 0):+.2f}% today",
+    chip_items.append((f"Nifty 50 ({NIFTY_DAY:%d %b} close)" if NIFTY_DAY is not None else "Nifty 50",
+                       f"{nifty_snap['price']:,.0f}", f"{nifty_snap.get('chg_1d', 0):+.2f}% that day",
                        "g" if nifty_snap.get("chg_1d", 0) >= 0 else "r"))
 if breadth:
     b50 = breadth.get("breadth_pct_50", 0) or 0
-    chip_items.append(("Stocks above 50 DMA", f"{b50:.0f}%", f"20 DMA: {breadth.get('breadth_pct_20', 0):.0f}%",
+    chip_items.append(("All stocks above 50 DMA", f"{b50:.0f}%", f"20 DMA: {breadth.get('breadth_pct_20', 0):.0f}%",
                        "g" if b50 >= 55 else "r" if b50 < 40 else "y"))
 chip_items.append(("Data", "Healthy" if _healthy else "Check",
                    f"{info.get('days', 0)} sessions · delivery {info.get('delivery_cov', 0)}%",
@@ -377,6 +382,9 @@ chip_items.append(("Data", "Healthy" if _healthy else "Check",
 chips(chip_items)
 
 _notes = []
+if NIFTY_STALE:
+    _notes.append(f"Nifty data is only up to {NIFTY_DAY:%d %b %Y}, stock data is up to {asof:%d %b %Y}. "
+                  "Nifty figures are old until the next daily run.")
 if D["source"] == "live":
     _notes.append("No daily snapshot found, so this page downloaded NSE data itself (slow, and NSE may block "
                   "cloud servers). Run daily_job.py / the GitHub Action once and commit data/snapshot/.")
@@ -1417,7 +1425,9 @@ def _gh_load():
     if c:
         try:
             _gh_pull_once(*c)
+            st.session_state.pop("gh_pull_failed", None)
         except Exception as ex:
+            st.session_state["gh_pull_failed"] = True
             c_warn(f"Could not load saved history from GitHub: {ex}")
 
 
@@ -1426,6 +1436,10 @@ def _gh_store():
     c = _gh_creds()
     if not c:
         st.session_state["fn_gh"] = "GitHub save is not set up, so this data will be lost when the app restarts."
+        return
+    if st.session_state.get("gh_pull_failed"):
+        st.session_state["fn_gh"] = ("Saved in the app only. The GitHub history could not be loaded, so it was not "
+                                     "overwritten. Download the CSV, reload, and upload again.")
         return
     try:
         GH.push(E.DATA_DIR, *c)
@@ -1539,8 +1553,8 @@ def _fortnight_import(up, hist_):
     parsed = FN.parse_nsdl(sheets[sheet])
     if parsed:                                           # the NSDL FPI fortnightly sector-wise report
         c_note("Recognised the NSDL FPI fortnightly sector-wise report: " + FN.nsdl_describe(parsed))
-        cats = list(parsed["cats"])
-        cat = st.selectbox("Instrument category", cats, index=cats.index("Equity") if "Equity" in cats else 0, key="fn_cat")
+        # the saved history is Equity only; the file is saved as soon as it is read, so no category picker
+        cat = "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0]
         long = FN.nsdl_long(parsed, cat)
         if long.empty:
             c_warn("No numbers found for this category.")
@@ -1558,8 +1572,10 @@ def _fortnight_import(up, hist_):
         if st.button("Restore this history", key="fn_restore"):
             new = tbl[FN.HISTORY_COLS].copy()
             new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
-            new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
-            _commit_history(new.dropna(subset=["Fortnight", "Value"]), hist_)
+            new["Fortnight"] = new["Fortnight"].map(FN.parse_date).dt.strftime("%Y-%m-%d")
+            new = new.dropna(subset=["Fortnight", "Value"])
+            done = _commit_history(new, hist_)
+            st.session_state["fn_msg"] = f"Restored {len(done)} rows, {len(new) - len(done)} skipped (locked fortnight)."
             st.rerun()
         return
     g = FN.guess_columns(tbl)
@@ -1608,7 +1624,7 @@ def _fortnight_batch(ups, hist_):
             if not tbl.empty and FN.is_history_csv(tbl):
                 new = tbl[FN.HISTORY_COLS].copy()
                 new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
-                new["Fortnight"] = pd.to_datetime(new["Fortnight"], errors="coerce").dt.strftime("%Y-%m-%d")
+                new["Fortnight"] = new["Fortnight"].map(FN.parse_date).dt.strftime("%Y-%m-%d")
                 parts.append(new.dropna(subset=["Fortnight", "Value"]))
                 got = True
                 break
@@ -1618,6 +1634,7 @@ def _fortnight_batch(ups, hist_):
         c_warn("Skipped: " + "; ".join(skipped))
     if not parts:
         return
+    parts.sort(key=lambda q: q["Fortnight"].max())      # a newer report's revised figure wins, whatever the pick order
     long = parts[0]
     for q in parts[1:]:
         long = FN.merge_history(long, q)
@@ -1721,7 +1738,7 @@ def _live_strip():
     except Exception:
         c_note("Live quotes are not available right now. The table below is the last close.")
         return
-    chips([(n, f"{v:,.0f}", f"{ch:+.2f}%", "g" if ch >= 0 else "r") for n, v, ch in q])
+    chips([(f"{n} (live)", f"{v:,.0f}", f"{ch:+.2f}%", "g" if ch >= 0 else "r") for n, v, ch in q])
     from zoneinfo import ZoneInfo
     st.caption(f"Live prices from Yahoo Finance, refreshed every minute (last at {datetime.now(ZoneInfo('Asia/Kolkata')):%H:%M:%S} IST). "
                "Yahoo is not an exchange feed and can run late. The table below uses the last close.")
@@ -1730,7 +1747,18 @@ def _live_strip():
 def _indices_view():
     _live_strip()
     try:
-        tab = M.index_table(_index_closes(), asof)
+        closes = _index_closes().copy()
+        if nifty_df is not None and not nifty_df.empty:      # one Nifty everywhere: the same series as the header
+            own = nifty_df.set_index(pd.to_datetime(nifty_df["Date"]))["Close"].astype(float)
+            closes = closes.reindex(closes.index.union(own.index))
+            closes["^NSEI"] = own.reindex(closes.index).combine_first(
+                closes["^NSEI"] if "^NSEI" in closes.columns else own.reindex(closes.index))
+        tab = M.index_table(closes, asof)
+        _last = closes[closes.index <= asof]
+        _old = [n for n, sym, *_ in M.INDEXES if sym in _last.columns and _last[sym].last_valid_index() is not None
+                and _last[sym].last_valid_index() < asof.normalize()]
+        if _old:
+            c_note(f"These indices have no close for {asof:%d %b} yet and show an earlier one: " + ", ".join(_old))
     except Exception:
         c_warn("Index data could not be loaded right now (Yahoo Finance). Try Reload in a minute.")
         return

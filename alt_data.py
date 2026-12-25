@@ -148,7 +148,8 @@ def enrich_screener(scr, hist, deals, nifty=None):
 
     # RS vs real Nifty - SAME windows as engine's Ret_1M (c[-21]) and Ret_3M (c[-63])
     try:
-        if nifty is not None and not nifty.empty and len(sessions) >= 63:
+        if (nifty is not None and not nifty.empty and len(sessions) >= 63
+                and pd.to_datetime(nifty["Date"]).max() >= pd.Timestamp(sessions[-1])):
             n1 = M.return_between(nifty, sessions[-21], sessions[-1])
             n3 = M.return_between(nifty, sessions[-63], sessions[-1])
             out["Nifty_1M"] = round(n1, 2) if np.isfinite(n1) else np.nan

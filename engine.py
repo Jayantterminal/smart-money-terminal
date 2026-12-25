@@ -1198,7 +1198,9 @@ def market_breadth(hist, scr, nifty=None, long_stats=None):
                 out["nifty_50dma"] = round(d50, 2) if d50 else 0.0
                 out["nifty_200dma"] = round(d200, 2) if d200 else 0.0
                 out["nifty_trend"] = _trend_label(nc[-1], d50, d200)
-                out["nifty_source"] = "Yahoo"
+                out["nifty_source"] = "Yahoo / NSE"
+                if "Date" in nf.columns:
+                    out["nifty_asof"] = str(pd.Timestamp(pd.to_datetime(nf["Date"]).iloc[-1]).date())
                 return out
     except Exception:
         pass
@@ -1605,10 +1607,10 @@ def compute_10d_bhavcopy(hist, sector_map=None):
                 n = len(close_all) - 1
             base = float(close_all.iloc[-1 - n])
             return float((close_all.iloc[-1] / base - 1) * 100) if base > 0 else 0.0
-        def ret_1m():        # ~1 month = 21 sessions; NaN when the stock has less history than that
-            if len(close_all) <= 21:
+        def ret_1m():        # same window as the screener's Ret_1M (c[-21]); NaN when history is shorter
+            if len(close_all) <= 20:
                 return np.nan
-            base = float(close_all.iloc[-22])
+            base = float(close_all.iloc[-21])
             return float((close_all.iloc[-1] / base - 1) * 100) if base > 0 else np.nan
         avg_vol = float(qty.mean())
         latest_vol = float(qty.iloc[-1])

@@ -105,6 +105,7 @@ def _run() -> int:
           f"dropped {info['dropped']} | errors {info['errors']} | missing days {info.get('missing', 0)}")
 
     nifty_df = M.fetch_index("^NSEI", "2y")
+    nifty_df = M.fill_from_nse(nifty_df, hist.Date.unique())
     nifty_snap = M.snapshot(nifty_df, asof=asof)
     if not nifty_snap:
         print("Warning: Nifty data unavailable, using fallback")

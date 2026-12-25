@@ -38,10 +38,17 @@ _DATE_PATTERNS = [
     r"\d{4}-\d{2}-\d{2}",                                              # 2026-12-15
     rf"\d{{1,2}}[\s\-/.]*{_MONTHS}[\s\-/.,]*\d{{2,4}}",               # 15-Dec-2026, 15 December 2026
     rf"{_MONTHS}\.?\s*\d{{1,2}}(?:st|nd|rd|th)?,?\s*\d{{4}}",         # Dec 15, 2026
-    r"\d{1,2}[\-/.]\d{1,2}[\-/.]\d{2,4}",                              # 15/12/2026 (day first)
+    r"(?<![\d\-/.])\d{1,2}[\-/.]\d{1,2}[\-/.]\d{2,4}(?!\d)",               # 15/12/2026 (day first)
 ]
 _TOTAL_RE = re.compile(r"^\s*(grand\s+)?(sub[\s\-]*)?total\b", re.I)
 _SERIAL_RE = re.compile(r"^\s*(s\.?\s*no\.?|sr\.?\s*(no\.?)?|serial|#|index)\s*$", re.I)
+
+
+def parse_date(x):
+    """Text / date -> Timestamp (NaT if unreadable). ISO yyyy-mm-dd is read as such; everything else is day first."""
+    s = str(x).strip()
+    iso = re.match(r"\d{4}-\d{1,2}-\d{1,2}", s) is not None
+    return pd.to_datetime(s, dayfirst=not iso, errors="coerce")
 
 
 # ----------------------------------------------------------------------------- reading the file
@@ -108,7 +115,7 @@ def find_dates_in_text(text: str) -> list:
     out = []
     for pat in _DATE_PATTERNS:
         for m in re.finditer(pat, str(text or ""), flags=re.I):
-            dt = pd.to_datetime(m.group(0), dayfirst=True, errors="coerce")
+            dt = parse_date(m.group(0))
             if pd.notna(dt) and 2000 <= dt.year <= 2100:
                 out.append(pd.Timestamp(dt).normalize())
     return out
@@ -173,7 +180,7 @@ def _date_of_header(label: str):
     s = str(label).strip()
     for pat in _DATE_PATTERNS:
         if re.fullmatch(pat, s, flags=re.I):
-            d = pd.to_datetime(s, dayfirst=True, errors="coerce")
+            d = parse_date(s)
             if pd.notna(d):
                 return pd.Timestamp(d).normalize()
     return None

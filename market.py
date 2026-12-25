@@ -37,6 +37,44 @@ def fetch_index(symbol: str = "^NSEI", period: str = "2y", retries: int = 2) -> 
     return empty
 
 
+# 1M / 3M look-back in sessions, the same as engine.py's stock returns (c[-1] / c[-21], c[-1] / c[-63])
+M1, M3 = 20, 62
+
+_NSE_INDEX_URL = "https://nsearchives.nseindia.com/content/indices/ind_close_all_{:%d%m%Y}.csv"
+
+
+def nse_nifty_close(day) -> float:
+    """Official Nifty 50 close of one session from NSE's daily index file. NaN if unavailable."""
+    try:
+        import io
+        import requests
+        r = requests.get(_NSE_INDEX_URL.format(pd.Timestamp(day)), headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+        r.raise_for_status()
+        t = pd.read_csv(io.StringIO(r.text))
+        t.columns = [str(c).strip() for c in t.columns]
+        row = t[t["Index Name"].astype(str).str.strip().str.lower() == "nifty 50"]
+        return float(row["Closing Index Value"].iloc[0])
+    except Exception:
+        return float("nan")
+
+
+def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
+    """Yahoo can lag the bhavcopy by a day or two. Add the recent stock-data sessions it lacks from NSE's own file.
+    Nothing is added to an empty frame (a few NSE rows cannot replace two years of history)."""
+    if df is None or df.empty:
+        return df
+    have = set(pd.to_datetime(df["Date"]))
+    rows = []
+    for d in sorted(pd.to_datetime(list(sessions)))[-last:]:
+        if d not in have:
+            v = nse_nifty_close(d)
+            if np.isfinite(v):
+                rows.append({"Date": d, "Close": v})
+    if not rows:
+        return df
+    return pd.concat([df, pd.DataFrame(rows)], ignore_index=True).sort_values("Date").reset_index(drop=True)
+
+
 def snapshot(df: pd.DataFrame, vix: pd.DataFrame | None = None, asof=None) -> dict:
     """Trend summary of an index. {} when data is missing.
     asof: ignore bars after this date (keeps Nifty aligned with EOD bhavcopy data)."""
@@ -48,7 +86,7 @@ def snapshot(df: pd.DataFrame, vix: pd.DataFrame | None = None, asof=None) -> di
     n = len(c)
     out = {"price": round(float(c[-1]), 2), "asof": df["Date"].iloc[-1],
            "chg_1d": round((c[-1] / c[-2] - 1) * 100, 2)}
-    for k, name in ((5, "ret_1w"), (21, "ret_1m"), (63, "ret_3m")):
+    for k, name in ((5, "ret_1w"), (M1, "ret_1m"), (M3, "ret_3m")):
         out[name] = round((c[-1] / c[-1 - k] - 1) * 100, 2) if n > k else None
     for w in (20, 50, 200):
         out[f"dma{w}"] = round(float(c[-w:].mean()), 2) if n >= w else None
@@ -191,7 +229,7 @@ def index_table(closes: pd.DataFrame, asof=None) -> pd.DataFrame:
         d50 = float(c[-50:].mean()) if n >= 50 else np.nan
         d200 = float(c[-200:].mean()) if n >= 200 else np.nan
         rows.append({"Index": name, "Group": grp, "Sector": sec, "Last": round(float(c[-1]), 2), "Ret_1D": round(r(1), 2),
-                     "Ret_1W": round(r(5), 2), "Ret_1M": round(r(21), 2), "Ret_3M": round(r(63), 2),
+                     "Ret_1W": round(r(5), 2), "Ret_1M": round(r(M1), 2), "Ret_3M": round(r(M3), 2),
                      "vs_50DMA": round((c[-1] / d50 - 1) * 100, 2) if np.isfinite(d50) else np.nan,
                      "vs_200DMA": round((c[-1] / d200 - 1) * 100, 2) if np.isfinite(d200) else np.nan,
                      "DMA_Cross": dma_state(c), "Chart": tv_url(name)})
