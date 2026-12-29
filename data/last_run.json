@@ -1,9 +1,9 @@
 {
-  "asof": "2026-12-28",
-  "run_at_ist": "2026-12-29 04:59",
-  "stocks": 1170,
+  "asof": "2026-12-29",
+  "run_at_ist": "2026-12-30 02:25",
+  "stocks": 1166,
   "accumulation": 24,
-  "fresh": 121,
+  "fresh": 118,
   "logged": 24,
   "min_turnover_cr": 5.0,
   "info": {
@@ -19,12 +19,11 @@
   "score_version": "v12",
   "regime": "Neutral",
   "last_day_delivery_cov": 100.0,
-  "new_signals": 11,
+  "new_signals": 6,
   "telegram": "sent",
   "holiday_warning": "NSE holiday list for 2027 is incomplete (1 dates). Valid-until dates may be off by a day; add the dates to data/holidays.csv.",
   "log_backfilled": [
-    "2026-12-24",
-    "2026-12-28"
+    "2026-12-29"
   ],
   "log_gaps_left": [],
   "snapshot": "written"
