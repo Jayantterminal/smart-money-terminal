@@ -48,7 +48,8 @@ def nse_nifty_close(day) -> float:
     try:
         import io
         import requests
-        r = requests.get(_NSE_INDEX_URL.format(pd.Timestamp(day)), headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+        from engine import HEADERS           # the same headers that work for the bhavcopy download
+        r = requests.get(_NSE_INDEX_URL.format(pd.Timestamp(day)), headers=HEADERS, timeout=10)
         r.raise_for_status()
         t = pd.read_csv(io.StringIO(r.text))
         t.columns = [str(c).strip() for c in t.columns]
@@ -73,6 +74,28 @@ def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
     if not rows:
         return df
     return pd.concat([df, pd.DataFrame(rows)], ignore_index=True).sort_values("Date").reset_index(drop=True)
+
+
+def latest(saved: pd.DataFrame, fresh: pd.DataFrame, now) -> pd.DataFrame:
+    """Newest completed Nifty closes: saved snapshot + Yahoo + NSE's daily index file for any recent gap.
+    `now` is the IST time; today's bar is used only after the close (16:00)."""
+    frames = []
+    for df in (saved, fresh):
+        if df is not None and not df.empty:
+            d = df[["Date", "Close"]].copy()
+            d["Date"] = pd.to_datetime(d["Date"])
+            frames.append(d)
+    if not frames:
+        return pd.DataFrame(columns=["Date", "Close"])
+    out = pd.concat(frames).dropna().drop_duplicates("Date", keep="last").sort_values("Date")
+    end = pd.Timestamp(now.date())
+    if now.hour < 16:
+        end -= pd.Timedelta(days=1)
+    out = out[out["Date"] <= end].reset_index(drop=True)
+    if out.empty:
+        return out
+    days = pd.bdate_range(out["Date"].iloc[-1] + pd.Timedelta(days=1), end)
+    return fill_from_nse(out, days, last=7)
 
 
 def snapshot(df: pd.DataFrame, vix: pd.DataFrame | None = None, asof=None) -> dict:

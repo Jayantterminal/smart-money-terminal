@@ -25,7 +25,7 @@ Set `SMT_LIVE=1` to force the live path.
 ## Setup
 1. `pip install -r requirements.txt` (Streamlit is pinned; see the note in the file before upgrading).
 2. Run once: `python daily_job.py --no-telegram`, then `streamlit run app.py`.
-3. Deploy: copy `deploy/daily.yml.example` to `.github/workflows/daily.yml`. It must commit the whole `data/` folder.
+3. Deploy: `.github/workflows/bhavcopy.yml` runs the daily job and commits the whole `data/` folder.
 4. Optional secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` (alerts), `APP_PASSWORD` or, better,
    `APP_PASSWORD_HASH` (create with `python make_password_hash.py`). Five wrong passwords lock the gate for 30 s,
    doubling on each further miss.

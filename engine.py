@@ -392,7 +392,7 @@ def _split_ratio(g):
     for i in range(1, len(g)):
         if close[i - 1] > 0 and prev_close[i] > 0:
             x = prev_close[i] / close[i - 1]
-            if (1.5 <= x <= 5.0) or (0.2 <= x <= 0.67):
+            if (1.5 <= x <= 25.0) or (0.04 <= x <= 0.67):
                 r[i] = x
     return r
 
@@ -584,12 +584,13 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
     for sym, g in hist.groupby("Symbol", sort=False):
         # BE / trade-to-trade stocks have compulsory ~100% delivery -> fake accumulation. A symbol that
         # was BE (or flipped EQ<->BE) anywhere in the window is excluded entirely.
-        if "SERIES" in g.columns and (g["SERIES"].astype(str) != "EQ").any():
+        # A fresh listing (< 20 sessions) is kept so it can be searched; its "history" gate blocks any signal.
+        non_eq = "SERIES" in g.columns and (g["SERIES"].astype(str) != "EQ").any()
+        late_start = g["Date"].min() > hist["Date"].min()
+        if non_eq and not (late_start and len(g) < 20):
             excluded_non_eq += 1
             continue
         g, had_split = _adjust_splits(g)
-        if len(g) < 5:
-            continue
         is_new_listing = len(g) < 20
 
         c = g["CLOSE_PRICE"].astype(float).values
@@ -809,6 +810,8 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
                 fresh = "Spike (last 3D)"
         if fresh == "None" and last5_x >= 1.5 and net_flow_1m > 0 and ret_5d > 0:
             fresh = "Building (5D)"
+        if is_new_listing:
+            fresh = "None"                                   # too little history to compare against
 
         icons = []
         for i in range(max(0, n - 5), n):
@@ -937,7 +940,8 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
 
     # ================= market-relative layer + vectorised scoring =================
     liq = scr.Avg_Turnover_Cr >= SIG_MIN_TURNOVER_CR
-    ref = scr[liq] if liq.sum() >= 30 else scr
+    old_enough = liq & ~scr.Is_New_Listing           # a new listing has no 1M return yet
+    ref = scr[old_enough] if old_enough.sum() >= 30 else scr
     mkt_ret_1m = float(ref.Ret_1M.median()) if len(ref) else 0.0
     scr["RS_Mkt_1M"] = (scr.Ret_1M - mkt_ret_1m).round(2)
     has50 = ref["_sma50"].notna()
@@ -1427,7 +1431,8 @@ def log_signals(scr, asof):
         extra = [c for c in combined.columns if c not in LOG_COLS]
         combined[LOG_COLS + extra].to_csv(SIGNALS_CSV, index=False)
         return len(rows)
-    except Exception:
+    except Exception as ex:
+        print("Signal log write failed:", repr(ex))
         return 0
 
 
@@ -1720,17 +1725,18 @@ def outcome_dashboard(hist, log=None, nifty=None, current_only=True, dedupe=True
             if i0 >= n:
                 rows.append(base); continue
             mode = "limit" if entry <= price * 1.0005 else "stop"
-            fj = None; fill = np.nan
+            fj = None; fill = np.nan; gapped = False
             for j in range(i0, min(n, i0 + valid_n)):
                 if mode == "limit" and L[j] <= entry:
                     fill = min(O[j], entry); fj = j; break
                 if mode == "stop" and H[j] >= entry:
                     fill = max(O[j], entry)
                     if fill > entry * 1.02:                  # gapped far above the trigger: not a clean fill
+                        gapped = True
                         break
                     fj = j; break
             if fj is None:
-                base["status"] = "Pending" if n < i0 + valid_n else "No entry"
+                base["status"] = "Pending" if n < i0 + valid_n and not gapped else "No entry"
                 rows.append(base); continue
             base["days_to_fill"] = fj - i0 + 1; base["fill_px"] = round(fill, 2)
             base["risk_pct"] = (fill - sl) / fill * 100 if fill > sl else np.nan
@@ -1739,7 +1745,9 @@ def outcome_dashboard(hist, log=None, nifty=None, current_only=True, dedupe=True
                 held = j - fj + 1
                 if L[j] <= sl or (j > fj and O[j] <= sl):
                     ex = O[j] if (j > fj and O[j] <= sl) else sl; st_ = "SL"; xj = j; break
-                if H[j] >= t1 or (j > fj and O[j] >= t1):
+                # limit order filled during the day: the day's high may be from BEFORE the fill, so use the close
+                top = C[j] if (j == fj and mode == "limit" and O[j] > entry) else H[j]
+                if top >= t1 or (j > fj and O[j] >= t1):
                     ex = O[j] if (j > fj and O[j] >= t1) else t1; st_ = "T1"; xj = j; break
                 if held >= TIME_STOP_SESSIONS:
                     ex = C[j]; st_ = "Time"; xj = j; break
@@ -1756,8 +1764,9 @@ def outcome_dashboard(hist, log=None, nifty=None, current_only=True, dedupe=True
                 for k in range(xj, min(n, fj + TIME_STOP_SESSIONS)):
                     if k > xj and L[k] <= sl:
                         break
-                    if H[k] >= t2: base["hit_t2"] = 1
-                    if H[k] >= t3:
+                    top = C[k] if (k == fj and mode == "limit" and O[k] > entry) else H[k]
+                    if top >= t2: base["hit_t2"] = 1
+                    if top >= t3:
                         base["hit_t3"] = 1; break
             b0, b1 = _bench(D[fj]), _bench(D[xj])
             if np.isfinite(b0) and np.isfinite(b1) and b0 > 0:

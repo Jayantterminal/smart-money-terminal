@@ -195,6 +195,12 @@ def nifty_daily():
         return pd.DataFrame(columns=["Date", "Close"])
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def nifty_latest(_saved, saved_key):
+    """The snapshot's Nifty can lag the market, so bring it up to the last completed session."""
+    return M.latest(_saved, nifty_daily(), E.now_ist())
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_outcome_table(asof_s, current_only, _hist, _nifty):
     nf = _nifty if _nifty is not None and not _nifty.empty else None
@@ -280,6 +286,13 @@ D = load()
 hist, scr, info, fetched = D["hist"], D["scr"], D["info"], D["fetched"]
 deals, fiidii, insider, breadth = D["deals"], D["fiidii"], D["insider"], D["breadth"]
 nifty_snap, outcomes, stats, bh10, nifty_df, META = D["nifty_snap"], D["outcomes"], D["stats"], D["bh10"], D["nifty"], D["meta"]
+try:
+    _nf = nifty_latest(nifty_df, str(META.get("run_at_ist", fetched)))
+    _ns = M.snapshot(_nf)
+    if _ns:
+        nifty_df, nifty_snap = _nf, _ns
+except Exception:
+    pass                                       # keep the snapshot's Nifty
 if hist.empty or scr.empty:
     st.error("NSE data could not be loaded. NSE may be blocking this server "
              f"(errors: {info.get('errors', '-')}). Try again in a few minutes.")
@@ -345,11 +358,12 @@ def _search_cb():
     v = st.session_state.get("search_box")
     if v:
         st.session_state["_pending"] = v
+        st.session_state["stock_sel"] = v
         st.session_state["search_box"] = None
 
 
 # search | navigation | page-specific controls (category pills / "All screens" / market view) - one line
-bar_search, bar_nav, bar_extra, bar_up = st.columns([2, 3, 4, 1], vertical_alignment="center")
+bar_search, bar_nav, bar_extra, bar_up = st.columns([2, 4, 4, 1], vertical_alignment="center")
 with bar_search:
     st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="search_box",
                  on_change=_search_cb, label_visibility="collapsed",
@@ -1708,12 +1722,11 @@ def page_sectors(slot):
 
 # --------------------------------------------------------------------------- Stock
 def page_stock(slot):
-    with slot:
-        sym = st.selectbox("Stock", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)",
-                           label_visibility="collapsed", key="stock_pick",
-                           format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
-    if sym:
+    sym = st.session_state.get("stock_sel")            # chosen in the one search box at the top
+    if sym in ALL_SYMS:
         render_detail(sym, "tab")
+    else:
+        c_note("Search a stock in the box at the top (name or symbol, e.g. TCS or OYO).")
 
 
 # --------------------------------------------------------------------------- Market
@@ -2096,6 +2109,8 @@ def _track_record():
 
 # --------------------------------------------------------------------------- run
 _gh_load()
+if nav == "Stock" and st.session_state.get("_pending"):
+    st.session_state["stock_sel"] = st.session_state.pop("_pending")      # shown on the page, not in a popup
 with up_slot:
     _fortnight_panel()
 with msg_slot:
