@@ -1,10 +1,10 @@
 {
-  "asof": "2026-12-30",
-  "run_at_ist": "2026-12-31 01:53",
-  "stocks": 1177,
-  "accumulation": 23,
-  "fresh": 113,
-  "logged": 23,
+  "asof": "2026-12-31",
+  "run_at_ist": "2027-01-01 02:09",
+  "stocks": 1178,
+  "accumulation": 22,
+  "fresh": 135,
+  "logged": 22,
   "min_turnover_cr": 5.0,
   "info": {
     "days": 65,
@@ -19,11 +19,11 @@
   "score_version": "v12",
   "regime": "Neutral",
   "last_day_delivery_cov": 100.0,
-  "new_signals": 6,
+  "new_signals": 9,
   "telegram": "sent",
   "holiday_warning": "",
   "log_backfilled": [
-    "2026-12-30"
+    "2026-12-31"
   ],
   "log_gaps_left": [],
   "snapshot": "written"

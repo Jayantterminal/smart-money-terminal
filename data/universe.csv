@@ -143,6 +143,7 @@ DEEPAKFERT,Deepak Fertilisers & Petrochemicals Corp. Ltd.,Chemicals
 DEEPAKNTR,Deepak Nitrite Ltd.,Chemicals
 DELHIVERY,Delhivery Ltd.,Services
 DEVYANI,Devyani International Ltd.,Consumer Services
+DHOOTTRANS,Dhoot Transmission Ltd.,Automobile and Auto Components
 DIVISLAB,Divi's Laboratories Ltd.,Healthcare
 DIXON,Dixon Technologies (India) Ltd.,Consumer Durables
 LALPATHLAB,Dr. Lal Path Labs Ltd.,Healthcare
@@ -200,7 +201,6 @@ HDBFS,HDB Financial Services Ltd.,Financial Services
 HDFCAMC,HDFC Asset Management Company Ltd.,Financial Services
 HDFCBANK,HDFC Bank Ltd.,Financial Services
 HDFCLIFE,HDFC Life Insurance Company Ltd.,Financial Services
-HEGAM,HEG Advanced Materials Ltd.,Capital Goods
 HFCL,HFCL Ltd.,Telecommunication
 HAVELLS,Havells India Ltd.,Consumer Durables
 HEROMOTOCO,Hero MotoCorp Ltd.,Automobile and Auto Components
@@ -586,7 +586,6 @@ HCC,Hindustan Construction Co. Ltd.,Construction
 IFBIND,IFB Industries Ltd.,Consumer Durables
 IIFLCAPS,IIFL Capital Services Ltd.,Financial Services
 INDGN,Indegene Ltd.,Healthcare
-INDIAGLYCO,India Glycols Ltd.,Fast Moving Consumer Goods
 IMFA,Indian Metals & Ferro Alloys Ltd.,Metals & Mining
 INDIGOPNTS,Indigo Paints Ltd.,Consumer Durables
 ICIL,Indo Count Industries Ltd.,Textiles
@@ -627,6 +626,7 @@ MARKSANS,Marksans Pharma Ltd.,Healthcare
 MASTEK,Mastek Ltd.,Information Technology
 MEDPLUS,Medplus Health Services Ltd.,Consumer Services
 METROPOLIS,Metropolis Healthcare Ltd.,Healthcare
+MILKYMIST,Milky Mist Dairy Food Ltd.,Fast Moving Consumer Goods
 MIDHANI,Mishra Dhatu Nigam Ltd.,Capital Goods
 BECTORFOOD,Mrs. Bectors Food Specialities Ltd.,Fast Moving Consumer Goods
 NEOGEN,NEOGEN CHEMICALS LTD.,Chemicals
@@ -750,3 +750,5 @@ WELENT,Welspun Enterprises Ltd.,Construction
 WESTLIFE,Westlife Foodworld Ltd.,Consumer Services
 YATHARTH,Yatharth Hospital & Trauma Care Services Ltd.,Healthcare
 ZAGGLE,Zaggle Prepaid Ocean Services Ltd.,Information Technology
+HEGAM,HEG Advanced Materials Ltd.,Capital Goods
+INDIAGLYCO,India Glycols Ltd.,Fast Moving Consumer Goods
