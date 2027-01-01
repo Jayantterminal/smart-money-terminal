@@ -361,7 +361,7 @@ def pct_table(hist: pd.DataFrame, m: pd.DataFrame):
 
 def _quadrant(x, ch) -> str:
     if pd.isna(x):
-        return "Lagging"
+        return "No data"
     if pd.isna(ch):                                         # only one fortnight uploaded so far: sign of the flow only
         return "Leading" if x >= 0 else "Lagging"
     if x >= 0 and ch >= 0: return "Leading"
@@ -375,6 +375,7 @@ def rotation(hist: pd.DataFrame, window: int = 4) -> pd.DataFrame:
     are the same as % of the sector's AUC. When AUC is available (Basis == 'pct') the quadrant uses the percentages, so a
     big sector does not look 'Leading' just because it is big; otherwise it uses the amounts."""
     m = flows_table(hist)
+    m = m[[str(i).strip().lower() not in NON_SECTORS for i in m.index]] if not m.empty else m
     if m.empty or m.shape[1] == 0:
         return pd.DataFrame()
     cols = list(m.columns)
@@ -578,3 +579,62 @@ def nsdl_long(parsed: dict, category: str = "Equity", skip_non_sectors: bool = T
     if not out:
         return pd.DataFrame(columns=HISTORY_COLS)
     return pd.DataFrame(out).groupby(["Fortnight", "Sector", "Kind"], as_index=False)["Value"].sum()[HISTORY_COLS]
+
+
+# ----------------------------------------------------------------------------- files dropped into data/nsdl/
+FOLDER = "nsdl"
+
+
+def _rows_from_file(path: str) -> pd.DataFrame:
+    """Equity rows from one NSDL sector report (or a saved-history CSV). Empty frame if it is neither."""
+    for raw in read_raw_sheets(path).values():
+        parsed = parse_nsdl(raw)
+        if parsed:
+            rows = nsdl_long(parsed, "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0])
+            if not rows.empty:
+                return rows
+        tbl, _above = table_from_raw(raw)
+        if not tbl.empty and is_history_csv(tbl):
+            rows = tbl[HISTORY_COLS].copy()
+            rows["Value"] = pd.to_numeric(rows["Value"], errors="coerce")
+            rows["Fortnight"] = rows["Fortnight"].map(parse_date).dt.strftime("%Y-%m-%d")
+            return rows.dropna(subset=["Fortnight", "Value"])
+    return pd.DataFrame(columns=HISTORY_COLS)
+
+
+def load_with_folder(data_dir: str):
+    """(history, files read, problems). The saved history plus every file in data/nsdl/. Nothing is written,
+    so deleting a wrong file from GitHub undoes it. Where two files cover a fortnight, the newer report wins."""
+    hist, used, bad, parts = load_history(data_dir), [], [], []
+    folder = os.path.join(data_dir, FOLDER)
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    for name in names:
+        if not name.lower().endswith((".xlsx", ".xlsm", ".xls", ".csv")):
+            continue
+        try:
+            rows = _rows_from_file(os.path.join(folder, name))
+        except Exception as ex:
+            bad.append(f"{name} (cannot read: {ex})")
+            continue
+        if rows.empty:
+            bad.append(f"{name} (not an NSDL sector report)")
+            continue
+        parts.append((rows["Fortnight"].max(), name, rows))
+        used.append(name)
+    for _last, _name, rows in sorted(parts, key=lambda p: p[:2]):
+        hist = merge_history(hist, rows)
+    return hist, used, bad
+
+
+def missing_fortnights(dates) -> list:
+    """NSDL fortnights end on the 15th and on the last day of a month: which ones are absent between first and last?"""
+    have = sorted(pd.Timestamp(d) for d in dates)
+    if len(have) < 2:
+        return []
+    got = {(d.year, d.month, d.day <= 15) for d in have}
+    out = []
+    for m in pd.period_range(have[0], have[-1], freq="M"):
+        for first_half, end in ((True, m.start_time + pd.Timedelta(days=14)), (False, m.end_time.normalize())):
+            if have[0] < end < have[-1] and (m.year, m.month, first_half) not in got:
+                out.append(end.strftime("%Y-%m-%d"))
+    return out

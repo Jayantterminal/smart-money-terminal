@@ -3,11 +3,7 @@ ui_utils.py - pure helpers for app.py (no Streamlit import, so they can be unit-
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import math
-import secrets
-import time
 from urllib.parse import quote
 
 import numpy as np
@@ -168,58 +164,3 @@ def position_size(capital: float, risk_pct: float, entry: float, sl: float, max_
     if qty == 0:
         res["error"] = "Capital is too small for even one share at this risk."
     return res
-
-
-# ----------------------------------------------------------------------------- password
-_PBKDF2 = "pbkdf2_sha256"
-
-
-def make_password_hash(password: str, iterations: int = 200_000, salt: bytes | None = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
-    return f"{_PBKDF2}${iterations}${salt.hex()}${dk.hex()}"
-
-
-def verify_password(entered: str, plain: str = "", hashed: str = "") -> bool:
-    """Prefers a stored hash (APP_PASSWORD_HASH) over a plain APP_PASSWORD. Constant-time comparison."""
-    entered = entered or ""
-    if hashed:
-        try:
-            scheme, it, salt_hex, h_hex = hashed.split("$")
-            if scheme != _PBKDF2:
-                return False
-            dk = hashlib.pbkdf2_hmac("sha256", entered.encode(), bytes.fromhex(salt_hex), int(it))
-            return hmac.compare_digest(dk.hex(), h_hex)
-        except Exception:
-            return False
-    if plain:
-        return hmac.compare_digest(entered.encode(), plain.encode())
-    return False
-
-
-class LoginGuard:
-    """Soft lockout: after `max_fails` wrong passwords in a row the gate is closed for `base_lock` seconds,
-    doubling on every further failure (cap `max_lock`). One success resets it. The state is process-wide
-    (the app keeps one instance), so opening a fresh browser tab does not reset the counter."""
-
-    def __init__(self, max_fails: int = 5, base_lock: int = 30, max_lock: int = 900):
-        self.max_fails, self.base_lock, self.max_lock = max_fails, base_lock, max_lock
-        self.fails = 0
-        self.locked_until = 0.0
-
-    def seconds_locked(self, now: float | None = None) -> int:
-        now = time.time() if now is None else now
-        return max(0, int(math.ceil(self.locked_until - now)))
-
-    def fail(self, now: float | None = None) -> int:
-        now = time.time() if now is None else now
-        self.fails += 1
-        if self.fails >= self.max_fails:
-            lock = min(self.max_lock, self.base_lock * 2 ** (self.fails - self.max_fails))
-            self.locked_until = now + lock
-            return int(lock)
-        return 0
-
-    def ok(self) -> None:
-        self.fails = 0
-        self.locked_until = 0.0

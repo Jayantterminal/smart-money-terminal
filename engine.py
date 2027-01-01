@@ -392,7 +392,7 @@ def _split_ratio(g):
     for i in range(1, len(g)):
         if close[i - 1] > 0 and prev_close[i] > 0:
             x = prev_close[i] / close[i - 1]
-            if (1.5 <= x <= 25.0) or (0.04 <= x <= 0.67):
+            if (1.5 <= x <= 25.0) or (0.04 <= x <= 0.85):
                 r[i] = x
     return r
 
@@ -769,6 +769,7 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
 
         wide_range = rng_pct > 40
         pf = []
+        if is_new_listing: pf.append("new_listing")
         if setup == "Breakdown": pf.append("breakdown")
         if wide_range: pf.append("wide_range")
         if risk_pct > PLAN_MAX_RISK_PCT: pf.append("risk_too_wide")
@@ -885,6 +886,11 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
         if price < sma20 * 0.98 or dist_low < 2: gf.append("falling_knife")
         if np.isfinite(sma50) and price < sma50 * 0.95: gf.append("below_50dma")
 
+        if is_new_listing:                                   # not enough sessions: say "no data", not 0
+            entry_status, entry_zone, plan_status = "-", "-", "Recently listed: no trade plan yet."
+            if n < 21: ret_1m = float("nan")
+            if n < 6: ret_1w = float("nan")
+
         rows.append({
             "Symbol": sym, "Sector": sector_map.get(sym, "Unknown"),
             "Price": round(price, 2), "Chg_Pct": round(chg_pct, 2),
@@ -918,7 +924,7 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
             "SL": round(sl, 2), "Risk_Pct": round(risk_pct, 2),
             "T1": round(t1, 2), "T2": round(t2, 2), "T3": round(t3, 2),
             "Plan_Status": plan_status, "Avg_Turnover_Cr": round(turnover_cr, 2),
-            "Ret_1W": round(ret_1w, 2), "Ret_1M": round(ret_1m, 2),
+            "Ret_1W": round(ret_1w, 2), "Ret_1M": round(ret_1m, 2),  # NaN = not available
             "Ret_3M": round(ret_3m, 2) if np.isfinite(ret_3m) else np.nan,
             "Turnover_1M_Cr": round(to_1m, 2),
             "Turnover_3M_Cr": round(to_3m, 2),

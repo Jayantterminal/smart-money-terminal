@@ -77,26 +77,8 @@ def test_position_size_errors():
     assert tiny["ok"] and tiny["qty"] == 0 and tiny["error"]
 
 
-def test_password_hash_roundtrip_and_plain():
-    h = U.make_password_hash("s3cret!", iterations=1000)
-    assert h.startswith("pbkdf2_sha256$1000$")
-    assert U.verify_password("s3cret!", hashed=h)
-    assert not U.verify_password("s3cret", hashed=h)
-    assert not U.verify_password("s3cret!", hashed="garbage")
-    assert U.verify_password("abc", plain="abc") and not U.verify_password("abd", plain="abc")
-    assert not U.verify_password("", plain="") and not U.verify_password("x")
-    # a stored hash wins over a plain password
-    assert not U.verify_password("plain", plain="plain", hashed=h)
 
 
-def test_login_guard_locks_and_backs_off():
-    g = U.LoginGuard(max_fails=3, base_lock=10, max_lock=40)
-    assert g.fail(0) == 0 and g.fail(0) == 0
-    assert g.fail(0) == 10 and g.seconds_locked(5) == 5
-    assert g.seconds_locked(11) == 0
-    assert g.fail(11) == 20 and g.fail(40) == 40 and g.fail(100) == 40   # doubles, then capped
-    g.ok()
-    assert g.seconds_locked(0) == 0 and g.fails == 0
 
 
 def test_clicked_row_reads_cell_or_row_from_dict_or_object():

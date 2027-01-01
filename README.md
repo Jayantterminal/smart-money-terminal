@@ -26,9 +26,7 @@ Set `SMT_LIVE=1` to force the live path.
 1. `pip install -r requirements.txt` (Streamlit is pinned; see the note in the file before upgrading).
 2. Run once: `python daily_job.py --no-telegram`, then `streamlit run app.py`.
 3. Deploy: `.github/workflows/bhavcopy.yml` runs the daily job and commits the whole `data/` folder.
-4. Optional secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` (alerts), `APP_PASSWORD` or, better,
-   `APP_PASSWORD_HASH` (create with `python make_password_hash.py`). Five wrong passwords lock the gate for 30 s,
-   doubling on each further miss.
+4. Optional secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` (alerts). The app has no password: anyone with the link can open it.
 
 ## Scheduling
 GitHub starts scheduled jobs late, sometimes by over an hour. The example workflow has two cron entries and the job
@@ -46,7 +44,7 @@ year looks incomplete.
 
 ## Tests
 `python -m pytest tests -q` - synthetic data only, no network. They cover the engine plan rules, tier explanations,
-holidays, snapshot save/load, the full daily job, helpers (formatting, position size, password, lockout), and run
+holidays, snapshot save/load, the full daily job, helpers (formatting, position size), and run
 `app.py` page by page against a fake Streamlit (this catches Python errors, not visual problems).
 
 ## Known limits
@@ -59,12 +57,11 @@ holidays, snapshot save/load, the full daily job, helpers (formatting, position 
 `extdata.py` reads public pages/endpoints of Screener.in, TradingView and Tickertape for the stock you open. They are
 unofficial and can change or block cloud servers; the app then shows only the links. Keep use light (it is cached).
 
-## Sector rotation from the NSE fortnightly Excel (v20)
-Sectors page -> *Upload NSE fortnightly sector data*. The NSDL FPI sector-wise report is recognised automatically (pick the
-category, default Equity, and press **Save to history**); any other simple table lets you confirm the sector column / value
-column / fortnight date first. Do this every fortnight; the rotation (and the "Leading Sectors" screen) is
-rebuilt from all saved fortnights. The history lives in `data/fortnightly_flows.csv`: download it from the same box now and
-then (or commit it to the repo) because a hosted server's disk is not permanent. Uploading that CSV restores it.
+## Fortnightly FPI sector data
+
+On GitHub open `data/nsdl/`, then *Add file > Upload files*, and upload the NSDL FPI fortnightly sector-wise Excel.
+The app reads every file there together with `data/fortnightly_flows.csv` (the newer report wins where they overlap).
+Delete a file to undo it. Nothing can be uploaded, changed or removed from the app itself.
 
 ## Project layout (v26)
 

@@ -31,7 +31,6 @@ import alt_data as A
 import extdata as X
 import news as NW
 import footprint as FP
-import ghsync as GH
 import fortnightly as FN
 import market as M
 import nse_holidays as H
@@ -69,12 +68,6 @@ def c_ok(msg): _callout(msg, "ok")
 def c_bad(msg): _callout(msg, "bad")
 
 
-# --------------------------------------------------------------------------- password gate
-@st.cache_resource
-def _login_guard():
-    return U.LoginGuard()          # one per server process: a new browser tab does not reset the counter
-
-
 def _secret(name):
     v = os.environ.get(name, "")
     if not v:
@@ -84,31 +77,6 @@ def _secret(name):
             v = ""
     return v
 
-
-def _password_gate():
-    """APP_PASSWORD_HASH (pbkdf2, see make_password_hash.py) is preferred over a plain APP_PASSWORD.
-    Five wrong tries in a row lock the gate for 30 s, doubling each further miss (max 15 min)."""
-    plain, hashed = _secret("APP_PASSWORD"), _secret("APP_PASSWORD_HASH")
-    if not (plain or hashed) or st.session_state.get("_auth_ok"):
-        return
-    guard = _login_guard()
-    wait = guard.seconds_locked()
-    if wait:
-        st.error(f"Too many wrong attempts. Try again in {wait} s.")
-        st.stop()
-    entered = st.text_input("Password", type="password")
-    if entered:
-        if U.verify_password(entered, plain, hashed):
-            guard.ok()
-            st.session_state["_auth_ok"] = True
-            st.rerun()
-        else:
-            lock = guard.fail()
-            st.error("Wrong password." + (f" Locked for {lock} s." if lock else ""))
-    st.stop()
-
-
-_password_gate()
 
 # Streamlit's dark theme turns every table black (tables are drawn on a canvas and ignore our CSS).
 def _reset_saved_theme():
@@ -193,12 +161,6 @@ def nifty_daily():
         return M.fetch_index("^NSEI", "2y")
     except Exception:
         return pd.DataFrame(columns=["Date", "Close"])
-
-
-@st.cache_data(ttl=900, show_spinner=False)
-def nifty_latest(_saved, saved_key):
-    """The snapshot's Nifty can lag the market, so bring it up to the last completed session."""
-    return M.latest(_saved, nifty_daily(), E.now_ist())
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -286,13 +248,59 @@ D = load()
 hist, scr, info, fetched = D["hist"], D["scr"], D["info"], D["fetched"]
 deals, fiidii, insider, breadth = D["deals"], D["fiidii"], D["insider"], D["breadth"]
 nifty_snap, outcomes, stats, bh10, nifty_df, META = D["nifty_snap"], D["outcomes"], D["stats"], D["bh10"], D["nifty"], D["meta"]
-try:
-    _nf = nifty_latest(nifty_df, str(META.get("run_at_ist", fetched)))
-    _ns = M.snapshot(_nf)
-    if _ns:
-        nifty_df, nifty_snap = _nf, _ns
-except Exception:
-    pass                                       # keep the snapshot's Nifty
+
+
+@st.cache_data(ttl=1800, show_spinner="Loading indices...")
+def _index_history():
+    c = M.fetch_index_closes([x[1] for x in M.INDEXES])
+    if c.empty:
+        raise RuntimeError("no index data")          # an empty answer is never cached
+    return c
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _index_live():
+    c = M.live_closes([x[1] for x in M.INDEXES])
+    if c.empty:
+        raise RuntimeError("no live data")
+    return c
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def index_closes():
+    """2 years of closes with the latest price on top (refreshed every minute)."""
+    try:
+        hist_c = _index_history()
+    except Exception:
+        hist_c = pd.DataFrame()
+    try:
+        live = _index_live()
+    except Exception:
+        live = pd.DataFrame()
+    return M.overlay(hist_c, live)
+
+
+def current_nifty():
+    """(series, summary) of the Nifty: live where possible, else what the daily job saved."""
+    try:
+        c = index_closes()
+        series = pd.DataFrame(columns=["Date", "Close"])
+        if "^NSEI" in c.columns:
+            s_ = c["^NSEI"].dropna()
+            series = pd.DataFrame({"Date": s_.index, "Close": s_.values})
+        if not nifty_df.empty:
+            saved = nifty_df[["Date", "Close"]].assign(Date=pd.to_datetime(nifty_df["Date"]))
+            series = (pd.concat([saved, series]).drop_duplicates("Date", keep="last")
+                      .sort_values("Date").reset_index(drop=True))
+        snap_ = M.snapshot(series)
+        if snap_:
+            return series, snap_
+    except Exception:
+        pass
+    return nifty_df, nifty_snap
+
+
+nifty_df, nifty_snap = current_nifty()
 if hist.empty or scr.empty:
     st.error("NSE data could not be loaded. NSE may be blocking this server "
              f"(errors: {info.get('errors', '-')}). Try again in a few minutes.")
@@ -378,22 +386,27 @@ with bar_up:
     up_slot = _ic.container()
 msg_slot = st.container()
 
-_b_eng = stats.get("breadth50")
-chip_items = [("Market regime", regime,
-               f"{_b_eng:.0f}% of liquid stocks above 50 DMA" if _b_eng is not None else "Used by the signal engine",
-               "g" if regime == "Bullish" else "r" if regime == "Bearish" else "y")]
-if nifty_snap:
-    chip_items.append((f"Nifty 50 ({NIFTY_DAY:%d %b} close)" if NIFTY_DAY is not None else "Nifty 50",
-                       f"{nifty_snap['price']:,.0f}", f"{nifty_snap.get('chg_1d', 0):+.2f}% that day",
-                       "g" if nifty_snap.get("chg_1d", 0) >= 0 else "r"))
-if breadth:
-    b50 = breadth.get("breadth_pct_50", 0) or 0
-    chip_items.append(("All stocks above 50 DMA", f"{b50:.0f}%", f"20 DMA: {breadth.get('breadth_pct_20', 0):.0f}%",
-                       "g" if b50 >= 55 else "r" if b50 < 40 else "y"))
-chip_items.append(("Data", "Healthy" if _healthy else "Check",
-                   f"{info.get('days', 0)} sessions · delivery {info.get('delivery_cov', 0)}%",
-                   "g" if _healthy else "r"))
-chips(chip_items)
+@st.fragment(run_every=60)
+def _header_cards():
+    _b_eng = stats.get("breadth50")
+    chip_items = [("Market regime", regime,
+                   f"{_b_eng:.0f}% of liquid stocks above 50 DMA" if _b_eng is not None else "Used by the signal engine",
+                   "g" if regime == "Bullish" else "r" if regime == "Bearish" else "y")]
+    _, ns = current_nifty()
+    if ns:
+        chip_items.append((f"Nifty 50 ({pd.Timestamp(ns['asof']):%d %b})", f"{ns['price']:,.0f}",
+                           f"{ns.get('chg_1d', 0):+.2f}% that day", "g" if ns.get("chg_1d", 0) >= 0 else "r"))
+    if breadth:
+        b50 = breadth.get("breadth_pct_50", 0) or 0
+        chip_items.append(("All stocks above 50 DMA", f"{b50:.0f}%", f"20 DMA: {breadth.get('breadth_pct_20', 0):.0f}%",
+                           "g" if b50 >= 55 else "r" if b50 < 40 else "y"))
+    chip_items.append(("Data", "Healthy" if _healthy else "Check",
+                       f"{info.get('days', 0)} sessions · delivery {info.get('delivery_cov', 0)}%",
+                       "g" if _healthy else "r"))
+    chips(chip_items)
+
+
+_header_cards()
 
 _notes = []
 if NIFTY_STALE:
@@ -422,6 +435,8 @@ if info.get("errors"):
     _notes.append(f"{info['errors']} day(s) of NSE data failed to download - refresh to retry.")
 if info.get("days", 0) < 40:
     _notes.append(f"Only {info['days']} sessions loaded - 3-month comparisons are weak.")
+if META.get("deals_failed"):
+    _notes.append("Bulk/block deals could not be downloaded in the last run, so deal figures are missing.")
 if DEALS_STALE:
     _notes.append(f"Bulk/block deals are not today's (last: {DEALS_DATE}).")
 try:
@@ -614,6 +629,7 @@ PLAN_FAIL_TXT = {
     "risk_too_wide": f"stop would be more than {E.PLAN_MAX_RISK_PCT:.0f}% away",
     "resistance_near": "resistance is too close to the first target",
     "rr_low": f"reward:risk after costs is below {E.PLAN_MIN_RR_NET}",
+    "new_listing": "recently listed, not enough history",
 }
 
 
@@ -810,7 +826,13 @@ def render_detail(sym, k):
         st.link_button("Tickertape", tt_url, use_container_width=True)
     _about_block(sym, _co, str(G("Sector", "")), ext)
     if G("Is_New_Listing", False):
-        c_warn(f"Recently listed - only {len(g)} sessions of history, so 1M vs 3M comparisons are weak.")
+        c_warn(f"Recently listed - only {len(g)} sessions of history. No score, signal or trade plan yet.")
+        chips([("Last price", f"₹{r.Price:,.2f}", f"{r.Chg_Pct:+.2f}% that day", "g" if r.Chg_Pct >= 0 else "r")])
+        show_df(g.iloc[::-1][["Date", "OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE"]]
+                .assign(Date=lambda d: pd.to_datetime(d.Date).dt.strftime("%d %b %Y"))
+                .rename(columns={"OPEN_PRICE": "Open", "HIGH_PRICE": "High", "LOW_PRICE": "Low", "CLOSE_PRICE": "Close"}),
+                hide_index=True)
+        return
     if G("Has_Split_Adjust", False):
         c_warn("Split/bonus detected - prices and quantities are auto-adjusted. Verify ratios.")
     if G("Wide_Range", False):
@@ -1000,7 +1022,8 @@ def _market_caps():
 @st.cache_data(ttl=3600, show_spinner=False)
 def _footprint_cached(asof_s, log_mt):
     log = FP.load_deals_log(os.path.join(E.DATA_DIR, FP.DEALS_LOG))
-    fp = FP.build_footprint(scr, hist, log, insider, asof_s)
+    old = scr[~scr.Is_New_Listing.astype(bool)] if "Is_New_Listing" in scr.columns else scr
+    fp = FP.build_footprint(old, hist, log, insider, asof_s)
     if not fp.empty:
         fp["Fp_Rank"] = fp["Signals"] + fp["Net_Deliv_Cr"].rank(pct=True).fillna(0) * 0.99
     return fp
@@ -1185,12 +1208,26 @@ QCHIP = {"Leading": "g", "Improving": "g", "Weakening": "y", "Lagging": "r"}
 SRC_EXCEL, SRC_DELIV = "Fortnightly Excel", "Delivery data"
 
 
-def fn_history():
-    """Saved fortnightly uploads (data/fortnightly_flows.csv). Empty frame if nothing was uploaded yet."""
+@st.cache_data(ttl=60, show_spinner=False)
+def _load_fortnights(data_dir, stamp):
+    return FN.load_with_folder(data_dir)
+
+
+def _fortnight_data():
+    """(history, files read, problems): data/fortnightly_flows.csv plus every file in data/nsdl/."""
     try:
-        return FN.load_history(E.DATA_DIR)
-    except Exception:
-        return pd.DataFrame(columns=FN.HISTORY_COLS)
+        paths = [FN.history_path(E.DATA_DIR)]
+        folder = os.path.join(E.DATA_DIR, FN.FOLDER)
+        if os.path.isdir(folder):
+            paths += [os.path.join(folder, n) for n in sorted(os.listdir(folder))]
+        stamp = tuple((p, os.path.getmtime(p)) for p in paths if os.path.exists(p))
+        return _load_fortnights(E.DATA_DIR, stamp)
+    except Exception as ex:
+        return pd.DataFrame(columns=FN.HISTORY_COLS), [], [str(ex)]
+
+
+def fn_history():
+    return _fortnight_data()[0]
 
 
 def rotation_source():
@@ -1375,9 +1412,9 @@ def _sectors_excel():
     _age = (pd.Timestamp(asof) - _latest).days
     if _age > 25:
         c_warn(f"The newest FPI fortnight in your history ended {_age} days ago ({_latest:%d %b %Y}). NSDL has published newer "
-               "reports: upload them below, otherwise this rotation is out of date.")
+               "reports: add them to data/nsdl on GitHub, otherwise this rotation is out of date.")
     if n_fn < 2:
-        c_note("Only one fortnight uploaded: sectors are split by the sign of the flow. Upload the next fortnight to see "
+        c_note("Only one fortnight so far: sectors are split by the sign of the flow. Add the next fortnight to see "
                "Improving and Weakening sectors.")
     try:
         _flow_heatmap(fn_history(), "sec_heat_fn")
@@ -1421,66 +1458,12 @@ def _sectors_excel():
             _sector_footprint(u, groups[u], "sec")
 
 
-def _gh_creds():
-    try:
-        return st.secrets["GITHUB_REPO"], st.secrets["GITHUB_TOKEN"]
-    except Exception:
-        return None
-
-
-@st.cache_resource(show_spinner=False)
-def _gh_pull_once(repo, _token):
-    GH.pull(E.DATA_DIR, repo, _token)
-    return True
-
-
-def _gh_load():
-    c = _gh_creds()
-    if c:
-        try:
-            _gh_pull_once(*c)
-            st.session_state.pop("gh_pull_failed", None)
-        except Exception as ex:
-            st.session_state["gh_pull_failed"] = True
-            c_warn(f"Could not load saved history from GitHub: {ex}")
-
-
-def _gh_store():
-    """Copy the saved history to the repo; the outcome is shown after the rerun."""
-    c = _gh_creds()
-    if not c:
-        st.session_state["fn_gh"] = "GitHub save is not set up, so this data will be lost when the app restarts."
-        return
-    if st.session_state.get("gh_pull_failed"):
-        st.session_state["fn_gh"] = ("Saved in the app only. The GitHub history could not be loaded, so it was not "
-                                     "overwritten. Download the CSV, reload, and upload again.")
-        return
-    try:
-        GH.push(E.DATA_DIR, *c)
-    except Exception as ex:
-        st.session_state["fn_gh"] = f"Saved in the app, but the GitHub save failed: {ex}"
-
-
-def _commit_history(long, hist_):
-    """Save, never overwriting a locked fortnight; stamp the date of newly added ones. Returns the rows written."""
-    today, stamps = date.today(), FN.load_stamps(E.DATA_DIR)
-    ok = FN.unlocked_rows(hist_, long, stamps, today)
-    if ok.empty:
-        return ok
-    for f_ in set(FN.fortnights(ok)) - set(FN.fortnights(hist_)):
-        stamps[f_] = today.isoformat()
-    FN.save_history(E.DATA_DIR, FN.merge_history(hist_, ok))
-    FN.save_stamps(E.DATA_DIR, stamps)
-    _gh_store()
-    return ok
-
-
 def _fortnight_table():
     """Every saved fortnight, sector-wise, oldest on the left and newest on the right. Sectors whose inflow rose
     in each of the last 3 fortnights are highlighted. Total row at the bottom."""
     m = FN.flows_table(fn_history())
     if m.empty:
-        c_note("No fortnight saved yet. Use the ⟳ button at the top right to add the NSDL file.")
+        c_note("No fortnight yet. Add the NSDL file to the data/nsdl folder on GitHub.")
         return
     m = m.drop(["Sovereign", "Others"], errors="ignore")    # not stock sectors
     last = m.iloc[:, -3:]
@@ -1540,167 +1523,19 @@ def _sector_history(u):
                 unsafe_allow_html=True)
 
 
-def _fortnight_save_ui(long, hist_, auto=True):
-    """Save as soon as the file is read; hand-picked columns (auto=False) need one click. The uploader is then emptied."""
-    if not auto and not st.button("Save", key="fn_save"):
-        return
-    done = _commit_history(long, hist_)
-    st.session_state["fn_msg"] = (f"Saved {len(done)} rows. {len(long) - len(done)} rows skipped because "
-                                  "their fortnight is locked.")
-    st.session_state["fn_up_n"] = st.session_state.get("fn_up_n", 0) + 1
-    st.session_state["_rot_src_next"] = SRC_EXCEL
-    st.rerun()
-
-
-def _fortnight_import(up, hist_):
-    """Read the uploaded file, let the user confirm the guessed columns / date, then save into the history."""
-    try:
-        sheets = FN.read_raw_sheets(up)
-    except Exception as ex:
-        c_bad(f"Could not read this file ({ex}). An old .xls file: open it in Excel and save as .xlsx.")
-        return
-    if not sheets:
-        c_warn("The file looks empty.")
-        return
-    names = list(sheets)
-    sheet = st.selectbox("Sheet", names, key="fn_sheet") if len(names) > 1 else names[0]
-    parsed = FN.parse_nsdl(sheets[sheet])
-    if parsed:                                           # the NSDL FPI fortnightly sector-wise report
-        c_note("Recognised the NSDL FPI fortnightly sector-wise report: " + FN.nsdl_describe(parsed))
-        # the saved history is Equity only; the file is saved as soon as it is read, so no category picker
-        cat = "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0]
-        long = FN.nsdl_long(parsed, cat)
-        if long.empty:
-            c_warn("No numbers found for this category.")
-            return
-        st.caption("Values are in ₹ Cr. Sovereign and Others are left out (they are not stock sectors). "
-                   "Uploading an overlapping file later is safe: the same fortnight is replaced, not added twice.")
-        _fortnight_save_ui(long, hist_)
-        return
-    tbl, above = FN.table_from_raw(sheets[sheet])
-    if tbl.empty:
-        c_warn("No table found in this sheet. Try another sheet.")
-        return
-    if FN.is_history_csv(tbl):
-        st.markdown(f"This is a saved history file ({len(tbl)} rows).")
-        if st.button("Restore this history", key="fn_restore"):
-            new = tbl[FN.HISTORY_COLS].copy()
-            new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
-            new["Fortnight"] = new["Fortnight"].map(FN.parse_date).dt.strftime("%Y-%m-%d")
-            new = new.dropna(subset=["Fortnight", "Value"])
-            done = _commit_history(new, hist_)
-            st.session_state["fn_msg"] = f"Restored {len(done)} rows, {len(new) - len(done)} skipped (locked fortnight)."
-            st.rerun()
-        return
-    g = FN.guess_columns(tbl)
-    cols = list(tbl.columns)
-    sector_col = st.selectbox("Sector column", cols, index=cols.index(g["sector"]) if g["sector"] in cols else 0, key="fn_sec")
-    wide, value_col, fortnight = g["wide"], None, None
-    if wide:
-        st.markdown("Found one column per fortnight: " + ", ".join(pd.Timestamp(d).strftime("%d %b %Y") for d in wide.values()))
-    else:
-        nums = FN.numeric_columns(tbl) or cols
-        value_col = st.selectbox("Value column (net buy / sell)", nums,
-                                 index=nums.index(g["value"]) if g["value"] in nums else 0, key="fn_val")
-        guess = FN.guess_fortnight(above, sheet, getattr(up, "name", ""))
-        fortnight = st.date_input("Fortnight ending", value=(guess or pd.Timestamp(asof)).date(), key="fn_date")
-    kind_lbl = st.radio("The numbers are", ["Net buy / sell in that fortnight",
-                                            "Total holding value (flow = change from the previous fortnight)"],
-                        index=0 if g["kind"] == "flow" else 1, key="fn_kind")
-    kind = "flow" if str(kind_lbl).startswith("Net") else "holding"
-    long = FN.build_long(tbl, sector_col, value_col, pd.Timestamp(fortnight) if fortnight else None, wide or None, kind)
-    if long.empty:
-        c_warn("No numbers found with these column choices. Pick another sector / value column.")
-        return
-    _fortnight_save_ui(long, hist_, auto=False)
-
-
-def _fortnight_batch(ups, hist_):
-    """Several files at once: every NSDL report (Equity) and saved-history CSV is combined into one preview + one Save."""
-    parts, skipped = [], []
-    for u in ups:
-        try:
-            sheets = FN.read_raw_sheets(u)
-        except Exception as ex:
-            skipped.append(f"{getattr(u, 'name', 'file')} (cannot read: {ex})")
-            continue
-        got = False
-        for _n, raw in sheets.items():
-            parsed = FN.parse_nsdl(raw)
-            if parsed:
-                cat = "Equity" if "Equity" in parsed["cats"] else list(parsed["cats"])[0]
-                lg = FN.nsdl_long(parsed, cat)
-                if not lg.empty:
-                    parts.append(lg)
-                    got = True
-                    break
-            tbl, _above = FN.table_from_raw(raw)
-            if not tbl.empty and FN.is_history_csv(tbl):
-                new = tbl[FN.HISTORY_COLS].copy()
-                new["Value"] = pd.to_numeric(new["Value"], errors="coerce")
-                new["Fortnight"] = new["Fortnight"].map(FN.parse_date).dt.strftime("%Y-%m-%d")
-                parts.append(new.dropna(subset=["Fortnight", "Value"]))
-                got = True
-                break
-        if not got:
-            skipped.append(f"{getattr(u, 'name', 'file')} (not an NSDL sector report - upload it alone to pick columns)")
-    if skipped:
-        c_warn("Skipped: " + "; ".join(skipped))
-    if not parts:
-        return
-    parts.sort(key=lambda q: q["Fortnight"].max())      # a newer report's revised figure wins, whatever the pick order
-    long = parts[0]
-    for q in parts[1:]:
-        long = FN.merge_history(long, q)
-    c_note(f"{len(parts)} of {len(ups)} files read (NSDL Equity, ₹ Cr). Same fortnight in two files is replaced, not added twice.")
-    _fortnight_save_ui(long, hist_)
-
-
-def _fortnight_msgs():
-    """Save result and GitHub warnings, shown full width under the top bar."""
-    _msg = st.session_state.pop("fn_msg", None)
-    if _msg:
-        c_ok(_msg)
-    _gh = st.session_state.pop("fn_gh", None) or (None if _gh_creds() else
-                                                  "GitHub save is not set up: uploads are lost on restart.")
-    if _gh:
-        c_warn(_gh)
-
-
 def _fortnight_panel():
-    """Upload box + saved-fortnight manager (remove / download)."""
-    hist_ = fn_history()
-    fns = FN.fortnights(hist_)
-    with st.popover("", icon=":material/sync:", help="Upload fortnightly NSDL file"):
-        st.caption("Upload the file every fortnight. Each upload is added to the history and the sector rotation above is "
-                   "rebuilt from all saved fortnights. The app guesses the sector and value columns and the date; "
-                   "NSDL reports are saved automatically.")
-        up = st.file_uploader("Fortnightly file(s) - you can select several at once", type=["xlsx", "xlsm", "xls", "csv"],
-                              key=f"fn_file_{st.session_state.get('fn_up_n', 0)}", accept_multiple_files=True)
-        ups = [u for u in (up if isinstance(up, (list, tuple)) else [up]) if u is not None]
-        if len(ups) == 1:
-            _fortnight_import(ups[0], hist_)
-        elif len(ups) > 1:
-            _fortnight_batch(ups, hist_)
+    """How to add files (GitHub only: nobody can change the data from the app) + what has been read."""
+    _h, used, _bad = _fortnight_data()
+    with st.popover("", icon=":material/sync:", help="Fortnightly NSDL files"):
+        st.markdown("Add the NSDL Excel file on GitHub: open the **data/nsdl** folder, then **Add file → Upload files**. "
+                    "To undo a wrong file, delete it there.")
+        fns = FN.fortnights(_h)
+        if used:
+            st.caption("Files read: " + ", ".join(used))
         if fns:
-            st.markdown("**Saved fortnights:** " + ", ".join(fns))
-            stamps = FN.load_stamps(E.DATA_DIR)
-            left = {f_: FN.days_left(stamps, f_, date.today()) for f_ in fns}
-            open_ = [f_ for f_ in fns if left[f_] > 0]
-            c1, c2 = st.columns(2)
-            if open_:
-                drop = c1.multiselect("Remove fortnight(s)", open_, key="fn_drop",
-                                      format_func=lambda f_: f"{f_} ({left[f_]} day(s) left)")
-                if c1.button("Remove selected", key="fn_remove") and drop:
-                    FN.save_history(E.DATA_DIR, FN.drop_fortnights(hist_, drop))
-                    FN.save_stamps(E.DATA_DIR, {k: v for k, v in stamps.items() if k not in drop})
-                    st.session_state["fn_up_n"] = st.session_state.get("fn_up_n", 0) + 1
-                    _gh_store()
-                    st.rerun()
-            c2.download_button("Download saved history (CSV)", hist_.to_csv(index=False).encode(),
+            st.markdown("**Fortnights:** " + ", ".join(fns))
+            st.download_button("Download history (CSV)", _h.to_csv(index=False).encode(),
                                "fortnightly_flows.csv", "text/csv", key="fn_dl")
-            st.caption("The history is stored on the server. If the app restarts it can be lost: download the CSV now and "
-                       "then, to restore it, upload that CSV here or commit it to the repo as data/fortnightly_flows.csv.")
 
 
 def page_sectors(slot):
@@ -1708,6 +1543,12 @@ def page_sectors(slot):
     if _next:
         st.session_state["rot_src"] = _next
     has_fn = len(fn_history()) > 0
+    _h, _used, _bad = _fortnight_data()
+    if _bad:
+        c_warn("Files skipped: " + "; ".join(_bad))
+    _gap = FN.missing_fortnights(FN.fortnights(_h))
+    if _gap:
+        c_warn("Missing fortnight(s): " + ", ".join(_gap) + ". 'Previous' and 'Change' may compare with an older one.")
     _fortnight_table()
     with slot:
         src = st.segmented_control("Rotation source", [SRC_EXCEL, SRC_DELIV], default=rotation_source(),
@@ -1715,7 +1556,7 @@ def page_sectors(slot):
     if src == SRC_EXCEL and has_fn:
         _sectors_excel()
     elif src == SRC_EXCEL:
-        c_note("No fortnightly data saved yet. Upload the first Excel file below.")
+        c_note("No fortnightly data yet. Add the first NSDL Excel file to the data/nsdl folder on GitHub.")
     else:
         _sectors_delivery()
 
@@ -1730,14 +1571,6 @@ def page_stock(slot):
 
 
 # --------------------------------------------------------------------------- Market
-@st.cache_data(ttl=1800, show_spinner="Loading indices...")
-def _index_closes():
-    c = M.fetch_index_closes([x[1] for x in M.INDEXES])
-    if c.empty:
-        raise RuntimeError("no index data")          # an empty answer is never cached
-    return c
-
-
 @st.cache_data(ttl=30, show_spinner=False)
 def _live_quotes():
     return M.live_quotes()
@@ -1757,21 +1590,22 @@ def _live_strip():
                "Yahoo is not an exchange feed and can run late. The table below uses the last close.")
 
 
+@st.fragment(run_every=60)
 def _indices_view():
     _live_strip()
     try:
-        closes = _index_closes().copy()
-        if nifty_df is not None and not nifty_df.empty:      # one Nifty everywhere: the same series as the header
-            own = nifty_df.set_index(pd.to_datetime(nifty_df["Date"]))["Close"].astype(float)
+        closes = index_closes()
+        nf, _ = current_nifty()
+        if nf is not None and not nf.empty:                  # one Nifty everywhere: the same series as the header
+            own = nf.set_index(pd.to_datetime(nf["Date"]))["Close"].astype(float)
             closes = closes.reindex(closes.index.union(own.index))
-            closes["^NSEI"] = own.reindex(closes.index).combine_first(
-                closes["^NSEI"] if "^NSEI" in closes.columns else own.reindex(closes.index))
-        tab = M.index_table(closes, asof)
-        _last = closes[closes.index <= asof]
-        _old = [n for n, sym, *_ in M.INDEXES if sym in _last.columns and _last[sym].last_valid_index() is not None
-                and _last[sym].last_valid_index() < asof.normalize()]
+            closes["^NSEI"] = own.reindex(closes.index)
+        tab = M.index_table(closes)
+        newest = closes.index.max()
+        _old = [n for n, sym, *_ in M.INDEXES if sym in closes.columns and closes[sym].last_valid_index() is not None
+                and closes[sym].last_valid_index() < newest]
         if _old:
-            c_note(f"These indices have no close for {asof:%d %b} yet and show an earlier one: " + ", ".join(_old))
+            c_note(f"Yahoo has no price for {newest:%d %b} yet for these, so they show an earlier one: " + ", ".join(_old))
     except Exception:
         c_warn("Index data could not be loaded right now (Yahoo Finance). Try Reload in a minute.")
         return
@@ -1852,7 +1686,7 @@ def _indices_view():
             cfg[c_] = st.column_config.NumberColumn(cfg[c_].label if hasattr(cfg[c_], "label") else c_, format="%+.2f%%")
     st.dataframe(sty if sty is not None else tab[show], hide_index=True, width="stretch",
                  height=U.table_height(len(tab), max_px=760), column_config=cfg)
-    st.caption(f"Source: Yahoo Finance, closes up to {asof:%d %b %Y}. 50 / 200 DMA use 2 years of closes. An index Yahoo does not provide is simply left out.")
+    st.caption(f"Source: Yahoo Finance, latest prices, refreshed every minute (can run late). Stock delivery flow is up to {asof:%d %b %Y}. 50 / 200 DMA use 2 years of closes. An index Yahoo does not provide is simply left out.")
 
 
 # What to search for, and which words a headline must contain, for each NSDL sector. NSDL's own names are too
@@ -2009,7 +1843,7 @@ def page_market(slot):
             return
         p200 = breadth.get("breadth_pct_200")
         chips([
-            ("Nifty trend", str(breadth.get("nifty_trend", "-")), f"source: {breadth.get('nifty_source', '-')}", ""),
+            ("Nifty trend", str(nifty_snap.get("trend", breadth.get("nifty_trend", "-"))), "latest Nifty", ""),
             ("Above 20 DMA", f"{breadth.get('breadth_pct_20', 0):.0f}%",
              f"{breadth.get('above_20dma', 0)} of {breadth.get('total_20', 0)}", "g" if breadth.get("breadth_pct_20", 0) > 50 else "r"),
             ("Above 50 DMA", f"{breadth.get('breadth_pct_50', 0):.0f}%",
@@ -2108,13 +1942,10 @@ def _track_record():
 
 
 # --------------------------------------------------------------------------- run
-_gh_load()
 if nav == "Stock" and st.session_state.get("_pending"):
     st.session_state["stock_sel"] = st.session_state.pop("_pending")      # shown on the page, not in a popup
 with up_slot:
     _fortnight_panel()
-with msg_slot:
-    _fortnight_msgs()
 if nav == "Screens":
     page_screens(bar_extra)
 elif nav == "Sectors":

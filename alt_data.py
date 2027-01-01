@@ -58,12 +58,14 @@ def _num(x, default=0.0):
 def fetch_bulk_block_deals() -> pd.DataFrame:
     cols = ["Date", "Symbol", "Client", "Buy_Sell", "Qty", "Price", "Value_Cr", "Deal_Type"]
     frames = []
+    got = 0
     for url, typ in (("https://nsearchives.nseindia.com/content/equities/bulk.csv", "Bulk"),
                      ("https://nsearchives.nseindia.com/content/equities/block.csv", "Block")):
         try:
             r = requests.get(url, headers=_HEADERS, timeout=20)
             if r.status_code != 200 or len(r.text) < 50:
                 continue
+            got += 1
             df = pd.read_csv(StringIO(r.text))
             if df.empty:
                 continue
@@ -89,7 +91,9 @@ def fetch_bulk_block_deals() -> pd.DataFrame:
         except Exception:
             continue
     if not frames:
-        return pd.DataFrame(columns=cols)
+        out = pd.DataFrame(columns=cols)
+        out.attrs["failed"] = got == 0
+        return out
     d = pd.concat(frames, ignore_index=True)
     for c in ("Date", "Symbol", "Client", "Buy_Sell", "Qty", "Price"):
         if c not in d.columns:

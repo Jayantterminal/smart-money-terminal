@@ -76,26 +76,31 @@ def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
     return pd.concat([df, pd.DataFrame(rows)], ignore_index=True).sort_values("Date").reset_index(drop=True)
 
 
-def latest(saved: pd.DataFrame, fresh: pd.DataFrame, now) -> pd.DataFrame:
-    """Newest completed Nifty closes: saved snapshot + Yahoo + NSE's daily index file for any recent gap.
-    `now` is the IST time; today's bar is used only after the close (16:00)."""
-    frames = []
-    for df in (saved, fresh):
-        if df is not None and not df.empty:
-            d = df[["Date", "Close"]].copy()
-            d["Date"] = pd.to_datetime(d["Date"])
-            frames.append(d)
-    if not frames:
-        return pd.DataFrame(columns=["Date", "Close"])
-    out = pd.concat(frames).dropna().drop_duplicates("Date", keep="last").sort_values("Date")
-    end = pd.Timestamp(now.date())
-    if now.hour < 16:
-        end -= pd.Timedelta(days=1)
-    out = out[out["Date"] <= end].reset_index(drop=True)
-    if out.empty:
-        return out
-    days = pd.bdate_range(out["Date"].iloc[-1] + pd.Timedelta(days=1), end)
-    return fill_from_nse(out, days, last=7)
+def live_closes(symbols) -> pd.DataFrame:
+    """Latest price of each index: the last few daily bars, with today's newest 5-minute price on top.
+    Columns = Yahoo symbols. Empty frame if Yahoo is unreachable."""
+    daily = fetch_index_closes(symbols, "5d")
+    try:
+        import yfinance as yf
+        df = yf.download(list(symbols), period="1d", interval="5m", auto_adjust=True, progress=False,
+                         threads=True, timeout=8)
+        close = df["Close"].dropna(how="all")
+        if not close.empty:
+            last = close.ffill().iloc[[-1]]
+            last.index = pd.to_datetime(last.index).tz_localize(None).normalize()
+            daily = last.combine_first(daily) if not daily.empty else last
+    except Exception:
+        pass
+    return daily
+
+
+def overlay(history: pd.DataFrame, live: pd.DataFrame) -> pd.DataFrame:
+    """History with newer / fresher values from `live` laid on top."""
+    if live is None or live.empty:
+        return history if history is not None else pd.DataFrame()
+    if history is None or history.empty:
+        return live.sort_index()
+    return live.combine_first(history).sort_index()
 
 
 def snapshot(df: pd.DataFrame, vix: pd.DataFrame | None = None, asof=None) -> dict:
@@ -222,7 +227,8 @@ def fetch_index_closes(symbols, period: str = "2y") -> pd.DataFrame:
     """Daily closes of several indices in one download: columns = Yahoo symbols. Missing ones are simply absent."""
     try:
         import yfinance as yf
-        df = yf.download(list(symbols), period=period, interval="1d", auto_adjust=True, progress=False, threads=True)
+        df = yf.download(list(symbols), period=period, interval="1d", auto_adjust=True, progress=False,
+                         threads=True, timeout=8)
         if df is None or df.empty:
             return pd.DataFrame()
         close = df["Close"] if isinstance(df.columns, pd.MultiIndex) else df[["Close"]].rename(columns={"Close": list(symbols)[0]})

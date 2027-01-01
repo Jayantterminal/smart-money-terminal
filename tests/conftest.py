@@ -63,3 +63,24 @@ def tmp_data(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "UNIVERSE_CSV", str(d / "universe.csv"))
     monkeypatch.setattr(E, "EXCLUSIONS_CSV", str(d / "exclusions.csv"))
     return str(d)
+
+
+@pytest.fixture(autouse=True)
+def _no_yahoo(monkeypatch):
+    """Tests never go to Yahoo or NSE's index files: both answer "nothing" at once."""
+    try:
+        import yfinance as yf
+        monkeypatch.setattr(yf, "download", lambda *a, **k: pd.DataFrame())
+    except ImportError:
+        pass
+    import market as M
+    monkeypatch.setattr(M, "nse_nifty_close", lambda day: float("nan"))
+
+    def _no_quotes(*a, **k):
+        raise RuntimeError("no network in tests")
+    monkeypatch.setattr(M, "live_quotes", _no_quotes)
+    try:
+        import streamlit as st
+        st.cache_data.clear()                  # one test's (empty) price answer must not reach the next
+    except Exception:
+        pass

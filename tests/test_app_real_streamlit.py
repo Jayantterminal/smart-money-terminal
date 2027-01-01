@@ -1,7 +1,7 @@
 """Runs app.py in the REAL Streamlit (streamlit.testing AppTest, no browser) so that wrong widget arguments, version
 mismatches and exceptions in the page code show up. Skipped automatically when Streamlit is not installed."""
-import io
 import os
+import shutil
 
 import pandas as pd
 import pytest
@@ -73,26 +73,34 @@ def test_leading_sectors_screen_names_its_source(snap_env, monkeypatch):
 FIXTURE = os.path.join(os.path.dirname(__file__), "data", "fpi_2026-10-31.xlsx")
 
 
-@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="sample NSDL file not present")
-def test_nsdl_upload_then_save_works_in_real_streamlit(snap_env, monkeypatch):
-    """The 'Save to history' click used to crash (session_state written after the widget existed)."""
-    import streamlit as st
-    pytest.importorskip("openpyxl")
-    data = open(FIXTURE, "rb").read()
+def _drop(snap_env, *names):
+    folder = os.path.join(snap_env, FN.FOLDER)
+    os.makedirs(folder, exist_ok=True)
+    for n in names:
+        shutil.copy(os.path.join(os.path.dirname(__file__), "data", n), os.path.join(folder, n))
 
-    def fake_uploader(*a, **k):
-        if not str(k.get("key", "")).endswith("_0"):      # the real uploader is emptied after a save
-            return None
-        b = io.BytesIO(data)
-        b.name = "oct31.xlsx"
-        return b
-    monkeypatch.setattr(st, "file_uploader", fake_uploader)
+
+def test_files_in_nsdl_folder_drive_the_sectors_page(snap_env, monkeypatch):
+    pytest.importorskip("openpyxl")
+    _drop(snap_env, "fpi_2026-09-15.xlsx", "fpi_2026-10-31.xlsx")
     at = _run(monkeypatch, nav="Sectors")
     assert not at.exception, [e.value for e in at.exception]
-    assert "Saved " in _texts(at)       # saved on upload, no preview
-    assert not at.exception, [e.value for e in at.exception]
-    assert FN.fortnights(FN.load_history(snap_env)) == ["2026-10-15", "2026-10-31"]
-    assert "from your uploaded file" in _texts(at)                 # the page switched to the Excel view by itself
+    assert "from your uploaded file" in _texts(at)
+    assert "Missing fortnight" in _texts(at)                      # 30 Sep is not there
+    assert not os.path.exists(FN.history_path(snap_env))           # reading never writes
+    assert not [b for b in at.button if b.key in ("fn_save", "fn_remove", "fn_restore")]
+
+
+def test_wrong_file_is_reported_and_deleting_a_file_undoes_it(snap_env):
+    pytest.importorskip("openpyxl")
+    _drop(snap_env, "fpi_2026-10-31.xlsx")
+    with open(os.path.join(snap_env, FN.FOLDER, "notes.csv"), "w") as fh:
+        fh.write("a,b\n1,2\n")
+    hist, used, bad = FN.load_with_folder(snap_env)
+    assert used == ["fpi_2026-10-31.xlsx"] and bad[0].startswith("notes.csv")
+    assert FN.fortnights(hist) == ["2026-10-15", "2026-10-31"]
+    os.remove(os.path.join(snap_env, FN.FOLDER, "fpi_2026-10-31.xlsx"))
+    assert FN.load_with_folder(snap_env)[0].empty
 
 
 def test_pending_source_switch_is_applied_before_the_widget(snap_env, monkeypatch):
@@ -105,23 +113,6 @@ def test_pending_source_switch_is_applied_before_the_widget(snap_env, monkeypatc
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert "from your uploaded file" in _texts(at)
-
-
-@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="sample NSDL file not present")
-def test_multi_file_upload_saves_all_fortnights(snap_env, monkeypatch):
-    import streamlit as st
-    pytest.importorskip("openpyxl")
-    files = []
-    for n in ("fpi_2026-09-15.xlsx", "fpi_2026-10-31.xlsx"):
-        b = io.BytesIO(open(os.path.join(os.path.dirname(__file__), "data", n), "rb").read())
-        b.name = n
-        files.append(b)
-    monkeypatch.setattr(st, "file_uploader", lambda *a, **k: list(files) if str(k.get("key", "")).endswith("_0") else [])
-    at = _run(monkeypatch, nav="Sectors")
-    assert not at.exception, [e.value for e in at.exception]
-    assert "Saved " in _texts(at)
-    assert not at.exception, [e.value for e in at.exception]
-    assert len(FN.fortnights(FN.load_history(snap_env))) >= 4
 
 
 def test_pullback_screen_card_exists(snap_env, monkeypatch):
@@ -165,7 +156,7 @@ def test_stock_page_shows_only_search_until_a_stock_is_chosen(snap_env, monkeypa
     at = _run(monkeypatch, nav="Stock")
     assert not at.exception, [e.value for e in at.exception]
     assert "Why it is flagged" not in _texts(at) and "Big-money footprint" not in _texts(at)
-    at2 = _run(monkeypatch, nav="Stock", stock_pick="ACC00")
+    at2 = _run(monkeypatch, nav="Stock", stock_sel="ACC00")
     assert not at2.exception, [e.value for e in at2.exception]
     assert "Big-money footprint" in _texts(at2)
 

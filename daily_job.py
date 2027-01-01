@@ -130,9 +130,10 @@ def _run() -> int:
 
     try:
         deals = A.fetch_bulk_block_deals()
+        deals_failed = bool(deals.attrs.get("failed"))
     except Exception as ex:
         print("Deals fetch failed:", ex)
-        deals = pd.DataFrame()
+        deals, deals_failed = pd.DataFrame(), True
     try:
         n_dl = FP.update_deals_log(os.path.join(DATA, FP.DEALS_LOG), deals)        # build our own 30-day deal history
         print(f"Deal log: {n_dl} rows")
@@ -168,6 +169,7 @@ def _run() -> int:
         "min_turnover_cr": MIN_TURNOVER_CR,
         "info": info,
         "deals_stale": stale_deals,
+        "deals_failed": deals_failed,
         "score_version": E.SCORE_VERSION,
         "regime": sstats.get("regime"),
         "last_day_delivery_cov": sstats.get("last_day_delivery_cov"),
@@ -208,7 +210,7 @@ def _run() -> int:
             nifty_out["Date"] = pd.to_datetime(nifty_out["Date"]).dt.strftime("%Y-%m-%d")
         meta = {"asof": asof_s, "run_at_ist": status["run_at_ist"], "info": info, "stats": stats_now,
                 "breadth": breadth, "nifty_snap": nifty_snap, "fiidii": fiidii,
-                "score_version": E.SCORE_VERSION, "min_turnover_cr": MIN_TURNOVER_CR,
+                "score_version": E.SCORE_VERSION, "min_turnover_cr": MIN_TURNOVER_CR, "deals_failed": deals_failed,
                 "holiday_warning": status["holiday_warning"]}
         S.save_snapshot(DATA, scr, hist_out, bh10, deals, insider, nifty_out, meta)
         status["snapshot"] = "written"
