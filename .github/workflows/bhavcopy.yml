@@ -2,62 +2,45 @@ name: Daily NSE Data Fetch & Telegram Alert
 
 on:
   schedule:
-    # 7:00 PM IST = 1:30 PM UTC, Mon-Fri (NSE publishes bhavcopy by 6:30 PM IST)
-    - cron: '30 13 * * 1-5'
-  workflow_dispatch:   # Manual trigger from GitHub UI
+    - cron: '30 13 * * 1-5'   # 19:00 IST
+    - cron: '50 14 * * 1-5'   # 20:20 IST safety net (the alert is not sent twice)
+  workflow_dispatch:
 
 permissions:
-  contents: write      # Needed to commit back data/
+  contents: write
+
+concurrency:
+  group: daily-job
+  cancel-in-progress: false
 
 jobs:
   daily-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 60
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          fetch-depth: 1
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
         with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install pandas numpy requests yfinance
-
-      - name: Run Daily Job (fetch + log + Telegram)
+          path: .nse_cache
+          key: nse-cache-${{ github.run_id }}
+          restore-keys: nse-cache-
+      - name: Run daily job
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python daily_job.py --force
-        continue-on-error: false
-
-      - name: Commit & Push data/ (signals log + last run)
+        run: python daily_job.py
+      - name: Commit and push data/
         if: always()
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/ || true
-          if ! git diff --cached --quiet; then
-            git commit -m "Auto: signals log & last run $(date -u +%Y-%m-%d) [skip ci]"
-            git push
-          else
-            echo "No changes to commit."
-          fi
-
-      - name: Upload last_run.json as artifact (debug)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: last-run
-          path: data/last_run.json
-          if-no-files-found: ignore
-          retention-days: 7
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "Auto: daily data $(date -u +%F) [skip ci]"
+          git pull --rebase -X theirs
+          git push
