@@ -383,17 +383,30 @@ def add_company(scr, company_map=None):
     return out
 
 
+SPLIT_RATIOS = (0.05, 0.1, 0.125, 1 / 6, 0.2, 0.25, 1 / 3, 0.4, 0.5, 0.6, 2 / 3)
+SPLIT_GAP = 0.70          # an open 30%+ below the last close is a corporate action (ordinary circuit limit is 20%)
+
+
 def _split_ratio(g):
-    """NSE's PREV_CLOSE on ex-date is already adjusted. If it differs a lot from the
-    actual previous close, a split/bonus happened. ratio = adjusted_prev / actual_prev."""
+    """Price factor of a split / bonus / demerger on each row (1.0 = none).
+    Two ways to see one: NSE's PREV_CLOSE differs a lot from the actual previous close, or (the usual case in the
+    daily bhavcopy, where PREV_CLOSE is NOT adjusted) the whole day trades 30%+ below the previous close."""
     prev_close = g["PREV_CLOSE"].astype(float).values
     close = g["CLOSE_PRICE"].astype(float).values
+    opn = g["OPEN_PRICE"].astype(float).values if "OPEN_PRICE" in g.columns else None
+    high = g["HIGH_PRICE"].astype(float).values if "HIGH_PRICE" in g.columns else None
     r = np.ones(len(g))
     for i in range(1, len(g)):
-        if close[i - 1] > 0 and prev_close[i] > 0:
-            x = prev_close[i] / close[i - 1]
-            if (1.5 <= x <= 25.0) or (0.04 <= x <= 0.85):
-                r[i] = x
+        if not (close[i - 1] > 0 and prev_close[i] > 0):
+            continue
+        x = prev_close[i] / close[i - 1]
+        if (1.5 <= x <= 25.0) or (0.04 <= x <= 0.85):
+            r[i] = x
+        elif opn is not None and high is not None and abs(x - 1) <= 0.02 and opn[i] > 0:
+            gap = opn[i] / close[i - 1]
+            if 0.04 <= gap <= SPLIT_GAP and high[i] / close[i - 1] <= 0.75:
+                near = min(SPLIT_RATIOS, key=lambda c: abs(gap / c - 1))
+                r[i] = near if abs(gap / near - 1) <= 0.08 else gap
     return r
 
 
@@ -422,6 +435,12 @@ def _adjust_splits(g):
         g[col] = g[col].astype(float) * cum
     for col in ["DELIV_QTY", "TTL_TRD_QNTY"]:
         g[col] = g[col].astype(float) / cum
+    # where NSE left PREV_CLOSE unadjusted, the ex-date must compare with the adjusted previous close
+    close, prev = g["CLOSE_PRICE"].values, g["PREV_CLOSE"].values.copy()
+    for i in range(1, len(g)):
+        if r[i] != 1.0 and close[i - 1] > 0 and abs(prev[i] * r[i] / close[i - 1] - 1) <= 0.02:
+            prev[i] = close[i - 1]
+    g["PREV_CLOSE"] = prev
     return g, True
 
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 import time
 
 import numpy as np
+from datetime import datetime, timedelta, timezone
+
 import pandas as pd
 
 
@@ -76,6 +78,12 @@ def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
     return pd.concat([df, pd.DataFrame(rows)], ignore_index=True).sort_values("Date").reset_index(drop=True)
 
 
+def market_open(now=None) -> bool:
+    """NSE cash session on a weekday, in IST (a few minutes extra for Yahoo's delay)."""
+    now = now or datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    return now.weekday() < 5 and (9, 15) <= (now.hour, now.minute) < (15, 45)
+
+
 def live_closes(symbols) -> pd.DataFrame:
     """Latest price of each index: the last few daily bars, with today's newest 5-minute price on top.
     Columns = Yahoo symbols. Empty frame if Yahoo is unreachable."""
@@ -88,7 +96,12 @@ def live_closes(symbols) -> pd.DataFrame:
         if not close.empty:
             last = close.ffill().iloc[[-1]]
             last.index = pd.to_datetime(last.index).tz_localize(None).normalize()
-            daily = last.combine_first(daily) if not daily.empty else last
+            if daily.empty:
+                daily = last
+            elif market_open():
+                daily = last.combine_first(daily)
+            else:               # after the close the daily bar holds the official close: 5-minute price only fills gaps
+                daily = daily.combine_first(last)
     except Exception:
         pass
     return daily

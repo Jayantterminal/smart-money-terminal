@@ -466,6 +466,15 @@ COLS = {
     "Company": ("Company", "text", None, None),
     "Price": ("Price", "num", "₹{:,.2f}", "₹%.2f"),
     "Chg_Pct": ("Chg %", "num", "{:+.2f}%", "%+.2f%%"),
+    "From_52W_High": ("From 52W high", "num", "{:+.1f}%", "%+.1f%%"),
+    "RS_1M": ("vs Nifty 1M", "num", "{:+.1f}%", "%+.1f%%"),
+    "Dist_200DMA": ("Above 200 DMA", "num", "{:+.1f}%", "%+.1f%%"),
+    "Range_Pct": ("Range %", "num", "{:.1f}%", "%.1f%%"),
+    "Today_X": ("Delivery today x", "num", "{:.1f}x", "%.1fx"),
+    "Deliv_3D_Ratio": ("3D delivery x", "num", "{:.1f}x", "%.1fx"),
+    "Deliv_Per_Chg": ("Deliv % change", "num", "{:+.1f}", "%+.1f"),
+    "Net_Flow_1M": ("Net flow 1M", "num", "{:+.1f}", "%+.1f"),
+    "Last5_X": ("Last 5D delivery x", "num", "{:.1f}x", "%.1fx"),
     "Score": ("Score", "progress100", None, None),
     "Signal": ("Signal", "text", None, None),
     "Age": ("Age", "text", None, None),
@@ -589,10 +598,12 @@ def tick_filter(d, cols, key, max_values=40):
     return out
 
 
-def stock_table(d, name, kind="buy", max_height=640):
+def stock_table(d, name, kind="buy", max_height=640, extra=None):
     view = U.prepare_view(d).reset_index(drop=True)
     view = tick_filter(view, ["Signal", "Footprint", "Entry_Status", "Fresh", "Age", "Sector"], f"{name}_{st.session_state.get('_nonce', 0)}").reset_index(drop=True)
     keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS}[kind] if c in view.columns]
+    if extra and extra in view.columns and extra not in keys and "Chg_Pct" in keys:
+        keys.insert(keys.index("Chg_Pct") + 1, extra)          # the number this screen is sorted by
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
     syms = tuple(view.Symbol)
     sty = try_style(view, keys)
@@ -1084,6 +1095,10 @@ def _flag(df, col):
     return df[col].fillna(False).astype(bool) if col in df.columns else pd.Series(False, index=df.index)
 
 
+def _num(df, col):
+    return pd.to_numeric(df[col], errors="coerce") if col in df.columns else pd.Series(float("nan"), index=df.index)
+
+
 def page_screens(slot):
     good_sectors, rot_label = active_good_sectors()
 
@@ -1113,8 +1128,27 @@ def page_screens(slot):
              "Score", "scr"),
             ("bulk", "Bulk / Block Buyers", "Accumulation stocks with a bulk or block BUY today.",
              lambda p: p[p.Signal.isin(ACC) & bulk_buy(p)], "Score", "scr"),
+            ("newsig", "New Signals", "Accumulation signals appearing for the first time in the signal log.",
+             lambda p: p[p.Signal.isin(ACC) & _flag(p, "New_Signal")], "Score", "scr"),
             ("allacc", "All Accumulation", "Every Accumulation and Strong Accumulation signal.",
              lambda p: p[p.Signal.isin(ACC)], "Score", "scr"),
+        ],
+        "Trend & breakout": [
+            ("high52", "Near 52-Week High", "Within 5% of the 52-week high with net delivery buying in the last month.",
+             lambda p: p[(_num(p, "From_52W_High") >= -5) & (p.Net_Flow_1M > 0)], "From_52W_High", "scr"),
+            ("uptrend", "Accumulation in Uptrend", "Accumulation signal and price above its 200-day average.",
+             lambda p: p[p.Signal.isin(ACC) & (_num(p, "Above_200DMA") == 1)], "Score", "scr"),
+            ("beatnifty", "Beating Nifty", "Ahead of Nifty by 5%+ in a month and ahead over 3 months too, "
+             "with net delivery buying.",
+             lambda p: p[(_num(p, "RS_1M") >= 5) & (_num(p, "RS_3M") > 0) & (p.Net_Flow_1M > 0)], "RS_1M", "scr"),
+            ("near200", "Just Above 200 DMA", "0 to 5% above the 200-day average, with net delivery buying.",
+             lambda p: p[(_num(p, "Above_200DMA") == 1) & (_num(p, "Dist_200DMA") <= 5) & (p.Net_Flow_1M > 0)],
+             "Net_Flow_1M", "scr"),
+            ("breakout", "Breakout Today", "Price broke above its range, and the stock is not in Distribution.",
+             lambda p: p[(p.Setup == "Breakout") & (p.Signal != "Distribution")], "Today_X", "scr"),
+            ("tight", "Tight Base", "Price still in a narrow range (15% or less) while delivery buying goes on.",
+             lambda p: p[(p.Stage == "Base (not moved)") & (p.Range_Pct <= 15) & (p.Net_Flow_1M >= 12)
+                         & (p.Signal != "Distribution")], "Net_Flow_1M", "scr"),
         ],
         "Momentum (10D)": [
             ("volsurge", "Volume Surge", "Latest volume at least 1.5x the 10-day average, on an up day.",
@@ -1138,10 +1172,18 @@ def page_screens(slot):
              "moved less than 8% in a month: before the run, not after.",
              lambda p: p[(p.Net_Flow_1M >= 12) & (p.Buy_Weeks >= 3) & (p.Net_Deliv_Cr > 0) & (p.Ret_1M < 8)],
              "Net_Deliv_Cr", "fp"),
+            ("surge3d", "3-Day Delivery Surge", "Delivery of the last 3 days at 2x or more of normal, price up today.",
+             lambda p: p[(p.Deliv_3D_Ratio >= 2) & (p.Chg_Pct > 0) & (p.Signal != "Distribution")],
+             "Deliv_3D_Ratio", "scr"),
+            ("delivpct", "Delivery % Jump", "Monthly delivery % is 40+ and up 8 points or more.",
+             lambda p: p[(p.Deliv_Per_1M >= 40) & (p.Deliv_Per_Chg >= 8) & (p.Signal != "Distribution")],
+             "Deliv_Per_Chg", "scr"),
         ],
         "Avoid / wait": [
             ("extended", "Extended - Wait for Pullback", "Accumulation signal, but price is already above the entry zone.",
              lambda p: p[p.Signal.isin(ACC) & (p.Entry_Status == "Above zone (wait)")], "Score", "scr"),
+            ("breakdown", "Breakdown", "Price fell below its range. Avoid fresh buys.",
+             lambda p: p[p.Setup == "Breakdown"], "Chg_Pct", "scr"),
             ("dist", "Distribution", "Net selling by delivery. Avoid fresh buys.",
              lambda p: p[p.Signal == "Distribution"], "Net_Flow_1M", "scr"),
         ],
@@ -1198,7 +1240,8 @@ def page_screens(slot):
         return
     if src == "mom":
         d = _with_mcap(d)
-    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp"}[src])
+    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp"}[src],
+                extra=srt if src == "scr" else None)
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 
