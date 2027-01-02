@@ -256,12 +256,22 @@ FUND_FIELDS = {                     # our column: (TradingView field, divisor)
 }
 
 
+FUND_EXTRA = {
+    "ROE": ("return_on_equity", 1), "ROA": ("return_on_assets", 1), "ROIC": ("return_on_invested_capital", 1),
+    "Debt_Equity": ("debt_to_equity", 1), "Current_Ratio": ("current_ratio", 1),
+    "Div_Yield": ("dividends_yield_current", 1), "Sales_Cr": ("total_revenue_ttm", 1e7),
+    "Sales_Growth": ("total_revenue_yoy_growth_ttm", 1), "Net_Margin": ("after_tax_margin", 1),
+    "Op_Margin": ("operating_margin", 1), "EPS_Growth": ("earnings_per_share_diluted_yoy_growth_ttm", 1),
+    "PS": ("price_revenue_ttm", 1), "EV_EBITDA": ("enterprise_value_ebitda_ttm", 1),
+}
+
+
 def sym_key(s) -> str:
     """M&M / M_M and BAJAJ-AUTO / BAJAJ_AUTO are the same stock: compare letters and digits only."""
     return re.sub(r"[^A-Z0-9]", "", str(s).upper())
 
 
-def parse_tv_fundamentals(js: dict) -> list:
+def parse_tv_fundamentals(js: dict, fields: dict = FUND_FIELDS) -> list:
     rows = []
     try:
         for row in js["data"]:
@@ -269,7 +279,7 @@ def parse_tv_fundamentals(js: dict) -> list:
             if not vals or not vals[0]:
                 continue
             rec = {"Key": sym_key(vals[0])}
-            for (col, (_f, div)), v in zip(FUND_FIELDS.items(), vals[1:]):
+            for (col, (_f, div)), v in zip(fields.items(), vals[1:]):
                 rec[col] = None if v is None else round(float(v) / div, 4)
             rows.append(rec)
     except Exception:
@@ -277,15 +287,13 @@ def parse_tv_fundamentals(js: dict) -> list:
     return rows
 
 
-def fetch_fundamentals(max_pages: int = 8) -> pd.DataFrame:
-    """One row per NSE stock. Empty frame on any failure. Insider_Pct = shares that are not free float
-    (close to promoter holding, but not the exchange's promoter figure)."""
+def _scan_all(fields: dict, max_pages: int) -> list:
     rows = []
     for page in range(max_pages):
         body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"}],
                 "options": {"lang": "en"}, "markets": ["india"],
                 "symbol": {"query": {"types": ["stock"]}, "tickers": []},
-                "columns": ["name"] + [f for f, _d in FUND_FIELDS.values()],
+                "columns": ["name"] + [f for f, _d in fields.values()],
                 "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc"},
                 "range": [page * MCAP_PAGE, (page + 1) * MCAP_PAGE]}
         try:
@@ -294,7 +302,7 @@ def fetch_fundamentals(max_pages: int = 8) -> pd.DataFrame:
             if r.status_code != 200:
                 print("Fundamentals: source answered", r.status_code, r.text[:200])
                 break
-            got = parse_tv_fundamentals(r.json())
+            got = parse_tv_fundamentals(r.json(), fields)
         except Exception:
             break
         if not got:
@@ -302,9 +310,19 @@ def fetch_fundamentals(max_pages: int = 8) -> pd.DataFrame:
         rows += got
         if len(got) < MCAP_PAGE:
             break
+    return rows
+
+
+def fetch_fundamentals(max_pages: int = 8) -> pd.DataFrame:
+    """One row per NSE stock. Empty frame on any failure. Insider_Pct = shares that are not free float
+    (close to promoter holding, but not the exchange's promoter figure)."""
+    rows = _scan_all(FUND_FIELDS, max_pages)
     if not rows:
         return pd.DataFrame()
     d = pd.DataFrame(rows).drop_duplicates("Key")
+    extra = _scan_all(FUND_EXTRA, max_pages)
+    if extra:
+        d = d.merge(pd.DataFrame(extra).drop_duplicates("Key"), on="Key", how="left")
     num = d.drop(columns="Key").apply(pd.to_numeric, errors="coerce")
     d = pd.concat([d[["Key"]], num], axis=1)
     d["Insider_Pct"] = ((1 - d.Float_Sh / d.Total_Sh.where(d.Total_Sh > 0)) * 100).clip(0, 100).round(1)

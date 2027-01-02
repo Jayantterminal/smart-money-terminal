@@ -31,6 +31,7 @@ import engine as E
 import alt_data as A
 import extdata as X
 import news as NW
+import custom_screens as CS
 import footprint as FP
 import fortnightly as FN
 import market as M
@@ -649,10 +650,32 @@ def add_mcap_col(d):
     return d.assign(MCap_Cr=pd.to_numeric(d.Symbol.map(X.sym_key).map(_caps_map()), errors="coerce"))
 
 
-def stock_table(d, name, kind="buy", max_height=640, extra=None):
+for _c, (_lab, _grp, _pf, _cf) in CS.FIELDS.items():
+    COLS.setdefault(_c, (_lab, "num", _pf, _cf))
+
+
+def saved_screens() -> dict:
+    """The user's own screens. They live in the page link (?my=...), so a bookmark keeps them."""
+    if "my_screens" not in st.session_state:
+        st.session_state["my_screens"] = CS.decode(getattr(st, "query_params", {}).get("my", ""))
+    return st.session_state["my_screens"]
+
+
+def store_screens(saved: dict):
+    st.session_state["my_screens"] = saved
+    link = getattr(st, "query_params", None)
+    if link is None:
+        return
+    if saved:
+        link["my"] = CS.encode(saved)
+    elif "my" in link:
+        del link["my"]
+
+
+def stock_table(d, name, kind="buy", max_height=640, extra=None, columns=None):
     view = U.prepare_view(add_mcap_col(d)).reset_index(drop=True)
     view = tick_filter(view, ["Signal", "Footprint", "Entry_Status", "Fresh", "Age", "Sector"], f"{name}_{st.session_state.get('_nonce', 0)}").reset_index(drop=True)
-    keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS, "fa": FA_COLS}[kind] if c in view.columns]
+    keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS, "fa": FA_COLS, "own": columns or BUY_COLS}[kind] if c in view.columns]
     if "MCap_Cr" in view.columns and "MCap_Cr" not in keys and "Price" in keys:
         keys.insert(keys.index("Price") + 1, "MCap_Cr")
     elif "MCap_Cr" in view.columns and "MCap_Cr" not in keys:
@@ -1181,7 +1204,8 @@ def _flag(df, col):
     return df[col].fillna(False).astype(bool) if col in df.columns else pd.Series(False, index=df.index)
 
 
-FUND_COLS = ["MCap_Cr", "PE", "PB", "EPS", "Payout_Pct", "Div_Cover", "Profit_Cr", "Insider_Pct", "Cash_Cr", "Debt_Cr",
+FUND_COLS = ["ROE", "ROA", "ROIC", "Debt_Equity", "Current_Ratio", "Div_Yield", "Sales_Cr", "Sales_Growth",
+             "Net_Margin", "Op_Margin", "EPS_Growth", "PS", "EV_EBITDA", "MCap_Cr", "PE", "PB", "EPS", "Payout_Pct", "Div_Cover", "Profit_Cr", "Insider_Pct", "Cash_Cr", "Debt_Cr",
              "Debt_Assets"]
 
 
@@ -1353,6 +1377,12 @@ def screen_catalog():
              lambda p: p[p.Signal == "Distribution"], "Net_Flow_1M", "scr"),
         ],
     }
+    mine = saved_screens()
+    if mine:
+        CATS["My screens"] = [
+            (f"my_{i_}", name_, CS.query_lines(spec_).replace("\n", " "),
+             (lambda p, spec_=spec_: CS.apply_spec(p, spec_)), "MCap_Cr", "own")
+            for i_, (name_, spec_) in enumerate(mine.items())]
     FOOT = footprint_table()
     if not FOOT.empty:
         FOOT = FOOT.copy()
@@ -1361,11 +1391,101 @@ def screen_catalog():
 
     def _src(name):                   # financials and volume are only joined when a value screen is looked at
         if name not in SRC:
-            SRC[name] = with_fundamentals(pool) if name == "fa" else _volume_today(pool)
+            SRC[name] = (with_fundamentals(pool) if name == "fa"
+                         else _volume_today(with_fundamentals(pool)) if name == "own" else _volume_today(pool))
         return SRC[name]
     LOOKUP = {k: (t, d, fn, srt, src) for items in CATS.values() for (k, t, d, fn, srt, src) in items}
     MOM_NOTE = f"Momentum screens cover stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+."
     return CATS, _src, LOOKUP, MOM_NOTE
+
+
+def _custom_columns(spec):
+    picked = [c["col"] for c in spec.get("conds", [])]
+    return list(dict.fromkeys(["Symbol", "Company", "Price", "MCap_Cr"] + picked + ["Chg_Pct", "Signal", "Score", "Sector"]))
+
+
+def _builder(data):
+    """The Create screen section: pick ratios and limits, see the matching stocks, save the screen under a name."""
+    ss = st.session_state
+    if "cs_rows" not in ss:
+        ss["cs_rows"] = [{"id": 0, "col": "MCap_Cr", "op": "Between", "a": 5000.0, "b": 50000.0}]
+        ss["cs_next"] = 1
+
+    def _add():
+        ss["cs_rows"].append({"id": ss["cs_next"], "col": "PE", "op": "Between", "a": None, "b": None})
+        ss["cs_next"] += 1
+
+    def _remove(i):
+        ss["cs_rows"] = [r for r in ss["cs_rows"] if r["id"] != i]
+
+    def _keep(key, value):          # widget state is dropped when the page is left, so the rows keep a copy
+        if key not in ss:
+            ss[key] = value
+        return key
+
+    st.markdown('<div class="sec">Create your screen</div>', unsafe_allow_html=True)
+    st.caption("Choose a ratio, then the limit. Example: Market cap, Between, 5000 and 50000. Leave a box empty for no limit.")
+    for row in ss["cs_rows"]:
+        i = row["id"]
+        c1, c2, c3, c4, c5 = st.columns([4, 2, 2, 2, 1], vertical_alignment="bottom")
+        row["col"] = c1.selectbox("Ratio", list(CS.FIELDS), key=_keep(f"cs_col_{i}", row["col"]), format_func=CS.label)
+        row["op"] = c2.selectbox("Condition", CS.OPS, key=_keep(f"cs_op_{i}", row["op"]))
+        between = row["op"] == "Between"
+        row["a"] = c3.number_input("From" if between else "Value", key=_keep(f"cs_a_{i}", row["a"]), format="%g", step=1.0)
+        row["b"] = c4.number_input("To", key=_keep(f"cs_b_{i}", row["b"]), format="%g", step=1.0) if between else None
+        c5.button("✕", key=f"cs_del_{i}", on_click=_remove, args=(i,), help="Remove this condition")
+    st.button("➕ Add condition", on_click=_add, key="cs_add")
+    logic = st.radio("Match", ["All conditions (AND)", "Any one condition (OR)"], horizontal=True,
+                     key=_keep("cs_logic", ss.get("cs_logic_v", "All conditions (AND)")))
+    ss["cs_logic_v"] = logic
+    f1, f2 = st.columns(2)
+    sectors = f1.multiselect("Sectors (empty = all)", sorted(data.Sector.dropna().astype(str).unique()),
+                             key=_keep("cs_sec", ss.get("cs_sec_v", [])))
+    signals = f2.multiselect("Signal (empty = all)", sorted(data.Signal.dropna().astype(str).unique()),
+                             key=_keep("cs_sig", ss.get("cs_sig_v", [])))
+    ss["cs_sec_v"], ss["cs_sig_v"] = sectors, signals
+    spec = {"conds": [{k: r[k] for k in ("col", "op", "a", "b")} for r in ss["cs_rows"]],
+            "any": logic.startswith("Any"), "sectors": sectors, "signals": signals}
+    text = CS.query_lines(spec)
+    if text:
+        st.markdown("**Query**")
+        st.code(text, language=None)
+
+    d = CS.apply_spec(data, spec)
+    if "MCap_Cr" in d.columns:
+        d = d.sort_values("MCap_Cr", ascending=False)
+    empty = [CS.FIELDS[c["col"]][0] for c in spec["conds"] if c["col"] in data.columns and not data[c["col"]].notna().any()]
+    if empty:
+        c_warn("No data yet for: " + ", ".join(empty) + ". It fills in after the daily job has run.")
+    st.markdown(f'<div class="sec">Result · {len(d)} stocks</div>', unsafe_allow_html=True)
+    s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
+    name = s1.text_input("Screen name", key="cs_name", placeholder="e.g. Mid cap value").strip()
+    if s2.button("Save screen", key="cs_save", use_container_width=True):
+        if not name:
+            c_warn("Type a name for the screen first.")
+        elif not text:
+            c_warn("Add at least one limit first.")
+        else:
+            store_screens({**saved_screens(), name: spec})
+            c_ok(f"Saved '{name}'. It is under My screens. Press Ctrl+D to bookmark this page - the bookmark keeps it.")
+    if d.empty:
+        c_note("No stock matches these conditions.")
+        return
+    stock_table(d, "builder", "own", columns=_custom_columns(spec))
+    st.download_button("Download CSV", d[[c for c in _custom_columns(spec) if c in d.columns]].to_csv(index=False).encode(),
+                       f"my_screen_{asof:%Y%m%d}.csv", "text/csv")
+
+
+def _mcap_range(d, key):
+    """Two boxes above a screen's table: keep only stocks inside this market cap range."""
+    c1, c2, _c3 = st.columns([2, 2, 4])
+    lo = c1.number_input("Market cap from (₹ Cr)", min_value=0.0, value=None, step=500.0, format="%g", key=f"lo_{key}")
+    hi = c2.number_input("Market cap to (₹ Cr)", min_value=0.0, value=None, step=500.0, format="%g", key=f"hi_{key}")
+    lo = lo if isinstance(lo, (int, float)) else None
+    hi = hi if isinstance(hi, (int, float)) else None
+    if lo is None and hi is None:
+        return d
+    return CS.apply_spec(add_mcap_col(d), {"conds": [{"col": "MCap_Cr", "op": "Between", "a": lo, "b": hi}]})
 
 
 def page_screens(slot):
@@ -1385,7 +1505,11 @@ def page_screens(slot):
     screen = st.session_state.screen
     if screen is None or screen not in LOOKUP:
         with slot:
-            cat = st.pills("Category", list(CATS), default="Buy ready", key="cat", label_visibility="collapsed") or "Buy ready"
+            names = ["➕ Create screen"] + list(CATS)
+            cat = st.pills("Category", names, default="Buy ready", key="cat", label_visibility="collapsed") or "Buy ready"
+        if cat == "➕ Create screen":
+            _builder(_src("own"))
+            return
         st.caption(f"{len(pool):,} liquid stocks scanned · data as of {asof:%d %b %Y}"
                    + (f" · {MOM_NOTE}" if cat == "Momentum (10D)" else ""))
         items = CATS[cat]
@@ -1415,13 +1539,21 @@ def page_screens(slot):
             return
         st.caption("Financials from TradingView (trailing 12 months / latest quarter) and can be late or wrong - check "
                    "the company's results before acting. Only liquid stocks (₹5 Cr+ a day) are screened.")
+    if not d.empty:
+        d = _mcap_range(d, screen)
+    if src == "own":
+        def _delete(n=title):
+            store_screens({k_: v_ for k_, v_ in saved_screens().items() if k_ != n})
+            _open(None)
+        st.button("Delete this screen", key="del_screen", on_click=_delete)
     if d.empty:
         c_note("No stock matches today. Strict screens are often empty - that is normal.")
         return
     if src == "mom":
         d = _with_mcap(d)
-    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp", "fa": "fa", "vol": "buy"}[src],
-                extra=srt if src in ("scr", "vol") else None)
+    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp", "fa": "fa", "vol": "buy", "own": "own"}[src],
+                extra=srt if src in ("scr", "vol") else None,
+                columns=_custom_columns(saved_screens().get(title, {})) if src == "own" else None)
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 
