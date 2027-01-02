@@ -15,6 +15,7 @@ Design rules
          "Save to history" crash fixed; 10-day table is split-adjusted; market cap lookup backs off when down
 """
 import html
+import base64
 import os
 import time
 
@@ -52,7 +53,8 @@ try:
 except Exception:
     pass
 
-st.set_page_config(page_title="Smart Money Terminal", page_icon="📈", layout="wide",
+st.set_page_config(page_title="Smart Money Terminal", page_icon=(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")
+                              if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")) else "📈"), layout="wide",
                    initial_sidebar_state="collapsed")
 
 
@@ -358,7 +360,13 @@ _healthy = info.get("errors", 0) <= 2 and float(info.get("delivery_cov", 0) or 0
 h1, h2 = st.columns([8, 1], vertical_alignment="center")
 with h1:
     _src = "daily job" if D["source"] == "snapshot" else "live NSE download"
-    st.markdown(f'<div class="topbar"><div class="brand">Smart<b>Money</b></div>'
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png"), "rb") as fh_:
+            _logo = f'<img src="data:image/png;base64,{base64.b64encode(fh_.read()).decode()}" alt="" style="height:104px;width:auto">'
+    except OSError:
+        _logo = ""
+    st.markdown(f'<div class="topbar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">{_logo}'
+                f'<div class="brand" style="font-size:2.9rem;line-height:1.1;color:#1f2a37">Smart <b style="color:#d4941f">Money</b></div>'
                 f'<div class="meta">Data as of {asof:%d %b %Y} (end of day) · {_src}: {esc(fetched)} IST</div></div>',
                 unsafe_allow_html=True)
 with h2:
@@ -376,14 +384,16 @@ def _search_cb():
 
 
 # search | navigation | page-specific controls (category pills / "All screens" / market view) - one line
-bar_search, bar_nav, bar_extra, bar_up = st.columns([2, 4, 4, 1], vertical_alignment="center")
-with bar_search:
-    st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="search_box",
-                 on_change=_search_cb, label_visibility="collapsed",
-                 format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
+bar_nav, bar_search, bar_up = st.columns([5, 4, 1], vertical_alignment="center")
 with bar_nav:
     nav = st.segmented_control("Navigation", ["Screens", "Sectors", "Stock", "Market", "News"], default="Screens",
                                key="nav", label_visibility="collapsed") or "Screens"
+with bar_search:
+    if nav != "Screens":
+        st.selectbox("Search", ALL_SYMS, index=None, placeholder="Search a stock (e.g. TCS)", key="search_box",
+                     on_change=_search_cb, label_visibility="collapsed",
+                     format_func=lambda s_: f"{s_} - {COMPANY[s_]}" if COMPANY.get(s_) and COMPANY[s_] != s_ else s_)
+bar_extra = st.container()
 
 regime = stats.get("regime", "-")       # the regime the signals were actually built with
 with bar_up:
@@ -615,10 +625,41 @@ def tick_filter(d, cols, key, max_values=40):
     return out
 
 
+def _caps_map():
+    """{symbol key: market cap Rs Cr}: from the daily job's file, else fetched (cached). {} when unreachable."""
+    try:
+        d = with_fundamentals(pd.DataFrame({"Symbol": ALL_SYMS}))
+        got = {X.sym_key(s_): v for s_, v in zip(d.Symbol, d.MCap_Cr) if pd.notna(v)}
+        if got:
+            return got
+    except Exception:
+        pass
+    if time.time() - float(st.session_state.get("_mcap_fail", 0)) < 600:
+        return {}
+    try:
+        return {X.sym_key(s_): v for s_, v in _market_caps().items()}
+    except Exception:
+        st.session_state["_mcap_fail"] = time.time()
+        return {}
+
+
+def add_mcap_col(d):
+    if d.empty or "Symbol" not in d.columns or ("MCap_Cr" in d.columns and d["MCap_Cr"].notna().any()):
+        return d
+    return d.assign(MCap_Cr=pd.to_numeric(d.Symbol.map(X.sym_key).map(_caps_map()), errors="coerce"))
+
+
 def stock_table(d, name, kind="buy", max_height=640, extra=None):
-    view = U.prepare_view(d).reset_index(drop=True)
+    view = U.prepare_view(add_mcap_col(d)).reset_index(drop=True)
     view = tick_filter(view, ["Signal", "Footprint", "Entry_Status", "Fresh", "Age", "Sector"], f"{name}_{st.session_state.get('_nonce', 0)}").reset_index(drop=True)
     keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS, "fa": FA_COLS}[kind] if c in view.columns]
+    if "MCap_Cr" in view.columns and "MCap_Cr" not in keys and "Price" in keys:
+        keys.insert(keys.index("Price") + 1, "MCap_Cr")
+    elif "MCap_Cr" in view.columns and "MCap_Cr" not in keys:
+        keys.insert(min(2, len(keys)), "MCap_Cr")
+    if "MCap_Cr" in keys and kind == "fa":                      # keep it next to the price here too
+        keys.remove("MCap_Cr")
+        keys.insert(keys.index("Price") + 1, "MCap_Cr")
     if extra and extra in view.columns and extra not in keys and "Chg_Pct" in keys:
         keys.insert(keys.index("Chg_Pct") + 1, extra)          # the number this screen is sorted by
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
@@ -872,6 +913,14 @@ def render_detail(sym, k):
         st.link_button("Screener.in", ext.get("screener", {}).get("url") or U.screener_url(sym), use_container_width=True)
     with lk3:
         st.link_button("Tickertape", tt_url, use_container_width=True)
+    _mc = _caps_map().get(X.sym_key(sym))
+    _hits = screens_for(sym)
+    chips([("Market cap", f"₹{_mc:,.0f} Cr" if _mc else "-", "", ""),
+           ("In your screens", str(len(_hits)), "listed below" if _hits else "not in any screen today",
+            "g" if _hits else "")])
+    if _hits:
+        st.markdown('<div class="sec">This stock is in these screens</div>', unsafe_allow_html=True)
+        st.markdown("\n".join(f"- **{esc(title_)}** ({esc(cat_)})" for cat_, title_ in _hits))
     _about_block(sym, _co, str(G("Sector", "")), ext)
     if G("Is_New_Listing", False):
         c_warn(f"Recently listed - only {len(g)} sessions of history. No score, signal or trade plan yet.")
@@ -1176,7 +1225,26 @@ def _num(df, col):
     return pd.to_numeric(df[col], errors="coerce") if col in df.columns else pd.Series(float("nan"), index=df.index)
 
 
-def page_screens(slot):
+def screens_for(sym):
+    """[(category, screen title)] of every screen that lists this stock today."""
+    try:
+        cats, src_of, _lookup, _note = screen_catalog()
+    except Exception:
+        return []
+    hits = []
+    for cat_, items in cats.items():
+        for (_k, title_, _d, fn, _srt, src) in items:
+            try:
+                got = fn(src_of(src))
+                if not got.empty and sym in set(got.Symbol):
+                    hits.append((cat_, title_))
+            except Exception:
+                continue
+    return hits
+
+
+def screen_catalog():
+    """(categories, data for a source name, lookup by screen key, momentum note)."""
     good_sectors, rot_label = active_good_sectors()
 
     def bulk_buy(p):
@@ -1297,7 +1365,11 @@ def page_screens(slot):
         return SRC[name]
     LOOKUP = {k: (t, d, fn, srt, src) for items in CATS.values() for (k, t, d, fn, srt, src) in items}
     MOM_NOTE = f"Momentum screens cover stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+."
+    return CATS, _src, LOOKUP, MOM_NOTE
 
+
+def page_screens(slot):
+    CATS, _src, LOOKUP, MOM_NOTE = screen_catalog()
     if "screen" not in st.session_state:
         st.session_state.screen = None
 
