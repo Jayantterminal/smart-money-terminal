@@ -1,10 +1,10 @@
 {
   "asof": "2027-01-01",
-  "run_at_ist": "2027-01-02 02:59",
+  "run_at_ist": "2027-01-02 12:54",
   "stocks": 1175,
-  "accumulation": 24,
-  "fresh": 124,
-  "logged": 24,
+  "accumulation": 25,
+  "fresh": 123,
+  "logged": 25,
   "min_turnover_cr": 5.0,
   "info": {
     "days": 65,
@@ -20,7 +20,7 @@
   "score_version": "v12",
   "regime": "Neutral",
   "last_day_delivery_cov": 100.0,
-  "new_signals": 10,
+  "new_signals": 11,
   "telegram": "already sent for this date",
   "holiday_warning": "",
   "log_backfilled": [],

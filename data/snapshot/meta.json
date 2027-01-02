@@ -1,6 +1,6 @@
 {
  "asof": "2027-01-01",
- "run_at_ist": "2027-01-02 02:59",
+ "run_at_ist": "2027-01-02 12:54",
  "info": {
   "days": 65,
   "errors": 0,
@@ -13,17 +13,17 @@
  "stats": {
   "excluded_non_eq": 369,
   "regime": "Neutral",
-  "breadth50": 38.9,
+  "breadth50": 39.4,
   "last_day_delivery_cov": 100.0,
   "last_day_ok": true,
   "signal_cap": 25,
   "gate_counts": {
    "low_volume_today": 195,
-   "falling_knife": 624,
-   "below_50dma": 404,
-   "no_price_confirmation": 701,
+   "falling_knife": 622,
+   "below_50dma": 397,
+   "no_price_confirmation": 698,
    "turnover": 227,
-   "lagging_market": 454,
+   "lagging_market": 456,
    "deliv_value": 86,
    "circuit": 8,
    "breakdown": 65,
@@ -41,14 +41,14 @@
   "total_20": 1142,
   "total_50": 1122,
   "total_200": 995,
-  "above_20dma": 348,
-  "above_50dma": 419,
-  "above_200dma": 408,
+  "above_20dma": 350,
+  "above_50dma": 423,
+  "above_200dma": 421,
   "advances": 697,
   "declines": 470,
-  "breadth_pct_20": 30.5,
-  "breadth_pct_50": 37.3,
-  "breadth_pct_200": 41.0,
+  "breadth_pct_20": 30.6,
+  "breadth_pct_50": 37.7,
+  "breadth_pct_200": 42.3,
   "ad_ratio": 59.7,
   "nifty_price": 25275.5,
   "nifty_20dma": 25610.57,
@@ -94,5 +94,5 @@
   "insider": 0,
   "nifty": 495
  },
- "written_at": "2027-01-01 21:30:00"
+ "written_at": "2027-01-02 07:24:26"
 }
