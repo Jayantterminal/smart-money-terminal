@@ -387,6 +387,62 @@ SPLIT_RATIOS = (0.05, 0.1, 0.125, 1 / 6, 0.2, 0.25, 1 / 3, 0.4, 0.5, 0.6, 2 / 3)
 SPLIT_GAP = 0.70          # an open 30%+ below the last close is a corporate action (ordinary circuit limit is 20%)
 
 
+CORP_ACTIONS_FILE = "corp_actions.csv"        # Symbol, Ex_Date, Factor (price factor: bonus 1:3 -> 0.75)
+_corp_cache = {}
+
+
+def _corp_actions():
+    """{symbol: [(ex_date, price factor), ...]} from data/corp_actions.csv (re-read only when the file changes)."""
+    p = os.path.join(DATA_DIR, CORP_ACTIONS_FILE)
+    try:
+        key = (p, os.path.getmtime(p))
+    except OSError:
+        return {}
+    if key not in _corp_cache:
+        out = {}
+        try:
+            d = pd.read_csv(p)
+            for s, day, f in zip(d.Symbol.astype(str), pd.to_datetime(d.Ex_Date), d.Factor.astype(float)):
+                out.setdefault(s, []).append((day, f))
+        except Exception as ex:
+            print("Corporate actions file unreadable:", ex)
+        _corp_cache.clear()
+        _corp_cache[key] = out
+    return _corp_cache[key]
+
+
+def refresh_corp_actions(symbols, chunk=200):
+    """Daily job: split / bonus dates of the last year from Yahoo, merged into data/corp_actions.csv.
+    Returns (events on file, batches that failed). Old rows are kept when Yahoo does not answer."""
+    import yfinance as yf
+    syms = sorted({str(s) for s in symbols})
+    rows, failed = [], 0
+    for i in range(0, len(syms), chunk):
+        part = [s + ".NS" for s in syms[i:i + chunk]]
+        try:
+            df = yf.download(part, period="1y", interval="1d", actions=True, auto_adjust=False, progress=False,
+                             threads=True, timeout=15)
+            sp = df["Stock Splits"]
+            if isinstance(sp, pd.Series):
+                sp = sp.to_frame(part[0])
+            for col in sp.columns:
+                hit = sp[col][sp[col].fillna(0) > 0]
+                for day, ratio in hit.items():
+                    if ratio != 1:
+                        rows.append((str(col)[:-3], f"{pd.Timestamp(day):%Y-%m-%d}", round(1.0 / float(ratio), 6)))
+        except Exception:
+            failed += 1
+    p = os.path.join(DATA_DIR, CORP_ACTIONS_FILE)
+    new = pd.DataFrame(rows, columns=["Symbol", "Ex_Date", "Factor"])
+    if os.path.exists(p):
+        new = pd.concat([pd.read_csv(p), new], ignore_index=True)
+    new = new.drop_duplicates(["Symbol", "Ex_Date"], keep="last").sort_values(["Symbol", "Ex_Date"])
+    if not new.empty:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        new.to_csv(p, index=False)
+    return len(new), failed
+
+
 def _split_ratio(g):
     """Price factor of a split / bonus / demerger on each row (1.0 = none).
     Two ways to see one: NSE's PREV_CLOSE differs a lot from the actual previous close, or (the usual case in the
@@ -407,6 +463,20 @@ def _split_ratio(g):
             if 0.04 <= gap <= SPLIT_GAP and high[i] / close[i - 1] <= 0.75:
                 near = min(SPLIT_RATIOS, key=lambda c: abs(gap / c - 1))
                 r[i] = near if abs(gap / near - 1) <= 0.08 else gap
+    # listed split / bonus dates: catch the small ones (bonus 1:3, 1:4) that the price gap alone cannot prove
+    if opn is not None and "Symbol" in g.columns and "Date" in g.columns and len(g) > 1:
+        events = _corp_actions().get(str(g["Symbol"].iloc[0]))
+        if events:
+            days = pd.to_datetime(g["Date"]).values
+            for day, f in events:
+                i = int(np.searchsorted(days, np.datetime64(day)))
+                if not (0 < i < len(g)) or r[i] != 1.0 or (pd.Timestamp(days[i]) - day).days > 5:
+                    continue
+                if close[i - 1] > 0 and opn[i] > 0 and 0.01 <= f <= 100:
+                    gap = opn[i] / close[i - 1]
+                    # the price must really have moved that way (wrong or already-adjusted data is ignored)
+                    if abs(gap / f - 1) <= 0.12 and abs(gap / f - 1) < abs(gap - 1):
+                        r[i] = f
     return r
 
 

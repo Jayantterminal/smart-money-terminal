@@ -69,13 +69,13 @@ def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
     have = set(pd.to_datetime(df["Date"]))
     rows = []
     for d in sorted(pd.to_datetime(list(sessions)))[-last:]:
-        if d not in have:
-            v = nse_nifty_close(d)
-            if np.isfinite(v):
-                rows.append({"Date": d, "Close": v})
+        v = nse_nifty_close(d)          # NSE's official close also replaces Yahoo's figure when the two differ
+        if np.isfinite(v):
+            rows.append({"Date": d, "Close": v})
     if not rows:
         return df
-    return pd.concat([df, pd.DataFrame(rows)], ignore_index=True).sort_values("Date").reset_index(drop=True)
+    return (pd.concat([df.assign(Date=pd.to_datetime(df["Date"])), pd.DataFrame(rows)], ignore_index=True)
+            .drop_duplicates("Date", keep="last").sort_values("Date").reset_index(drop=True))
 
 
 def market_open(now=None) -> bool:

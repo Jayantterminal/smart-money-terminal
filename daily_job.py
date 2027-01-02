@@ -90,6 +90,11 @@ def _run() -> int:
     # ~1y history -> long-term stats (200DMA, 52W); the screener itself still uses the last 65 sessions
     hist_long = hist
     try:
+        n_ca, bad_ca = E.refresh_corp_actions(hist_long.Symbol.unique())
+        print(f"Corporate actions on file: {n_ca}" + (f" ({bad_ca} batches failed)" if bad_ca else ""))
+    except Exception as ex:
+        print("Corporate actions failed:", A.redact(repr(ex), ""))
+    try:
         ls = E.compute_long_stats(hist_long)
         if ls.empty:
             ls = E.load_long_stats()

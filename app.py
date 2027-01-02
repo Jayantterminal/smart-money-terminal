@@ -280,6 +280,9 @@ def index_closes():
     return M.overlay(hist_c, live)
 
 
+NIFTY_SAVED = nifty_df          # what the daily job stored (official NSE closes); never overwritten below
+
+
 def current_nifty():
     """(series, summary) of the Nifty: live where possible, else what the daily job saved."""
     try:
@@ -288,9 +291,11 @@ def current_nifty():
         if "^NSEI" in c.columns:
             s_ = c["^NSEI"].dropna()
             series = pd.DataFrame({"Date": s_.index, "Close": s_.values})
-        if not nifty_df.empty:
-            saved = nifty_df[["Date", "Close"]].assign(Date=pd.to_datetime(nifty_df["Date"]))
-            series = (pd.concat([saved, series]).drop_duplicates("Date", keep="last")
+        if not NIFTY_SAVED.empty:
+            saved = NIFTY_SAVED[["Date", "Close"]].assign(Date=pd.to_datetime(NIFTY_SAVED["Date"]))
+            # market open: Yahoo's fresh price wins. Closed: the saved official close wins over Yahoo.
+            order = [saved, series] if M.market_open() else [series, saved]
+            series = (pd.concat(order).drop_duplicates("Date", keep="last")
                       .sort_values("Date").reset_index(drop=True))
         snap_ = M.snapshot(series)
         if snap_:
@@ -1614,23 +1619,38 @@ def page_stock(slot):
 
 
 # --------------------------------------------------------------------------- Market
-@st.cache_data(ttl=30, show_spinner=False)
-def _live_quotes():
-    return M.live_quotes()
+def _index_quotes():
+    """[(name, last, change %, date)] for Nifty, Sensex, Bank Nifty - the SAME series as the header and the table."""
+    closes = index_closes()
+    nf, _ = current_nifty()
+    out = []
+    for name, sym in (("Nifty 50", "^NSEI"), ("Sensex", "^BSESN"), ("Bank Nifty", "^NSEBANK")):
+        if sym == "^NSEI" and nf is not None and not nf.empty:
+            s = nf.set_index(pd.to_datetime(nf["Date"]))["Close"].astype(float).dropna()
+        elif sym in closes.columns:
+            s = closes[sym].dropna().astype(float)
+        else:
+            continue
+        if len(s) >= 2:
+            out.append((name, float(s.iloc[-1]), (float(s.iloc[-1]) / float(s.iloc[-2]) - 1) * 100, s.index[-1]))
+    return out
 
 
 @st.fragment(run_every=60)
 def _live_strip():
-    """Nifty, Sensex and Bank Nifty from Yahoo, refreshed every minute while the page is open."""
+    """Nifty, Sensex and Bank Nifty, refreshed every minute while the page is open."""
     try:
-        q = _live_quotes()
+        q = _index_quotes()
     except Exception:
-        c_note("Live quotes are not available right now. The table below is the last close.")
+        q = []
+    if not q:
+        c_note("Index prices are not available right now.")
         return
-    chips([(f"{n} (live)", f"{v:,.0f}", f"{ch:+.2f}%", "g" if ch >= 0 else "r") for n, v, ch in q])
+    word = "live" if M.market_open() else "close"
+    chips([(f"{n} ({word} {d:%d %b})", f"{v:,.0f}", f"{ch:+.2f}%", "g" if ch >= 0 else "r") for n, v, ch, d in q])
     from zoneinfo import ZoneInfo
-    st.caption(f"Live prices from Yahoo Finance, refreshed every minute (last at {datetime.now(ZoneInfo('Asia/Kolkata')):%H:%M:%S} IST). "
-               "Yahoo is not an exchange feed and can run late. The table below uses the last close.")
+    st.caption(f"Checked every minute (last at {datetime.now(ZoneInfo('Asia/Kolkata')):%H:%M:%S} IST). Live prices come "
+               "from Yahoo Finance and can run late.")
 
 
 @st.fragment(run_every=60)
