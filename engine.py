@@ -670,7 +670,11 @@ def compute_screener(hist, sector_filter, min_turnover_cr, sector_map):
 
     rows = []
     excluded_non_eq = 0
+    _sessions = sorted(hist["Date"].unique())
+    stale_before = _sessions[-6] if len(_sessions) >= 6 else _sessions[0]
     for sym, g in hist.groupby("Symbol", sort=False):
+        if g["Date"].max() < stale_before:      # no trade for over 5 sessions: its old price must not look current
+            continue
         # BE / trade-to-trade stocks have compulsory ~100% delivery -> fake accumulation. A symbol that
         # was BE (or flipped EQ<->BE) anywhere in the window is excluded entirely.
         # A fresh listing (< 20 sessions) is kept so it can be searched; its "history" gate blocks any signal.
@@ -1242,6 +1246,12 @@ def market_breadth(hist, scr, nifty=None, long_stats=None):
     univ = None     # breadth only on the liquid screener universe (not every illiquid BE stock)
     if scr is not None and not scr.empty and "Symbol" in scr.columns:
         univ = set(scr.Symbol)
+        if "Avg_Turnover_Cr" in scr.columns:          # same stocks the market regime is worked out from
+            liq = scr.Avg_Turnover_Cr >= SIG_MIN_TURNOVER_CR
+            if "Is_New_Listing" in scr.columns:
+                liq &= ~scr.Is_New_Listing.astype(bool)
+            if liq.sum() >= 30:
+                univ = set(scr.Symbol[liq])
     if scr is not None and not scr.empty and "Chg_Pct" in scr.columns:
         out["advances"] = int((scr.Chg_Pct > 0).sum())
         out["declines"] = int((scr.Chg_Pct < 0).sum())
@@ -1325,6 +1335,45 @@ def market_breadth(hist, scr, nifty=None, long_stats=None):
 # ============ LONG-TERM STATS (200DMA / 52W) ============ #
 LONG_STATS_CSV = os.path.join(DATA_DIR, "long_stats.csv")
 LONG_DAYS = 260
+MONTHLY_CSV = "monthly_volume.csv.gz"
+MONTHLY_KEEP = 12
+
+
+def monthly_volume(g, months=MONTHLY_KEEP):
+    """One stock's volume month by month (split-adjusted): Month, Sessions, Shares, Cr, Deliv."""
+    g = g.sort_values("Date").reset_index(drop=True)
+    g, _ = _adjust_splits(g)
+    g = g.dropna(subset=["TTL_TRD_QNTY", "CLOSE_PRICE"])
+    if g.empty:
+        return pd.DataFrame(columns=["Month", "Sessions", "Shares", "Cr", "Deliv"])
+    d = pd.DataFrame({"Month": pd.to_datetime(g.Date).dt.strftime("%Y-%m").values, "Shares": g.TTL_TRD_QNTY.values,
+                      "Cr": (g.TTL_TRD_QNTY * g.CLOSE_PRICE / 1e7).values, "Deliv": g.DELIV_QTY.values})
+    m = d.groupby("Month").agg(Sessions=("Shares", "size"), Shares=("Shares", "sum"), Cr=("Cr", "sum"),
+                               Deliv=("Deliv", "sum")).reset_index()
+    return m.tail(months)
+
+
+def save_monthly_volume(hist_long):
+    """Daily job: 12 months of volume for every stock that still trades. Returns rows written.
+    The oldest month of the download starts in the middle, so it is left out."""
+    if hist_long is None or hist_long.empty:
+        return 0
+    dates = pd.to_datetime(hist_long.Date)
+    first = dates.min()
+    live = set(hist_long.Symbol[dates >= sorted(dates.unique())[-min(6, dates.nunique())]])
+    part = f"{first:%Y-%m}" if first.day > 5 else ""
+    out = []
+    for sym, g in hist_long[hist_long.Symbol.isin(live)].groupby("Symbol", sort=False):
+        m = monthly_volume(g, months=MONTHLY_KEEP + 1)
+        m = m[m.Month != part].tail(MONTHLY_KEEP)
+        out.append(m.assign(Symbol=sym))
+    if not out:
+        return 0
+    d = pd.concat(out, ignore_index=True)
+    d[["Shares", "Cr", "Deliv"]] = d[["Shares", "Cr", "Deliv"]].round(2)
+    os.makedirs(DATA_DIR, exist_ok=True)
+    d.to_csv(os.path.join(DATA_DIR, MONTHLY_CSV), index=False, compression={"method": "gzip", "mtime": 0})
+    return len(d)
 
 
 def compute_long_stats(hist_long, min_sessions=50):

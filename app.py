@@ -402,9 +402,9 @@ def _header_cards():
         chip_items.append((f"Nifty 50 ({pd.Timestamp(ns['asof']):%d %b})", f"{ns['price']:,.0f}",
                            f"{ns.get('chg_1d', 0):+.2f}% that day", "g" if ns.get("chg_1d", 0) >= 0 else "r"))
     if breadth:
-        b50 = breadth.get("breadth_pct_50", 0) or 0
-        chip_items.append(("All stocks above 50 DMA", f"{b50:.0f}%", f"20 DMA: {breadth.get('breadth_pct_20', 0):.0f}%",
-                           "g" if b50 >= 55 else "r" if b50 < 40 else "y"))
+        b20 = breadth.get("breadth_pct_20", 0) or 0
+        chip_items.append(("Above 20 DMA", f"{b20:.0f}%", "short-term breadth, same liquid stocks",
+                           "g" if b20 >= 55 else "r" if b20 < 40 else "y"))
     chip_items.append(("Data", "Healthy" if _healthy else "Check",
                        f"{info.get('days', 0)} sessions · delivery {info.get('delivery_cov', 0)}%",
                        "g" if _healthy else "r"))
@@ -513,9 +513,21 @@ COLS = {
     "Why": ("Signals seen", "text", None, None),
     "Share_%": ("Share of sector money", "num", "{:.1f}%", "%.1f%%"),
     "Cum_%": ("Cumulative", "num", "{:.1f}%", "%.1f%%"),
+    "PE": ("P/E", "num", "{:.1f}", "%.1f"),
+    "PB": ("P/B", "num", "{:.2f}", "%.2f"),
+    "EPS": ("EPS", "num", "₹{:,.1f}", "₹%.1f"),
+    "Payout_Pct": ("Payout %", "num", "{:.0f}%", "%.0f%%"),
+    "Div_Cover": ("Div cover", "num", "{:.1f}x", "%.1fx"),
+    "Profit_Cr": ("Net profit Cr", "num", "₹{:,.0f}", "₹%.0f"),
+    "Insider_Pct": ("Insider %", "num", "{:.0f}%", "%.0f%%"),
+    "Cash_Cr": ("Cash Cr", "num", "₹{:,.0f}", "₹%.0f"),
+    "Debt_Cr": ("Debt Cr", "num", "₹{:,.0f}", "₹%.0f"),
+    "Debt_Assets": ("Debt / assets", "num", "{:.2f}", "%.2f"),
 }
 BUY_COLS = ["Symbol", "Company", "Price", "Chg_Pct", "Score", "Signal", "Age", "Entry_Zone", "Entry_Status",
             "SL", "Risk_Pct", "T1", "RR_Net", "Fresh", "Reentry", "Tier_Note", "Sector"]
+FA_COLS = ["Symbol", "Company", "Price", "Chg_Pct", "PE", "PB", "EPS", "Payout_Pct", "Div_Cover", "Profit_Cr",
+           "Insider_Pct", "Cash_Cr", "Debt_Cr", "Debt_Assets", "MCap_Cr", "Ret_1M", "Signal", "Sector"]
 MOM_COLS = ["Symbol", "Company", "Price", "MCap_Cr", "Ret_1D", "Ret_5D", "Ret_10D", "Ret_1M", "Vol_vs_Avg",
             "Delivery_Pct", "Activity_Score", "Sector"]
 FP_COLS = ["Symbol", "Company", "Price", "Footprint", "Signals", "Net_Deliv_Cr", "Vol_X", "Deal_Net_Cr", "Top_Buyer",
@@ -606,7 +618,7 @@ def tick_filter(d, cols, key, max_values=40):
 def stock_table(d, name, kind="buy", max_height=640, extra=None):
     view = U.prepare_view(d).reset_index(drop=True)
     view = tick_filter(view, ["Signal", "Footprint", "Entry_Status", "Fresh", "Age", "Sector"], f"{name}_{st.session_state.get('_nonce', 0)}").reset_index(drop=True)
-    keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS}[kind] if c in view.columns]
+    keys = [c for c in {"buy": BUY_COLS, "mom": MOM_COLS, "fp": FP_COLS, "fps": FPS_COLS, "fa": FA_COLS}[kind] if c in view.columns]
     if extra and extra in view.columns and extra not in keys and "Chg_Pct" in keys:
         keys.insert(keys.index("Chg_Pct") + 1, extra)          # the number this screen is sorted by
     key = f"tbl_{name}_{st.session_state.get('_nonce', 0)}"
@@ -781,6 +793,25 @@ def _about_block(sym, company, sector, ext):
                "Use the Screener.in or Tickertape button above.")
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _monthly_file(mtime):
+    return pd.read_csv(os.path.join(E.DATA_DIR, E.MONTHLY_CSV))
+
+
+def _monthly_rows(sym):
+    """(12 months of this stock's volume, True when it is the daily job's long history)."""
+    short = E.monthly_volume(hist[hist.Symbol == sym])
+    try:
+        mt = os.path.getmtime(os.path.join(E.DATA_DIR, E.MONTHLY_CSV))
+        d = _monthly_file(mt)
+        d = d[d.Symbol == sym].sort_values("Month")
+        if not d.empty and d.Month.iloc[-1] >= short.Month.iloc[-1]:
+            return d.tail(12), True
+    except Exception:
+        pass
+    return short, False
+
+
 def _volume_section(sym):
     """Last-day and 20-day average volume (shares and Rs Cr), then month by month."""
     try:
@@ -795,17 +826,18 @@ def _volume_section(sym):
         chips([("Last day volume", f"{last.TTL_TRD_QNTY:,.0f} sh", f"₹{last.Val:,.1f} Cr on {last.Date:%d %b}", ""),
                ("20-day average", f"{w.TTL_TRD_QNTY.mean():,.0f} sh", f"₹{w.Val.mean():,.1f} Cr a day, {len(w)} sessions", ""),
                ("Last day vs 20D", f"{x:.2f}x" if pd.notna(x) else "-", "", "g" if pd.notna(x) and x >= 1.5 else "")])
-        m = v.groupby(v.Date.dt.to_period("M")).agg(Sessions=("Val", "size"), Shares=("TTL_TRD_QNTY", "sum"), Cr=("Val", "sum"),
-                                                     Deliv=("DELIV_QTY", "sum"))
-        t = pd.DataFrame({"Month": m.index.strftime("%b %Y"), "Sessions": m.Sessions.values,
-                          "Traded (shares)": m.Shares.values, "Traded (₹ Cr)": m.Cr.values,
+        m, full = _monthly_rows(sym)
+        t = pd.DataFrame({"Month": pd.to_datetime(m.Month + "-01").dt.strftime("%b %Y").values,
+                          "Sessions": m.Sessions.values, "Traded (shares)": m.Shares.values, "Traded (₹ Cr)": m.Cr.values,
                           "Avg per day (shares)": (m.Shares / m.Sessions).values,
                           "Delivery %": (m.Deliv / m.Shares * 100).values}).iloc[::-1]
-        with st.expander("Month-wise volume"):
-            st.dataframe(t.style.format({"Traded (shares)": "{:,.0f}", "Traded (₹ Cr)": "{:,.0f}",
-                                         "Avg per day (shares)": "{:,.0f}", "Delivery %": "{:.0f}%"}, na_rep="-"),
-                         hide_index=True, width="stretch")
-            st.caption("The first month may be partial: only the sessions the app holds are counted.")
+        st.markdown("**Month-wise volume**")
+        st.dataframe(t.style.format({"Traded (shares)": "{:,.0f}", "Traded (₹ Cr)": "{:,.0f}",
+                                     "Avg per day (shares)": "{:,.0f}", "Delivery %": "{:.0f}%"}, na_rep="-"),
+                     hide_index=True, width="stretch", height=36 * (len(t) + 1) + 3)
+        st.caption("The top month is still running." if full else
+                   "Only about 3 months are loaded, so the oldest month is partial. The 12-month table appears after "
+                   "the next daily job run.")
     except Exception:
         pass
 
@@ -965,7 +997,7 @@ def render_detail(sym, k):
                  ("Activity", "Score_Activity")]
         chips([(lab, f"{int(G(key, 0))}", "", "") for lab, key in parts])
         try:
-            n_ = 14
+            n_ = 25
             tbl = g.tail(n_ + 1).copy()
             tbl["Deliv_Qty"] = pd.to_numeric(tbl["DELIV_QTY"], errors="coerce").fillna(0).astype(int)
             tbl["Deliv_%"] = pd.to_numeric(tbl["DELIV_PER"], errors="coerce").round(2)
@@ -977,7 +1009,7 @@ def render_detail(sym, k):
             tbl = tbl.iloc[::-1].head(n_).reset_index(drop=True)
             st.markdown(f"**Last {n_} sessions**")
             show_df(tbl[["Date", "Close", "Chg_%", "Deliv_Qty", "DoD_Qty_%", "Deliv_%", "DoD_Deliv_%"]],
-                         hide_index=True, width="content", height=420,
+                         hide_index=True, width="content", height=36 * (len(tbl) + 1) + 3,
                          column_config={"Close": st.column_config.NumberColumn(format="₹%.2f"),
                                         "Chg_%": st.column_config.NumberColumn("Chg %", format="%+.2f%%"),
                                         "Deliv_Qty": st.column_config.NumberColumn("Deliv qty", format="%d"),
@@ -1100,6 +1132,46 @@ def _flag(df, col):
     return df[col].fillna(False).astype(bool) if col in df.columns else pd.Series(False, index=df.index)
 
 
+FUND_COLS = ["MCap_Cr", "PE", "PB", "EPS", "Payout_Pct", "Div_Cover", "Profit_Cr", "Insider_Pct", "Cash_Cr", "Debt_Cr",
+             "Debt_Assets"]
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _fundamentals_cached(mtime):
+    p = os.path.join(E.DATA_DIR, X.FUND_CSV)
+    d = pd.read_csv(p, dtype={"Key": str}) if mtime else X.fetch_fundamentals()
+    if d.empty:
+        raise RuntimeError("no fundamentals")          # never cached, so it is tried again
+    return d
+
+
+def with_fundamentals(base):
+    """`base` with company financials joined on; the columns exist (blank) even when the source is unreachable."""
+    d = base.drop(columns=[c for c in FUND_COLS if c in base.columns])
+    f = pd.DataFrame(columns=["Key"] + FUND_COLS)
+    p = os.path.join(E.DATA_DIR, X.FUND_CSV)
+    mt = os.path.getmtime(p) if os.path.exists(p) else 0.0
+    if mt or time.time() - float(st.session_state.get("_fund_fail", 0)) >= 600:
+        try:
+            f = _fundamentals_cached(mt)
+        except Exception:
+            st.session_state["_fund_fail"] = time.time()
+    f = f.reindex(columns=["Key"] + FUND_COLS).set_index("Key")
+    keys = d.Symbol.map(X.sym_key)
+    for c in FUND_COLS:
+        d[c] = pd.to_numeric(keys.map(f[c]), errors="coerce")
+    return d
+
+
+def _volume_today(d):
+    last = hist[hist.Date == hist.Date.max()].drop_duplicates("Symbol").set_index("Symbol")["TTL_TRD_QNTY"]
+    return d.assign(Volume=d.Symbol.map(last))
+
+
+def _not_financial(p):
+    return p.Sector.astype(str) != "Financial Services"
+
+
 def _num(df, col):
     return pd.to_numeric(df[col], errors="coerce") if col in df.columns else pd.Series(float("nan"), index=df.index)
 
@@ -1121,8 +1193,8 @@ def page_screens(slot):
              lambda p: p[_flag(p, "Actionable")], "Score", "scr"),
             ("strong", "Strong Accumulation", "Score 80+ with every quality gate passed. The strictest list.",
              lambda p: p[p.Signal == "Strong Accumulation"], "Score", "scr"),
-            ("fresh", "Fresh Delivery Spike", "Delivery jumped in the last few days - new institutional activity.",
-             lambda p: p[p.Fresh.isin(FRESH)], "Last5_X", "scr"),
+            ("fresh", "Fresh Delivery Spike", "Delivery jumped in the last few days. Distribution and low-volume stocks are left out.",
+             lambda p: p[p.Fresh.isin(FRESH) & ~p.Signal.isin(["Distribution", "Low volume (ignore)", "Insufficient data"])], "Last5_X", "scr"),
             ("sectors", "Leading Sectors", f"Accumulation stocks from Leading or Improving sectors only (source: {rot_label}).",
              lambda p: p[p.Signal.isin(ACC) & p.Sector.isin(good_sectors)], "Score", "scr"),
             ("reentry", "Re-entry Setups", "Signalled before, went quiet, and delivery buying has returned.",
@@ -1154,6 +1226,26 @@ def page_screens(slot):
             ("tight", "Tight Base", "Price still in a narrow range (15% or less) while delivery buying goes on.",
              lambda p: p[(p.Stage == "Base (not moved)") & (p.Range_Pct <= 15) & (p.Net_Flow_1M >= 12)
                          & (p.Signal != "Distribution")], "Net_Flow_1M", "scr"),
+        ],
+        "Value & financials": [
+            ("undervalued", "Undervalued", "Profitable, P/E below 15 and P/B below 2. Cheap can stay cheap - check why.",
+             lambda p: p[(p.PE > 0) & (p.PE < 15) & (p.PB > 0) & (p.PB < 2) & (p.Profit_Cr > 0)], "MCap_Cr", "fa"),
+            ("cashrich", "Cash Rich", "Cash more than total debt and at least 20% of market cap. Banks and finance left out.",
+             lambda p: p[_not_financial(p) & (p.Cash_Cr > p.Debt_Cr) & (p.Cash_Cr >= 0.2 * p.MCap_Cr) & (p.Profit_Cr > 0)],
+             "MCap_Cr", "fa"),
+            ("lowdebt", "Low Debt vs Assets", "Debt below 10% of total assets and profitable. Banks and finance left out.",
+             lambda p: p[_not_financial(p) & (p.Debt_Assets < 0.10) & (p.Profit_Cr > 0)], "MCap_Cr", "fa"),
+            ("divpe", "High Dividend Payout + Low P/E", "Dividend payout above 60% and P/E below 20.",
+             lambda p: p[(p.Payout_Pct > 60) & (p.PE > 0) & (p.PE < 20)], "MCap_Cr", "fa"),
+            ("pbprofit", "High Profits + Low P/B", "P/B below 3, net profit above ₹1 Cr, promoter/insider holding above 50% "
+             "(estimated from non-free-float shares).",
+             lambda p: p[(p.PB > 0) & (p.PB < 3) & (p.Profit_Cr > 1) & (p.Insider_Pct > 50)], "MCap_Cr", "fa"),
+            ("loweps", "Low Price + High EPS", "Price below ₹100 and earnings per share above ₹20.",
+             lambda p: p[(p.Price < 100) & (p.EPS > 20)], "MCap_Cr", "fa"),
+            ("divcover", "High Dividend Cover + Low Price", "Earnings more than 4 times the dividend and price below ₹100.",
+             lambda p: p[(p.Div_Cover > 4) & (p.Price < 100)], "MCap_Cr", "fa"),
+            ("retvol", "High 1M Return + High Volume", "Up more than 10% in a month with 1 lakh+ shares traded today.",
+             lambda p: p[(p.Ret_1M > 10) & (p.Volume >= 100000)], "Ret_1M", "vol"),
         ],
         "Momentum (10D)": [
             ("volsurge", "Volume Surge", "Latest volume at least 1.5x the 10-day average, on an up day.",
@@ -1198,6 +1290,11 @@ def page_screens(slot):
         FOOT = FOOT.copy()
         FOOT["Signal"] = FOOT["Signal"] if "Signal" in FOOT.columns else ""
     SRC = {"scr": pool, "mom": mq, "fp": FOOT}
+
+    def _src(name):                   # financials and volume are only joined when a value screen is looked at
+        if name not in SRC:
+            SRC[name] = with_fundamentals(pool) if name == "fa" else _volume_today(pool)
+        return SRC[name]
     LOOKUP = {k: (t, d, fn, srt, src) for items in CATS.values() for (k, t, d, fn, srt, src) in items}
     MOM_NOTE = f"Momentum screens cover stocks priced at ₹{MOM_MIN_PRICE:,.0f}+ with 10-day average turnover of ₹{MOM_MIN_TURNOVER_CR:,.0f} Cr+."
 
@@ -1209,7 +1306,7 @@ def page_screens(slot):
 
     def _count(fn, src):
         try:
-            return len(fn(SRC[src]))
+            return len(fn(_src(src)))
         except Exception:
             return 0
 
@@ -1235,18 +1332,24 @@ def page_screens(slot):
     title, desc, fn, srt, src = LOOKUP[screen]
     with slot:
         st.button("← All screens", key="back", on_click=_open, args=(None,))
-    d = fn(SRC[src])
+    d = fn(_src(src))
     if srt in d.columns:
         d = d.sort_values(srt, ascending=False)
     st.markdown(f'<div class="sec">{esc(title)}</div><div class="hint">{esc(desc)} · {len(d)} stocks · {asof:%d %b %Y}'
                 f'{(" · " + esc(MOM_NOTE)) if src == "mom" else ""}</div>', unsafe_allow_html=True)
+    if src == "fa":
+        if not _src("fa").PE.notna().any():
+            c_warn("Company financials could not be loaded right now. Try again after 10 minutes.")
+            return
+        st.caption("Financials from TradingView (trailing 12 months / latest quarter) and can be late or wrong - check "
+                   "the company's results before acting. Only liquid stocks (₹5 Cr+ a day) are screened.")
     if d.empty:
         c_note("No stock matches today. Strict screens are often empty - that is normal.")
         return
     if src == "mom":
         d = _with_mcap(d)
-    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp"}[src],
-                extra=srt if src == "scr" else None)
+    stock_table(d, f"{src}_{screen}", {"scr": "buy", "mom": "mom", "fp": "fp", "fa": "fa", "vol": "buy"}[src],
+                extra=srt if src in ("scr", "vol") else None)
     st.download_button("Download CSV", d.to_csv(index=False).encode(), f"{screen}_{asof:%Y%m%d}.csv", "text/csv")
 
 

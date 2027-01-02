@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
+import nse_holidays as H
+
 
 def fetch_index(symbol: str = "^NSEI", period: str = "2y", retries: int = 2) -> pd.DataFrame:
     """Daily closes -> DataFrame[Date, Close]. Empty frame if Yahoo is unreachable."""
@@ -81,6 +83,8 @@ def fill_from_nse(df: pd.DataFrame, sessions, last: int = 10) -> pd.DataFrame:
 def market_open(now=None) -> bool:
     """NSE cash session on a weekday, in IST (a few minutes extra for Yahoo's delay)."""
     now = now or datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    if pd.Timestamp(now.date()) in H.load_holidays():
+        return False
     return now.weekday() < 5 and (9, 15) <= (now.hour, now.minute) < (15, 45)
 
 

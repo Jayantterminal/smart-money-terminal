@@ -103,6 +103,10 @@ def _run() -> int:
     except Exception as ex:
         print("Long stats failed:", A.redact(repr(ex), ""))
         ls = E.load_long_stats()
+    try:
+        print(f"Monthly volume rows: {E.save_monthly_volume(hist_long)} (from {hist_long.Date.nunique()} sessions)")
+    except Exception as ex:
+        print("Monthly volume failed:", A.redact(repr(ex), ""))
     last65 = sorted(hist_long.Date.unique())[-65:]
     hist = hist_long[hist_long.Date.isin(last65)].reset_index(drop=True)
     info = {**info, "long_days": int(hist_long.Date.nunique()), "days": int(hist.Date.nunique())}
@@ -119,6 +123,10 @@ def _run() -> int:
         print("Extra sectors stored:", X.refresh_sector_extra(E.DATA_DIR))
     except Exception as ex:
         print("Extra sectors failed:", A.redact(repr(ex), ""))
+    try:
+        print("Fundamentals stored:", X.refresh_fundamentals(E.DATA_DIR))
+    except Exception as ex:
+        print("Fundamentals failed:", A.redact(repr(ex), ""))
     sector_map = E.fetch_sector_map()
     scr = E.compute_screener(hist, (), MIN_TURNOVER_CR, sector_map)
     if scr.empty:

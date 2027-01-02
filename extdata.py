@@ -245,6 +245,85 @@ def add_market_cap(df, caps: dict | None = None, sym_col: str = "Symbol"):
         return df
 
 
+# ------------------------------------------------------------------ Fundamentals (all NSE stocks at once)
+FUND_CSV = "fundamentals.csv"
+FUND_FIELDS = {                     # our column: (TradingView field, divisor)
+    "MCap_Cr": ("market_cap_basic", 1e7), "PE": ("price_earnings_ttm", 1), "PB": ("price_book_fq", 1),
+    "EPS": ("earnings_per_share_diluted_ttm", 1), "Payout_Pct": ("dividend_payout_ratio_ttm", 1),
+    "Profit_Cr": ("net_income_ttm", 1e7), "Debt_Cr": ("total_debt_fq", 1e7), "Assets_Cr": ("total_assets_fq", 1e7),
+    "Cash_Cr": ("cash_n_short_term_invest_fq", 1e7), "Float_Sh": ("float_shares_outstanding", 1),
+    "Total_Sh": ("total_shares_outstanding", 1),
+}
+
+
+def sym_key(s) -> str:
+    """M&M / M_M and BAJAJ-AUTO / BAJAJ_AUTO are the same stock: compare letters and digits only."""
+    return re.sub(r"[^A-Z0-9]", "", str(s).upper())
+
+
+def parse_tv_fundamentals(js: dict) -> list:
+    rows = []
+    try:
+        for row in js["data"]:
+            vals = row["d"]
+            if not vals or not vals[0]:
+                continue
+            rec = {"Key": sym_key(vals[0])}
+            for (col, (_f, div)), v in zip(FUND_FIELDS.items(), vals[1:]):
+                rec[col] = None if v is None else round(float(v) / div, 4)
+            rows.append(rec)
+    except Exception:
+        return []
+    return rows
+
+
+def fetch_fundamentals(max_pages: int = 8) -> pd.DataFrame:
+    """One row per NSE stock. Empty frame on any failure. Insider_Pct = shares that are not free float
+    (close to promoter holding, but not the exchange's promoter figure)."""
+    rows = []
+    for page in range(max_pages):
+        body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"}],
+                "options": {"lang": "en"}, "markets": ["india"],
+                "symbol": {"query": {"types": ["stock"]}, "tickers": []},
+                "columns": ["name"] + [f for f, _d in FUND_FIELDS.values()],
+                "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc"},
+                "range": [page * MCAP_PAGE, (page + 1) * MCAP_PAGE]}
+        try:
+            r = requests.post("https://scanner.tradingview.com/india/scan", timeout=TIMEOUT * 2,
+                              headers={"User-Agent": _UA, "Content-Type": "application/json"}, json=body)
+            if r.status_code != 200:
+                print("Fundamentals: source answered", r.status_code, r.text[:200])
+                break
+            got = parse_tv_fundamentals(r.json())
+        except Exception:
+            break
+        if not got:
+            break
+        rows += got
+        if len(got) < MCAP_PAGE:
+            break
+    if not rows:
+        return pd.DataFrame()
+    d = pd.DataFrame(rows).drop_duplicates("Key")
+    num = d.drop(columns="Key").apply(pd.to_numeric, errors="coerce")
+    d = pd.concat([d[["Key"]], num], axis=1)
+    d["Insider_Pct"] = ((1 - d.Float_Sh / d.Total_Sh.where(d.Total_Sh > 0)) * 100).clip(0, 100).round(1)
+    d["Debt_Assets"] = (d.Debt_Cr / d.Assets_Cr.where(d.Assets_Cr > 0)).round(3)
+    d["Div_Cover"] = (100 / d.Payout_Pct.where(d.Payout_Pct > 0)).round(1)
+    return d.drop(columns=["Float_Sh", "Total_Sh", "Assets_Cr"])
+
+
+def refresh_fundamentals(data_dir: str) -> int:
+    """Daily job: store them in data/fundamentals.csv. A failed or tiny download keeps the old file."""
+    d = fetch_fundamentals()
+    if len(d) < 300:
+        return 0
+    import os
+    os.makedirs(data_dir, exist_ok=True)
+    d.to_csv(os.path.join(data_dir, FUND_CSV), index=False)
+    return len(d)
+
+
 # ------------------------------------------------------------------ Tickertape
 def find_tickertape_slug(payload, symbol: str):
     """Walks any JSON shape and returns the 'slug' of the item whose 'ticker' equals the NSE symbol."""
